@@ -5,10 +5,8 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="dark light">
   <title>WorkerLab — Theo dõi agent</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@450;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/style.css?v=mods4">
+  <!-- System font stack only — CSP style-src 'self' (no third-party fonts) -->
+  <link rel="stylesheet" href="/style.css?v=mods6">
 </head>
 <body>
 <div class="app">
@@ -116,7 +114,7 @@
         <span class="mod-drag" data-i18n-title="mod_drag" title="Kéo đổi vị trí" aria-hidden="true">⋮⋮</span>
         <h2 data-i18n="flow_h2">Live</h2>
         <em class="tab-count" data-count="flow">0</em>
-        <button type="button" class="mod-max" data-i18n-title="mod_max" title="Mở full màn" aria-label="Full">⛶</button>
+        <button type="button" class="mod-max" data-i18n-title="mod_max" data-i18n-aria="mod_max" title="Mở full màn" aria-label="Mở full màn">⛶</button>
       </header>
       <div class="mod-body flow-shell">
         <div class="flow-legend" aria-hidden="true">
@@ -134,7 +132,7 @@
         <span class="mod-drag" data-i18n-title="mod_drag" title="Kéo đổi vị trí" aria-hidden="true">⋮⋮</span>
         <h2 data-i18n="board_h2">Phiên</h2>
         <em class="tab-count" data-count="board">0</em>
-        <button type="button" class="mod-max" data-i18n-title="mod_max" title="Mở full màn" aria-label="Full">⛶</button>
+        <button type="button" class="mod-max" data-i18n-title="mod_max" data-i18n-aria="mod_max" title="Mở full màn" aria-label="Mở full màn">⛶</button>
       </header>
       <div class="mod-body live-board">
         <div id="board" class="board"></div>
@@ -146,7 +144,7 @@
       <header class="mod-head mod-head-net">
         <span class="mod-drag" data-i18n-title="mod_drag" title="Kéo đổi vị trí" aria-hidden="true">⋮⋮</span>
         <div class="net-legend" role="list" data-i18n-aria="net_svg_aria" aria-label="Sơ đồ"></div>
-        <button type="button" class="mod-max" data-i18n-title="mod_max" title="Mở full màn" aria-label="Full">⛶</button>
+        <button type="button" class="mod-max" data-i18n-title="mod_max" data-i18n-aria="mod_max" title="Mở full màn" aria-label="Mở full màn">⛶</button>
       </header>
       <div class="mod-body net-shell">
         <svg id="net" class="net-svg" viewBox="0 0 1100 560" preserveAspectRatio="xMidYMin meet" role="img" data-i18n-aria="net_svg_aria" aria-label="Sơ đồ"></svg>
@@ -160,7 +158,7 @@
         <span class="mod-drag" data-i18n-title="mod_drag" title="Kéo đổi vị trí" aria-hidden="true">⋮⋮</span>
         <h2 data-i18n="history_h2">Lịch sử tool</h2>
         <span id="historyMeta" class="panel-meta">—</span>
-        <button type="button" class="mod-max" data-i18n-title="mod_max" title="Mở full màn" aria-label="Full">⛶</button>
+        <button type="button" class="mod-max" data-i18n-title="mod_max" data-i18n-aria="mod_max" title="Mở full màn" aria-label="Mở full màn">⛶</button>
       </header>
       <div class="mod-body">
         <div id="history" class="history" aria-live="polite"></div>
@@ -173,7 +171,7 @@
         <span class="mod-drag" data-i18n-title="mod_drag" title="Kéo đổi vị trí" aria-hidden="true">⋮⋮</span>
         <h2 data-i18n="context_h2">Tham chiếu CLI</h2>
         <span id="contextMeta" class="panel-meta">—</span>
-        <button type="button" class="mod-max" data-i18n-title="mod_max" title="Mở full màn" aria-label="Full">⛶</button>
+        <button type="button" class="mod-max" data-i18n-title="mod_max" data-i18n-aria="mod_max" title="Mở full màn" aria-label="Mở full màn">⛶</button>
       </header>
       <div class="mod-body">
         <div id="context" class="context-board" aria-live="polite"></div>
@@ -193,6 +191,6 @@
     <footer><span class="badge"></span><time></time></footer>
   </article>
 </template>
-<script type="module" src="/app.js?v=mods4"></script>
+<script type="module" src="/app.js?v=mods6"></script>
 </body>
 </html>

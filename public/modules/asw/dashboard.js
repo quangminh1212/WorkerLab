@@ -1590,11 +1590,11 @@ const MOD_MIN_W = 3;
 const MOD_MIN_H = 4;
 /** Default free-grid layout (x,y,w,h in grid units). */
 const DEFAULT_MOD_LAYOUT = {
-  flow: { x: 0, y: 0, w: 12, h: 9 },
-  board: { x: 0, y: 9, w: 12, h: 9 },
-  net: { x: 0, y: 18, w: 12, h: 11 },
-  history: { x: 0, y: 29, w: 6, h: 9 },
-  context: { x: 6, y: 29, w: 6, h: 9 },
+  flow: { x: 0, y: 0, w: 7, h: 10 },
+  board: { x: 7, y: 0, w: 5, h: 10 },
+  net: { x: 0, y: 10, w: 12, h: 12 },
+  history: { x: 0, y: 22, w: 6, h: 9 },
+  context: { x: 6, y: 22, w: 6, h: 9 },
 };
 
 /** @type {'screen'|'layout'} */
@@ -1730,23 +1730,24 @@ function initModuleLayout() {
     setModViewMode('screen');
   });
 
-  /** @type {null|{kind:'move'|'resize', id:string, startX:number, startY:number, orig:any, pointerId:number}} */
+  /** @type {null|{kind:'move'|'resize', id:string, startX:number, startY:number, orig:any}} */
   let gesture = null;
 
   const onMove = (ev) => {
     if (!gesture || modViewMode !== 'layout') return;
+    const cx = ev.clientX;
+    const cy = ev.clientY;
+    if (cx == null || cy == null) return;
     const m = modMetrics(board);
     const box = { ...gesture.orig };
-    const dx = ev.clientX - gesture.startX;
-    const dy = ev.clientY - gesture.startY;
+    const dx = cx - gesture.startX;
+    const dy = cy - gesture.startY;
+    const stepX = Math.max(8, m.colW + m.gap);
+    const stepY = Math.max(8, m.rowH + m.gap);
     if (gesture.kind === 'move') {
-      const stepX = m.colW + m.gap;
-      const stepY = m.rowH + m.gap;
       box.x = clampInt(gesture.orig.x + dx / stepX, 0, MOD_COLS - box.w, gesture.orig.x);
       box.y = clampInt(gesture.orig.y + dy / stepY, 0, 200, gesture.orig.y);
     } else {
-      const stepX = m.colW + m.gap;
-      const stepY = m.rowH + m.gap;
       box.w = clampInt(gesture.orig.w + dx / stepX, MOD_MIN_W, MOD_COLS - box.x, gesture.orig.w);
       box.h = clampInt(gesture.orig.h + dy / stepY, MOD_MIN_H, 40, gesture.orig.h);
     }
@@ -1761,65 +1762,63 @@ function initModuleLayout() {
     }
   };
 
-  const onUp = (ev) => {
+  const endGesture = () => {
     if (!gesture) return;
     const el = board.querySelector(`.mod[data-mod="${gesture.id}"]`);
     el?.classList.remove('dragging', 'resizing');
-    try { board.releasePointerCapture?.(gesture.pointerId); } catch { /* ignore */ }
     gesture = null;
     saveModLayout();
     applyModView();
     window.removeEventListener('pointermove', onMove);
-    window.removeEventListener('pointerup', onUp);
-    window.removeEventListener('pointercancel', onUp);
+    window.removeEventListener('pointerup', endGesture);
+    window.removeEventListener('pointercancel', endGesture);
+    window.removeEventListener('mousemove', onMove);
+    window.removeEventListener('mouseup', endGesture);
   };
 
-  for (const mod of board.querySelectorAll('.mod[data-mod]')) {
-    const id = mod.dataset.mod;
-    const head = mod.querySelector('.mod-head');
-    head?.addEventListener('pointerdown', (ev) => {
-      if (modViewMode !== 'layout') return;
-      if (ev.button != null && ev.button !== 0) return;
-      if (ev.target.closest('button, a, input, select, .net-legend, .mod-resize')) return;
-      const box = modLayout[id] || DEFAULT_MOD_LAYOUT[id];
-      gesture = {
-        kind: 'move',
-        id,
-        startX: ev.clientX,
-        startY: ev.clientY,
-        orig: { ...box },
-        pointerId: ev.pointerId,
-      };
-      mod.classList.add('dragging');
-      try { board.setPointerCapture?.(ev.pointerId); } catch { /* ignore */ }
-      window.addEventListener('pointermove', onMove);
-      window.addEventListener('pointerup', onUp);
-      window.addEventListener('pointercancel', onUp);
-      ev.preventDefault();
-    });
+  const startGesture = (kind, id, ev) => {
+    if (modViewMode !== 'layout') return;
+    if (ev.button != null && ev.button !== 0) return;
+    const box = modLayout[id] || DEFAULT_MOD_LAYOUT[id];
+    gesture = {
+      kind,
+      id,
+      startX: ev.clientX,
+      startY: ev.clientY,
+      orig: { ...box },
+    };
+    const el = board.querySelector(`.mod[data-mod="${id}"]`);
+    el?.classList.add(kind === 'move' ? 'dragging' : 'resizing');
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', endGesture);
+    window.addEventListener('pointercancel', endGesture);
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', endGesture);
+    if (ev.cancelable) ev.preventDefault();
+  };
 
-    const handle = mod.querySelector('.mod-resize');
-    handle?.addEventListener('pointerdown', (ev) => {
-      if (modViewMode !== 'layout') return;
-      if (ev.button != null && ev.button !== 0) return;
-      const box = modLayout[id] || DEFAULT_MOD_LAYOUT[id];
-      gesture = {
-        kind: 'resize',
-        id,
-        startX: ev.clientX,
-        startY: ev.clientY,
-        orig: { ...box },
-        pointerId: ev.pointerId,
-      };
-      mod.classList.add('resizing');
-      try { board.setPointerCapture?.(ev.pointerId); } catch { /* ignore */ }
-      window.addEventListener('pointermove', onMove);
-      window.addEventListener('pointerup', onUp);
-      window.addEventListener('pointercancel', onUp);
-      ev.preventDefault();
-      ev.stopPropagation();
-    });
-  }
+  // Capture-phase delegation — reliable for Playwright + real mouse
+  const onBoardDown = (ev) => {
+    if (modViewMode !== 'layout') return;
+    if (ev.button != null && ev.button !== 0) return;
+    const t = /** @type {Element} */ (ev.target);
+    const resizeEl = t.closest?.('.mod-resize');
+    if (resizeEl) {
+      const mod = resizeEl.closest('.mod[data-mod]');
+      if (mod?.dataset?.mod) {
+        startGesture('resize', mod.dataset.mod, ev);
+        ev.stopPropagation();
+      }
+      return;
+    }
+    const head = t.closest?.('.mod-head');
+    if (!head) return;
+    if (t.closest('button, a, input, select, .net-legend, .mod-resize')) return;
+    const mod = head.closest('.mod[data-mod]');
+    if (mod?.dataset?.mod) startGesture('move', mod.dataset.mod, ev);
+  };
+  board.addEventListener('pointerdown', onBoardDown, true);
+  board.addEventListener('mousedown', onBoardDown, true);
 
   // Reflow tiles when board width changes
   if (typeof ResizeObserver === 'function') {
@@ -1981,7 +1980,8 @@ async function refresh() {
     setText(health, `${t('health_live')} · ${new Date().toLocaleTimeString(localeTag())}`);
     liveDot?.classList.remove('off');
   } catch (error) {
-    console.error('[WorkerLab] refresh failed', error);
+    // Network blips during poll are expected on local dev — keep UI alive
+    console.warn('[WorkerLab] refresh failed', error?.message || error);
     setText(health, t('health_offline'));
     if (health) health.title = error.message || String(error);
     liveDot?.classList.add('off');

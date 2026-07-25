@@ -26,3 +26,6 @@ labs/**/dist/
 labs/**/.env
 labs/**/__pycache__/
 
+
+data/e2e_caps/
+
