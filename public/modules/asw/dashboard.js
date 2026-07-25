@@ -2176,6 +2176,11 @@ function render({ force = false } = {}) {
       btn.classList.toggle('active', btn.dataset.filter === filterMode);
     });
   }
+  const sbFilter = document.getElementById('sbFilter');
+  if (sbFilter) {
+    const key = filterMode === 'working' ? 'filter_working' : filterMode === 'all' ? 'filter_all' : 'filter_alive';
+    setText(sbFilter, t(key));
+  }
 }
 
 // Theme + color palette (VS Code Dark+ / Blue / Violet)
