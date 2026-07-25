@@ -7,7 +7,7 @@
   <title>WorkerLab — Theo dõi agent</title>
   <!-- System font stack only — CSP style-src 'self' (no third-party fonts) -->
   <link rel="icon" href="/images/logos/logo.png" type="image/png">
-  <link rel="stylesheet" href="/style.css?v=mods28">
+  <link rel="stylesheet" href="/style.css?v=mods29">
 </head>
 <body>
 <div class="app">
@@ -141,6 +141,9 @@
           <span class="sidebar-toggle-label" data-i18n="sidebar_collapse">Thu gọn</span>
         </button>
       </div>
+      <!-- VS Code-style sash: drag border to resize sidebar -->
+      <div class="sidebar-sash" id="sidebarSash" role="separator" aria-orientation="vertical"
+        aria-label="Đổi độ rộng sidebar" data-i18n-aria="sidebar_resize" title="Kéo để đổi độ rộng"></div>
     </aside>
 
     <!-- Editor area -->
@@ -255,6 +258,6 @@
     <footer><span class="badge"></span><time></time></footer>
   </article>
 </template>
-<script type="module" src="/app.js?v=mods28"></script>
+<script type="module" src="/app.js?v=mods29"></script>
 </body>
 </html>

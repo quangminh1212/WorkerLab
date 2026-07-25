@@ -2532,14 +2532,53 @@ netSvg?.addEventListener('keydown', (ev) => {
 
 initModuleLayout();
 
+const SIDEBAR_W_MIN = 160;
+const SIDEBAR_W_MAX = 480;
+const SIDEBAR_W_DEFAULT = 220;
+const SIDEBAR_W_COLLAPSED = 36;
+
+function workbenchEl() {
+  return document.querySelector('.workbench');
+}
+
+function clampSidebarW(px) {
+  const n = Number(px);
+  if (!Number.isFinite(n)) return SIDEBAR_W_DEFAULT;
+  return Math.min(SIDEBAR_W_MAX, Math.max(SIDEBAR_W_MIN, Math.round(n)));
+}
+
+function readSidebarWidth() {
+  try {
+    const raw = localStorage.getItem('workerlab-sidebar-w');
+    if (raw && /^\d+$/.test(raw)) return clampSidebarW(Number(raw));
+  } catch { /* ignore */ }
+  return SIDEBAR_W_DEFAULT;
+}
+
+function setSidebarWidth(px, { persist = true } = {}) {
+  const board = workbenchEl();
+  if (!board) return;
+  const w = clampSidebarW(px);
+  board.style.setProperty('--sidebar-w', `${w}px`);
+  if (persist) {
+    try { localStorage.setItem('workerlab-sidebar-w', String(w)); } catch { /* ignore */ }
+  }
+}
+
 /** Left sidebar collapse/expand (persisted). */
 function applySidebarCollapsed(collapsed) {
-  const board = document.getElementById('moduleBoard')?.closest('.workbench')
-    || document.querySelector('.workbench');
+  const board = workbenchEl();
   const btn = document.getElementById('sidebarToggle');
   const icon = btn?.querySelector('.sidebar-toggle-icon');
   const label = btn?.querySelector('.sidebar-toggle-label');
   board?.classList.toggle('sidebar-collapsed', Boolean(collapsed));
+  if (board) {
+    if (collapsed) {
+      board.style.setProperty('--sidebar-w', `${SIDEBAR_W_COLLAPSED}px`);
+    } else {
+      board.style.setProperty('--sidebar-w', `${readSidebarWidth()}px`);
+    }
+  }
   if (btn) {
     btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
     const tipKey = collapsed ? 'sidebar_expand_tip' : 'sidebar_collapse_tip';
@@ -2556,9 +2595,68 @@ function applySidebarCollapsed(collapsed) {
   } catch { /* ignore */ }
 }
 
+function initSidebarResize() {
+  const sash = document.getElementById('sidebarSash');
+  const board = workbenchEl();
+  if (!sash || !board) return;
+
+  let dragging = false;
+  let startX = 0;
+  let startW = SIDEBAR_W_DEFAULT;
+
+  const onMove = (ev) => {
+    if (!dragging) return;
+    const x = ev.clientX;
+    if (x == null) return;
+    // activity bar 48px + sidebar width ≈ clientX from left of workbench
+    const rect = board.getBoundingClientRect();
+    const next = clampSidebarW(x - rect.left - 48);
+    setSidebarWidth(next, { persist: false });
+  };
+
+  const endDrag = () => {
+    if (!dragging) return;
+    dragging = false;
+    board.classList.remove('is-resizing-sidebar');
+    document.body.classList.remove('is-resizing-sidebar');
+    // persist current width
+    const raw = getComputedStyle(board).getPropertyValue('--sidebar-w').trim();
+    const px = Number.parseInt(raw, 10);
+    if (Number.isFinite(px) && px >= SIDEBAR_W_MIN) setSidebarWidth(px, { persist: true });
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', endDrag);
+    window.removeEventListener('pointercancel', endDrag);
+  };
+
+  const startDrag = (ev) => {
+    if (board.classList.contains('sidebar-collapsed')) return;
+    if (ev.button != null && ev.button !== 0) return;
+    dragging = true;
+    startX = ev.clientX;
+    startW = readSidebarWidth();
+    board.classList.add('is-resizing-sidebar');
+    document.body.classList.add('is-resizing-sidebar');
+    try { sash.setPointerCapture?.(ev.pointerId); } catch { /* ignore */ }
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', endDrag);
+    window.addEventListener('pointercancel', endDrag);
+    if (ev.cancelable) ev.preventDefault();
+  };
+
+  sash.addEventListener('pointerdown', startDrag);
+  // Double-click sash → reset default width (VS Code-ish)
+  sash.addEventListener('dblclick', (ev) => {
+    ev.preventDefault();
+    if (board.classList.contains('sidebar-collapsed')) return;
+    setSidebarWidth(SIDEBAR_W_DEFAULT, { persist: true });
+  });
+}
+
 function initSidebarToggle() {
   const btn = document.getElementById('sidebarToggle');
   if (!btn) return;
+  // restore width first
+  setSidebarWidth(readSidebarWidth(), { persist: false });
   let collapsed = false;
   try {
     collapsed = localStorage.getItem('workerlab-sidebar-collapsed') === '1';
@@ -2566,10 +2664,11 @@ function initSidebarToggle() {
   applySidebarCollapsed(collapsed);
   btn.addEventListener('click', (ev) => {
     ev.preventDefault();
-    const board = document.querySelector('.workbench');
+    const board = workbenchEl();
     const next = !board?.classList.contains('sidebar-collapsed');
     applySidebarCollapsed(next);
   });
+  initSidebarResize();
 }
 initSidebarToggle();
 

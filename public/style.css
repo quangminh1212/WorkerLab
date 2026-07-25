@@ -334,6 +334,12 @@ html[data-theme="light"] .brand-logo--light{display:block}
 .workbench.sidebar-collapsed{
   --sidebar-w:36px;
 }
+.workbench.is-resizing-sidebar{
+  transition:none;
+  user-select:none;
+  cursor:col-resize;
+}
+.workbench.is-resizing-sidebar *{cursor:col-resize!important}
 
 /* Activity bar */
 .activitybar.tabs,.tabs.activitybar,#mainTabs.activitybar{
@@ -440,6 +446,7 @@ html[data-theme="light"] .sidebar .has-tip[data-tip]::after{
 
 /* Side bar */
 .sidebar{
+  position:relative;
   display:flex;flex-direction:column;gap:0;
   min-width:0;min-height:0;overflow:hidden;
   background:var(--sidebar-bg);color:var(--sidebar-fg);
@@ -447,6 +454,18 @@ html[data-theme="light"] .sidebar .has-tip[data-tip]::after{
   padding:0;
   width:100%;
 }
+/* Resize sash on right border (VS Code) */
+.sidebar-sash{
+  position:absolute;top:0;right:-3px;bottom:0;z-index:12;
+  width:6px;margin:0;padding:0;border:0;
+  cursor:col-resize;touch-action:none;
+  background:transparent;
+}
+.sidebar-sash:hover,
+.workbench.is-resizing-sidebar .sidebar-sash{
+  background:color-mix(in srgb,var(--primary) 55%,transparent);
+}
+.workbench.sidebar-collapsed .sidebar-sash{display:none}
 /* Collapsed: only keep bottom toggle strip */
 .workbench.sidebar-collapsed .sidebar-title,
 .workbench.sidebar-collapsed .sidebar-section,
