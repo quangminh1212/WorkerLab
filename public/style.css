@@ -1,90 +1,88 @@
 /*
- * XLab design system (tham chiếu C:\Dev\XLab_Web)
- * Brand teal #00A19A · secondary #37C88F
- * Light: white / gray-50 / gray-100
- * Dark: slate surfaces (#1e293b / #334155 / #475569)
+ * Google Drive / Material Workspace palette
+ * Light: #f8f9fa · #fff · Google Blue #0b57d0
+ * Dark:  #1f1f1f · #292a2d · soft blue #a8c7fa
  */
 :root{
-  /* Dark (default) — XLab tailwind dark.bg.* */
-  --bg-primary:#1e293b;
-  --bg-secondary:#334155;
-  --bg-tertiary:#475569;
-  --bg-elevated:#475569;
-  --bg-selected:rgba(0,161,154,.18);
-  --text-primary:#f7f9fb;
-  --text-secondary:#c9d1d9;
-  --text-tertiary:#8b949e;
-  --border-subtle:#475569;
-  --border-default:#64748b;
-  --border-strong:#94a3b8;
-  /* Brand */
-  --primary:#00d4aa;
-  --primary-dark:#00A19A;
-  --on-primary:#042f2e;
-  --accent:#00d4aa;
-  --success:#3fb950;
-  --warning:#d29922;
-  --error:#f85149;
-  --info:#2dd4bf;
-  --phase-warn-bg:rgba(210,153,34,.16);
-  --phase-warn-fg:#d29922;
-  --phase-info-bg:rgba(0,212,170,.14);
-  --phase-info-fg:#00d4aa;
-  --phase-run-bg:rgba(0,161,154,.16);
-  --phase-run-fg:#00d4aa;
-  --tool-terminal:#3fb950;
-  --tool-file:#2dd4bf;
-  --tool-web:#a78bfa;
-  --tool-mcp:#d29922;
-  --tool-browser:#f85149;
-  --tool-ai:#f472b6;
+  /* Dark — Google Drive dark */
+  --bg-primary:#1f1f1f;
+  --bg-secondary:#292a2d;
+  --bg-tertiary:#35363a;
+  --bg-elevated:#3c4043;
+  --bg-selected:#394457;
+  --text-primary:#e8eaed;
+  --text-secondary:#dadce0;
+  --text-tertiary:#bdc1c6;
+  --border-subtle:#3c4043;
+  --border-default:#5f6368;
+  --border-strong:#80868b;
+  --primary:#a8c7fa;
+  --primary-dark:#8ab4f8;
+  --on-primary:#062e6f;
+  --accent:#a8c7fa;
+  --success:#81c995;
+  --warning:#fdd663;
+  --error:#f28b82;
+  --info:#8ab4f8;
+  --phase-warn-bg:rgba(253,214,99,.16);
+  --phase-warn-fg:#fdd663;
+  --phase-info-bg:rgba(138,180,248,.16);
+  --phase-info-fg:#8ab4f8;
+  --phase-run-bg:rgba(168,199,250,.16);
+  --phase-run-fg:#a8c7fa;
+  --tool-terminal:#81c995;
+  --tool-file:#8ab4f8;
+  --tool-web:#d7aefb;
+  --tool-mcp:#fdd663;
+  --tool-browser:#f28b82;
+  --tool-ai:#f7a8c8;
   --radius-md:8px;
   --radius-lg:12px;
-  --shadow:0 1px 2px 0 rgba(15,20,25,.35),0 4px 12px rgba(15,20,25,.2);
-  --header-border:rgba(148,163,184,.22);
-  --chip-bg:#475569;
-  --ring:rgba(0,161,154,.45);
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 2px 6px rgba(0,0,0,.15);
+  --header-border:#3c4043;
+  --chip-bg:#35363a;
+  --ring:rgba(168,199,250,.45);
   color-scheme:dark;
-  font:14px Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  font:14px "Google Sans",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
 }
 
 html[data-theme="light"]{
-  /* Light — XLab gray + white */
-  --bg-primary:#f9fafb;
+  /* Light — Google Drive light */
+  --bg-primary:#f8f9fa;
   --bg-secondary:#ffffff;
-  --bg-tertiary:#f3f4f6;
-  --bg-elevated:#ffffff;
-  --bg-selected:#ccfbf1;
-  --text-primary:#111827;
-  --text-secondary:#4b5563;
-  --text-tertiary:#6b7280;
-  --border-subtle:#f3f4f6;
-  --border-default:#e5e7eb;
-  --border-strong:#d1d5db;
-  --primary:#00A19A;
-  --primary-dark:#0d9488;
+  --bg-tertiary:#f1f3f4;
+  --bg-elevated:#e8eaed;
+  --bg-selected:#e8f0fe;
+  --text-primary:#1f1f1f;
+  --text-secondary:#3c4043;
+  --text-tertiary:#5f6368;
+  --border-subtle:#e0e3e7;
+  --border-default:#dadce0;
+  --border-strong:#9aa0a6;
+  --primary:#0b57d0;
+  --primary-dark:#0842a0;
   --on-primary:#ffffff;
-  --accent:#00A19A;
-  --success:#10b981;
-  --warning:#f59e0b;
-  --error:#ef4444;
-  --info:#00A19A;
-  --phase-warn-bg:#fffbeb;
-  --phase-warn-fg:#b45309;
-  --phase-info-bg:#f0fdfc;
-  --phase-info-fg:#0f766e;
-  --phase-run-bg:#ccfbf1;
-  --phase-run-fg:#0d9488;
-  --tool-terminal:#047857;
-  --tool-file:#0d9488;
-  --tool-web:#7c3aed;
-  --tool-mcp:#b45309;
-  --tool-browser:#dc2626;
-  --tool-ai:#db2777;
-  --shadow:0 1px 2px 0 rgba(17,24,39,.06),0 4px 12px rgba(17,24,39,.06);
-  --header-border:#e5e7eb;
-  --chip-bg:#f3f4f6;
-  --ring:rgba(0,161,154,.35);
+  --accent:#0b57d0;
+  --success:#0d652d;
+  --warning:#8a4b00;
+  --error:#b3261e;
+  --info:#0b57d0;
+  --phase-warn-bg:#fef7e0;
+  --phase-warn-fg:#8a4b00;
+  --phase-info-bg:#e8f0fe;
+  --phase-info-fg:#0b57d0;
+  --phase-run-bg:#e8f0fe;
+  --phase-run-fg:#0b57d0;
+  --tool-terminal:#0d652d;
+  --tool-file:#0b57d0;
+  --tool-web:#681da8;
+  --tool-mcp:#8a4b00;
+  --tool-browser:#b3261e;
+  --tool-ai:#9c166b;
+  --shadow:0 1px 2px rgba(60,64,67,.18),0 1px 3px 1px rgba(60,64,67,.12);
+  --header-border:#dadce0;
+  --chip-bg:#f1f3f4;
+  --ring:rgba(11,87,208,.35);
   color-scheme:light;
 }
 
