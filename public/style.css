@@ -184,11 +184,12 @@ body{
 .net-svg{width:100%;height:100%;min-height:0;max-height:100%;display:block}
 .net-hub{fill:var(--primary);opacity:.35}
 .net-empty{fill:var(--text-secondary);font-size:15px;font-weight:500}
-.net-edge{stroke:var(--border-default);stroke-width:1.35;opacity:.45}
-.net-edge.active{stroke:var(--primary);stroke-width:2.25;opacity:.95}
-.net-edge.dim{stroke:var(--border-default);opacity:.28}
-.net-node .node-disc{fill:var(--bg-secondary);stroke:var(--border-default);stroke-width:1.75}
-.net-node.hot .node-disc{stroke:var(--primary);stroke-width:2.25}
+.net-edge{stroke:var(--border-default);stroke-width:1.1;opacity:.28}
+.net-edge.active{stroke:var(--primary);stroke-width:2.1;opacity:.9}
+.net-edge.dim{stroke:var(--border-default);opacity:.18}
+.net-node .node-disc{fill:var(--bg-secondary);stroke:var(--border-default);stroke-width:1.6}
+.net-node.hot .node-disc{stroke:var(--primary);stroke-width:2.1}
+.net-node.cool .node-disc{opacity:.92}
 .net-node.kind-agent .node-disc{fill:color-mix(in srgb,var(--primary) 22%,var(--bg-secondary));stroke:var(--primary)}
 .net-node.kind-model .node-disc{stroke:var(--info)}
 .net-node.kind-workspace .node-disc{stroke:var(--warning)}
@@ -200,13 +201,15 @@ body{
 .net-node.kind-mcp .node-disc{stroke:var(--accent)}
 .node-pulse{fill:none;stroke:var(--primary);stroke-width:1;opacity:.45;animation:glow 2s ease-in-out infinite}
 .node-label{
-  fill:var(--text-primary);font-size:12px;font-weight:600;font-family:inherit;
-  paint-order:stroke fill;stroke:var(--bg-secondary);stroke-width:3px;stroke-linejoin:round;
+  fill:var(--text-primary);font-size:11px;font-weight:600;font-family:inherit;
+  paint-order:stroke fill;stroke:var(--bg-secondary);stroke-width:4px;stroke-linejoin:round;
 }
 .node-sub{
-  fill:var(--primary);font-size:10px;font-weight:700;font-family:inherit;
+  fill:var(--primary);font-size:9px;font-weight:700;font-family:inherit;
   paint-order:stroke fill;stroke:var(--bg-secondary);stroke-width:3px;stroke-linejoin:round;
 }
+.net-node.kind-agent .node-label{font-size:12px;font-weight:700}
+.net-node.cool .node-label{fill:var(--text-secondary)}
 .net-legend{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end}
 .net-legend .lg{font-size:12px;color:var(--text-secondary);display:inline-flex;align-items:center;gap:6px;font-weight:500}
 .net-legend .lg::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--border-default)}

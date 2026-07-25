@@ -58,6 +58,15 @@ export function isRunning(agent, now = Date.now()) {
  * Normalize a live snapshot into a dashboard workflow card.
  * @param {object} a
  */
+const TOOL_KINDS = new Set(['tool', 'terminal', 'file', 'web', 'mcp', 'browser']);
+
+function shortProcessLabel(pids) {
+  const list = Array.isArray(pids) ? pids.filter(Boolean) : [];
+  if (!list.length) return 'PID';
+  if (list.length === 1) return `PID ${list[0]}`;
+  return `PID ×${list.length}`;
+}
+
 function deriveConnections(a) {
   if (Array.isArray(a.connections) && a.connections.length) return a.connections;
   const out = [];
@@ -75,7 +84,44 @@ function deriveConnections(a) {
     out.push({ kind: 'tool', id: `tool:${t}`, label: t, active: false, now: false });
   }
   if (a.pids?.length) {
-    out.push({ kind: 'process', id: `proc:${a.pids.join(',')}`, label: `pid ${a.pids.slice(0, 4).join(',')}`, active: true });
+    out.push({
+      kind: 'process',
+      id: `proc:${a.pids.join(',')}`,
+      label: shortProcessLabel(a.pids),
+      detail: `pid ${a.pids.slice(0, 6).join(', ')}`,
+      active: true,
+    });
+  }
+  return out;
+}
+
+/**
+ * Slim connections for spider map: model + workspace + process + tools đang dùng (max 2).
+ * Bỏ recent tools nhàn rỗi để sơ đồ gọn.
+ */
+export function cleanConnectionsForNet(a) {
+  const raw = deriveConnections(a);
+  const out = [];
+  let tools = 0;
+  for (const c of raw) {
+    const kind = c.kind || 'tool';
+    if (kind === 'model' || kind === 'workspace') {
+      out.push(c);
+      continue;
+    }
+    if (kind === 'process') {
+      out.push({
+        ...c,
+        label: shortProcessLabel(a.pids) || c.label,
+      });
+      continue;
+    }
+    if (TOOL_KINDS.has(kind)) {
+      if (!(c.now || c.active)) continue;
+      if (tools >= 2) continue;
+      tools += 1;
+      out.push(c);
+    }
   }
   return out;
 }
@@ -163,10 +209,11 @@ export function buildToolTimeline(agents, limit = 60) {
 }
 
 /**
- * Spider-web graph: agent sessions → model / workspace / tools / process.
+ * Spider-web graph: agent → model / workspace / process / tools đang dùng.
+ * Clean by default (no idle recent-tool clutter).
  * @param {object[]} agents
  */
-export function buildNetwork(agents, { includeIdle = false } = {}) {
+export function buildNetwork(agents, { includeIdle = false, clean = true } = {}) {
   const nodes = new Map();
   const edges = [];
   const list = (agents || []).filter((a) => {
@@ -198,16 +245,17 @@ export function buildNetwork(agents, { includeIdle = false } = {}) {
       }
     }
 
-    for (const c of deriveConnections(a)) {
+    const conns = clean ? cleanConnectionsForNet(a) : deriveConnections(a);
+    for (const c of conns) {
       if (!nodes.has(c.id)) {
         nodes.set(c.id, {
           id: c.id,
           kind: c.kind || 'tool',
           label: c.label || c.id,
           detail: c.detail || null,
-          active: Boolean(c.active),
+          active: Boolean(c.active || c.now),
         });
-      } else if (c.active) {
+      } else if (c.active || c.now) {
         nodes.get(c.id).active = true;
       }
       edges.push({

@@ -247,7 +247,7 @@ function updateTabCounts() {
   });
 }
 
-/** Deterministic angle from id so layout is stable across polls. */
+/** Deterministic angle from id (stable layout). */
 function hashAngle(id) {
   let h = 0;
   const s = String(id);
@@ -255,6 +255,28 @@ function hashAngle(id) {
   return (h % 360) * (Math.PI / 180);
 }
 
+/** Short label for spider nodes — avoid overflow / overlap. */
+function netLabel(node) {
+  const raw = String(node.label || node.id || '');
+  const kind = node.kind || '';
+  if (kind === 'agent') return raw.length > 14 ? `${raw.slice(0, 13)}…` : raw;
+  if (kind === 'process') return raw.length > 12 ? raw.slice(0, 12) : raw;
+  if (kind === 'model') return raw.length > 16 ? `${raw.slice(0, 15)}…` : raw;
+  // tools: drop common prefixes noise
+  let t = raw
+    .replace(/^run_terminal_command$/, 'terminal')
+    .replace(/^search_replace$/, 'search_replace')
+    .replace(/^run_terminal$/, 'terminal');
+  if (t.length > 16) t = `${t.slice(0, 15)}…`;
+  return t;
+}
+
+/**
+ * Clean radial layout:
+ * - agents evenly on inner ring
+ * - each satellite sits near its agent (shared nodes between agents)
+ * - no sticky pile-ups from old positions
+ */
 function layoutNetwork(network) {
   const nodes = [...(network?.nodes || [])].sort((a, b) => String(a.id).localeCompare(String(b.id)));
   const edges = network?.edges || [];
@@ -263,52 +285,134 @@ function layoutNetwork(network) {
   const agents = nodes.filter((n) => n.kind === 'agent');
   const others = nodes.filter((n) => n.kind !== 'agent');
   const cx = 500;
-  const cy = 280;
+  const cy = 290;
   const placed = new Map();
 
-  const assign = (node, x, y) => {
-    // Keep previous position if node already known — only seed once
-    if (netPos.has(node.id)) {
-      const prev = netPos.get(node.id);
-      placed.set(node.id, { ...node, x: prev.x, y: prev.y });
+  // agent → list of connected outer ids
+  const byAgent = new Map(agents.map((a) => [a.id, []]));
+  const owners = new Map(); // outer id → agent ids
+  for (const e of edges) {
+    if (!byAgent.has(e.from)) continue;
+    byAgent.get(e.from).push(e.to);
+    if (!owners.has(e.to)) owners.set(e.to, []);
+    owners.get(e.to).push(e.from);
+  }
+
+  // Place agents evenly
+  const agentAngle = new Map();
+  if (agents.length === 1) {
+    placed.set(agents[0].id, { ...agents[0], x: cx, y: cy });
+    agentAngle.set(agents[0].id, -Math.PI / 2);
+  } else {
+    const radius = Math.min(120, 48 + agents.length * 22);
+    agents.forEach((node, i) => {
+      const angle = -Math.PI / 2 + (i * 2 * Math.PI) / agents.length;
+      agentAngle.set(node.id, angle);
+      placed.set(node.id, {
+        ...node,
+        x: cx + Math.cos(angle) * radius,
+        y: cy + Math.sin(angle) * radius,
+      });
+    });
+  }
+
+  // Satellites: exclusive → ring around agent; shared → midpoint then outward
+  const exclusive = others.filter((n) => (owners.get(n.id) || []).length <= 1);
+  const shared = others.filter((n) => (owners.get(n.id) || []).length > 1);
+
+  // Group exclusive by agent for even fan-out
+  const fan = new Map(agents.map((a) => [a.id, []]));
+  for (const n of exclusive) {
+    const owner = (owners.get(n.id) || [])[0] || agents[0]?.id;
+    if (!fan.has(owner)) fan.set(owner, []);
+    fan.get(owner).push(n);
+  }
+
+  for (const [agentId, list] of fan) {
+    const agent = placed.get(agentId);
+    if (!agent) continue;
+    const base = agentAngle.get(agentId) ?? -Math.PI / 2;
+    const n = list.length;
+    // sort for stable order: model, workspace, process, tools…
+    const order = { model: 0, workspace: 1, process: 2, terminal: 3, file: 4, web: 5, mcp: 6, browser: 7, tool: 8 };
+    list.sort((a, b) => (order[a.kind] ?? 9) - (order[b.kind] ?? 9) || String(a.id).localeCompare(String(b.id)));
+    list.forEach((node, i) => {
+      const spread = Math.min(Math.PI * 0.95, 0.55 + n * 0.28);
+      const angle = n === 1 ? base : base - spread / 2 + (i * spread) / Math.max(n - 1, 1);
+      const dist = 150 + (order[node.kind] ?? 4) * 8;
+      placed.set(node.id, {
+        ...node,
+        x: agent.x + Math.cos(angle) * dist,
+        y: agent.y + Math.sin(angle) * dist,
+      });
+    });
+  }
+
+  shared.sort((a, b) => String(a.id).localeCompare(String(b.id)));
+  shared.forEach((node, i) => {
+    const oids = owners.get(node.id) || [];
+    let sx = 0;
+    let sy = 0;
+    let c = 0;
+    for (const id of oids) {
+      const p = placed.get(id);
+      if (!p) continue;
+      sx += p.x;
+      sy += p.y;
+      c += 1;
+    }
+    if (!c) {
+      const angle = hashAngle(node.id) + i * 0.4;
+      placed.set(node.id, { ...node, x: cx + Math.cos(angle) * 230, y: cy + Math.sin(angle) * 230 });
       return;
     }
-    netPos.set(node.id, { x, y });
+    let x = sx / c;
+    let y = sy / c;
+    // push outward from center so shared nodes don't sit on agents
+    const dx = x - cx;
+    const dy = y - cy;
+    const len = Math.hypot(dx, dy) || 1;
+    const target = 200 + (i % 3) * 18;
+    x = cx + (dx / len) * target;
+    y = cy + (dy / len) * target;
     placed.set(node.id, { ...node, x, y });
-  };
+  });
 
-  if (agents.length === 1) {
-    assign(agents[0], cx, cy);
-  } else {
-    const radius = Math.min(140, 40 + agents.length * 18);
-    agents.forEach((node, i) => {
-      const angle = -Math.PI / 2 + (i * 2 * Math.PI) / Math.max(agents.length, 1);
-      assign(node, cx + Math.cos(angle) * radius, cy + Math.sin(angle) * radius);
-    });
+  // Soft collision pass (few iterations) to reduce overlaps
+  const pts = [...placed.values()];
+  for (let iter = 0; iter < 4; iter += 1) {
+    for (let i = 0; i < pts.length; i += 1) {
+      for (let j = i + 1; j < pts.length; j += 1) {
+        const a = pts[i];
+        const b = pts[j];
+        const minD = a.kind === 'agent' || b.kind === 'agent' ? 70 : 52;
+        let dx = b.x - a.x;
+        let dy = b.y - a.y;
+        let d = Math.hypot(dx, dy) || 0.01;
+        if (d >= minD) continue;
+        const push = (minD - d) / 2;
+        dx = (dx / d) * push;
+        dy = (dy / d) * push;
+        if (a.kind !== 'agent') {
+          a.x -= dx;
+          a.y -= dy;
+        }
+        if (b.kind !== 'agent') {
+          b.x += dx;
+          b.y += dy;
+        }
+      }
+    }
   }
 
-  const byKind = {};
-  for (const n of others) (byKind[n.kind] ||= []).push(n);
-  const kindOrder = ['model', 'workspace', 'process', 'mcp', 'terminal', 'file', 'web', 'browser', 'tool'];
-  let ring = 0;
-  for (const kind of kindOrder) {
-    const group = byKind[kind];
-    if (!group?.length) continue;
-    const radius = Math.min(210 + ring * 42, 250);
-    group.forEach((node, i) => {
-      // stable angle from id + small index offset within kind
-      const angle = hashAngle(node.id) + i * 0.05;
-      assign(node, cx + Math.cos(angle) * radius, cy + Math.sin(angle) * radius);
-    });
-    ring += 1;
-  }
-  for (const n of others) {
-    if (placed.has(n.id)) continue;
-    const angle = hashAngle(n.id);
-    assign(n, cx + Math.cos(angle) * 250, cy + Math.sin(angle) * 250);
+  // Clamp inside viewBox with padding
+  for (const p of pts) {
+    p.x = Math.min(960, Math.max(40, p.x));
+    p.y = Math.min(520, Math.max(36, p.y));
+    placed.set(p.id, p);
   }
 
-  // Drop positions for nodes that disappeared (avoid unbounded growth)
+  // Track live ids (legacy netPos cleanup if still referenced elsewhere)
   const live = new Set(nodes.map((n) => n.id));
   for (const id of [...netPos.keys()]) {
     if (!live.has(id)) netPos.delete(id);
@@ -438,9 +542,9 @@ function renderNetwork(network) {
       pulse.remove();
     }
 
-    setText(g.querySelector('text.node-label'), (n.label || n.id).slice(0, 22));
+    setText(g.querySelector('text.node-label'), netLabel(n));
     if (n.kind === 'agent') {
-      setText(g.querySelector('text.node-sub'), (phaseLabels[n.phase] || n.phase || '').slice(0, 14));
+      setText(g.querySelector('text.node-sub'), (phaseLabels[n.phase] || n.phase || '').slice(0, 12));
     }
     setText(
       g.querySelector('title'),
