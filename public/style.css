@@ -324,10 +324,15 @@ html[data-theme="light"] .brand-logo--light{display:block}
 
 /* Workbench: activity | sidebar | editor */
 .workbench{
+  --sidebar-w:220px;
   display:grid;
-  grid-template-columns:48px 220px minmax(0,1fr);
+  grid-template-columns:48px var(--sidebar-w) minmax(0,1fr);
   min-height:0;overflow:hidden;
   background:var(--editor-bg);
+  transition:grid-template-columns .18s ease;
+}
+.workbench.sidebar-collapsed{
+  --sidebar-w:36px;
 }
 
 /* Activity bar */
@@ -440,7 +445,24 @@ html[data-theme="light"] .sidebar .has-tip[data-tip]::after{
   background:var(--sidebar-bg);color:var(--sidebar-fg);
   border-right:1px solid var(--border-subtle);
   padding:0;
+  width:100%;
 }
+/* Collapsed: only keep bottom toggle strip */
+.workbench.sidebar-collapsed .sidebar-title,
+.workbench.sidebar-collapsed .sidebar-section,
+.workbench.sidebar-collapsed .sidebar-detail-panel{
+  display:none!important;
+}
+.workbench.sidebar-collapsed .sidebar-footer{
+  flex:1;align-items:stretch;justify-content:flex-end;
+  border-top:0;padding:0 0 6px;
+}
+.workbench.sidebar-collapsed .sidebar-toggle{
+  flex-direction:column;justify-content:center;
+  padding:8px 0;gap:0;min-height:36px;
+}
+.workbench.sidebar-collapsed .sidebar-toggle-label{display:none}
+.workbench.sidebar-collapsed .sidebar-toggle-icon{font-size:12px;line-height:1}
 .sidebar-title{
   height:35px;display:flex;align-items:center;
   padding:0 12px;margin:0;flex-shrink:0;
@@ -463,6 +485,31 @@ html[data-theme="light"] .sidebar .has-tip[data-tip]::after{
   background:color-mix(in srgb,var(--sidebar-bg) 92%,#000);
   overflow:hidden;
 }
+/* Sidebar collapse control — pinned under left sidebar */
+.sidebar-footer{
+  flex-shrink:0;
+  display:flex;align-items:stretch;
+  border-top:1px solid var(--border-subtle);
+  background:var(--sidebar-bg);
+  margin-top:0;
+}
+.sidebar-toggle{
+  display:flex;align-items:center;justify-content:flex-start;gap:8px;
+  width:100%;border:0;background:transparent;
+  color:var(--sidebar-fg);cursor:pointer;
+  padding:7px 10px;font:12px inherit;font-weight:500;
+  text-align:left;
+}
+.sidebar-toggle:hover{
+  background:color-mix(in srgb,var(--sidebar-fg) 10%,transparent);
+  color:var(--text-primary);
+}
+.sidebar-toggle-icon{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:16px;height:16px;flex-shrink:0;
+  font-size:11px;line-height:1;opacity:.9;
+}
+.sidebar-toggle-label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sidebar-detail-bar{
   flex-shrink:0;padding:2px 8px 0;
 }
@@ -1475,7 +1522,8 @@ article,.stat,.flow-row,.tool-node{animation:none}
 /* Large laptop / small desktop */
 @media (max-width:1280px){
   .app{max-width:100%}
-  .workbench{grid-template-columns:48px 200px minmax(0,1fr)}
+  .workbench{--sidebar-w:200px}
+  .workbench.sidebar-collapsed{--sidebar-w:36px}
   .flow-legend,
   .flow-row{
     grid-template-columns:140px 28px minmax(200px,1fr) 28px minmax(160px,.9fr);
@@ -1487,7 +1535,8 @@ article,.stat,.flow-row,.tool-node{animation:none}
 
 /* Header stacks: brand + actions / stats full width */
 @media (max-width:1100px){
-  .workbench{grid-template-columns:48px 180px minmax(0,1fr)}
+  .workbench{--sidebar-w:180px}
+  .workbench.sidebar-collapsed{--sidebar-w:36px}
   .brand-tagline{display:none}
 }
 

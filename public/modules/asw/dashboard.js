@@ -2531,18 +2531,67 @@ netSvg?.addEventListener('keydown', (ev) => {
 });
 
 initModuleLayout();
+
+/** Left sidebar collapse/expand (persisted). */
+function applySidebarCollapsed(collapsed) {
+  const board = document.getElementById('moduleBoard')?.closest('.workbench')
+    || document.querySelector('.workbench');
+  const btn = document.getElementById('sidebarToggle');
+  const icon = btn?.querySelector('.sidebar-toggle-icon');
+  const label = btn?.querySelector('.sidebar-toggle-label');
+  board?.classList.toggle('sidebar-collapsed', Boolean(collapsed));
+  if (btn) {
+    btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+    const tipKey = collapsed ? 'sidebar_expand_tip' : 'sidebar_collapse_tip';
+    const labKey = collapsed ? 'sidebar_expand' : 'sidebar_collapse';
+    const tip = t(tipKey);
+    btn.title = tip;
+    btn.setAttribute('data-tip', tip);
+    btn.setAttribute('aria-label', t(labKey));
+    if (icon) icon.textContent = collapsed ? '▶' : '◀';
+    if (label) label.textContent = t(labKey);
+  }
+  try {
+    localStorage.setItem('workerlab-sidebar-collapsed', collapsed ? '1' : '0');
+  } catch { /* ignore */ }
+}
+
+function initSidebarToggle() {
+  const btn = document.getElementById('sidebarToggle');
+  if (!btn) return;
+  let collapsed = false;
+  try {
+    collapsed = localStorage.getItem('workerlab-sidebar-collapsed') === '1';
+  } catch { /* ignore */ }
+  applySidebarCollapsed(collapsed);
+  btn.addEventListener('click', (ev) => {
+    ev.preventDefault();
+    const board = document.querySelector('.workbench');
+    const next = !board?.classList.contains('sidebar-collapsed');
+    applySidebarCollapsed(next);
+  });
+}
+initSidebarToggle();
+
 setTab(normalizeTab(activeTab));
 mainTabs?.addEventListener('click', (ev) => {
   const btn = ev.target.closest('button[data-tab]');
   if (!btn) return;
   setTab(btn.dataset.tab);
 });
-// Keyboard: 1-5 jump modules; Esc closes map detail
+// Keyboard: 1-5 jump modules; Esc closes map detail; Ctrl+B toggles sidebar
 document.addEventListener('keydown', (ev) => {
   if (ev.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(ev.target.tagName)) return;
   if (ev.key === 'Escape' && netFocusId) {
     ev.preventDefault();
     clearNetDetail();
+    return;
+  }
+  // VS Code-like: Ctrl/Cmd+B toggle sidebar
+  if ((ev.ctrlKey || ev.metaKey) && (ev.key === 'b' || ev.key === 'B')) {
+    ev.preventDefault();
+    const board = document.querySelector('.workbench');
+    applySidebarCollapsed(!board?.classList.contains('sidebar-collapsed'));
     return;
   }
   const map = { 1: 'flow', 2: 'board', 3: 'net', 4: 'history', 5: 'context' };

@@ -7,7 +7,7 @@
   <title>WorkerLab — Theo dõi agent</title>
   <!-- System font stack only — CSP style-src 'self' (no third-party fonts) -->
   <link rel="icon" href="/images/logos/logo.png" type="image/png">
-  <link rel="stylesheet" href="/style.css?v=mods27">
+  <link rel="stylesheet" href="/style.css?v=mods28">
 </head>
 <body>
 <div class="app">
@@ -132,6 +132,15 @@
         <div id="sidebarDetailEmpty" class="sidebar-detail-empty" data-i18n="sidebar_detail_empty">Chọn một node trên sơ đồ</div>
         <aside id="netDetail" class="net-detail net-detail-sidebar" hidden aria-live="polite"></aside>
       </div>
+      <!-- Collapse / expand sidebar (bottom of left sidebar) -->
+      <div class="sidebar-footer">
+        <button type="button" id="sidebarToggle" class="sidebar-toggle has-tip"
+          data-i18n-tip="sidebar_collapse_tip" data-i18n-title="sidebar_collapse_tip"
+          data-i18n-aria="sidebar_collapse" aria-expanded="true" aria-controls="sidebar" title="Thu gọn sidebar">
+          <span class="sidebar-toggle-icon" aria-hidden="true">◀</span>
+          <span class="sidebar-toggle-label" data-i18n="sidebar_collapse">Thu gọn</span>
+        </button>
+      </div>
     </aside>
 
     <!-- Editor area -->
@@ -246,6 +255,6 @@
     <footer><span class="badge"></span><time></time></footer>
   </article>
 </template>
-<script type="module" src="/app.js?v=mods27"></script>
+<script type="module" src="/app.js?v=mods28"></script>
 </body>
 </html>
