@@ -1058,18 +1058,20 @@ function renderNetwork(network) {
         transform: 'translate(' + n.x + ',' + n.y + ')',
       });
       g.dataset.id = n.id;
-      g.setAttribute('tabindex', '0');
-      g.setAttribute('role', 'button');
-      g.setAttribute('filter', 'url(#net-soft-shadow)');
-      g.style.cursor = 'pointer';
-      g.append(svgEl('circle', { r: r, class: 'node-disc' }));
-      g.append(svgEl('g', { class: 'node-icon-g' }));
-      g.append(svgEl('text', { y: r + 15, 'text-anchor': 'middle', class: 'node-label' }));
-      if (isAgent) {
-        g.append(svgEl('text', { y: r + 28, 'text-anchor': 'middle', class: 'node-sub' }));
-      }
-      g.append(svgEl('title'));
-      nodeLayer.append(g);
+            g.setAttribute('tabindex', '0');
+            g.setAttribute('role', 'button');
+            g.setAttribute('filter', 'url(#net-soft-shadow)');
+            g.style.cursor = 'pointer';
+            // invisible hit target so clicks on labels/icons always hit the node group
+            g.append(svgEl('circle', { r: String(r + 14), class: 'node-hit', fill: 'transparent', stroke: 'none' }));
+            g.append(svgEl('circle', { r: r, class: 'node-disc' }));
+            g.append(svgEl('g', { class: 'node-icon-g' }));
+            g.append(svgEl('text', { y: r + 15, 'text-anchor': 'middle', class: 'node-label' }));
+            if (isAgent) {
+              g.append(svgEl('text', { y: r + 28, 'text-anchor': 'middle', class: 'node-sub' }));
+            }
+            g.append(svgEl('title'));
+            nodeLayer.append(g);
     } else {
       g.setAttribute('transform', 'translate(' + n.x + ',' + n.y + ')');
       if (g.getAttribute('class') !== cls) g.setAttribute('class', cls);
@@ -1107,11 +1109,18 @@ function renderNetwork(network) {
     }
 
     const disc = g.querySelector('circle.node-disc');
-    if (disc) disc.setAttribute('r', String(r));
-    const label = g.querySelector('text.node-label');
-    if (label) label.setAttribute('y', String(r + 15));
-    const sub = g.querySelector('text.node-sub');
-    if (sub) sub.setAttribute('y', String(r + 28));
+        if (disc) disc.setAttribute('r', String(r));
+        let hit = g.querySelector('circle.node-hit');
+        if (!hit) {
+          hit = svgEl('circle', { r: String(r + 14), class: 'node-hit', fill: 'transparent', stroke: 'none' });
+          g.insertBefore(hit, g.firstChild);
+        } else {
+          hit.setAttribute('r', String(r + 14));
+        }
+        const label = g.querySelector('text.node-label');
+        if (label) label.setAttribute('y', String(r + 15));
+        const sub = g.querySelector('text.node-sub');
+        if (sub) sub.setAttribute('y', String(r + 28));
 
     syncNodeIcon(g, n, isAgent);
     setText(label, netLabel(n, agentsAll));
@@ -1655,20 +1664,31 @@ if (netFilters) {
   });
 }
 // Click node → focus; click empty SVG → clear
+// SVG path/text targets: use composedPath + parent walk (closest can miss)
+function netNodeFromEvent(ev) {
+  const path = typeof ev.composedPath === 'function' ? ev.composedPath() : [];
+  for (const n of path) {
+    if (n && n.dataset && n.classList && n.classList.contains('net-node')) return n;
+  }
+  let el = ev.target;
+  while (el && el !== netSvg) {
+    if (el.dataset && el.classList && el.classList.contains('net-node')) return el;
+    el = el.parentNode || el.parentElement;
+  }
+  return null;
+}
 netSvg?.addEventListener('click', (ev) => {
-  const g = ev.target.closest?.('g.net-node');
+  const g = netNodeFromEvent(ev);
   if (g?.dataset?.id) {
     setNetFocus(g.dataset.id === netFocusId ? null : g.dataset.id);
     return;
   }
   // background click clears focus
-  if (ev.target === netSvg || ev.target.classList?.contains('net-col-band') || ev.target.closest?.('g.net-chrome')) {
-    if (netFocusId) setNetFocus(null);
-  }
+  if (netFocusId) setNetFocus(null);
 });
 netSvg?.addEventListener('keydown', (ev) => {
   if (ev.key !== 'Enter' && ev.key !== ' ') return;
-  const g = ev.target.closest?.('g.net-node');
+  const g = netNodeFromEvent(ev) || (ev.target?.classList?.contains('net-node') ? ev.target : null);
   if (!g?.dataset?.id) return;
   ev.preventDefault();
   setNetFocus(g.dataset.id === netFocusId ? null : g.dataset.id);

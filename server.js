@@ -27,7 +27,7 @@ const MIME = {
   '.ico': 'image/x-icon',
 };
 
-const STATIC_FILES = new Set(['index.html', 'app.js', 'style.css']);
+const STATIC_FILES = new Set(['index.html', 'app.js', 'style.css', 'i18n.js']);
 
 /** Phases that count as "working" for the workflow board. */
 export const ACTIVE_PHASES = new Set([

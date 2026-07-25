@@ -321,6 +321,8 @@ body{
 }
 .node-pulse{fill:none;stroke:var(--primary);stroke-width:1.35;opacity:.45;animation:glow 2s ease-in-out infinite}
 .node-icon-g{pointer-events:none;color:var(--text-primary)}
+.node-label,.node-sub{pointer-events:none}
+.node-hit{pointer-events:all;cursor:pointer}
 /* Lucide-style outline mono icons */
 .ui-icon,.node-icon-svg,.lg-svg,.tool-svg,.theme-svg{
   display:block;flex-shrink:0;
