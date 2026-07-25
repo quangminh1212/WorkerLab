@@ -1498,8 +1498,9 @@ async function refresh() {
     setText(health, `${t('health_live')} ┬╖ ${new Date().toLocaleTimeString(localeTag())}`);
     liveDot?.classList.remove('off');
   } catch (error) {
+    console.error('[WorkerLab] refresh failed', error);
     setText(health, t('health_offline'));
-    health.title = error.message || String(error);
+    if (health) health.title = error.message || String(error);
     liveDot?.classList.add('off');
   } finally {
     refreshBusy = false;
@@ -1556,8 +1557,20 @@ if (langSelect) {
   langSelect.addEventListener('change', () => changeLanguage(langSelect.value));
 }
 document.documentElement.lang = lang === 'vi' ? 'vi' : 'en';
-refreshStaticI18n();
 
-startPoll();
-refresh();
+try {
+  refreshStaticI18n();
+} catch (err) {
+  console.error('[WorkerLab] i18n boot failed', err);
+}
+
+try {
+  startPoll();
+  refresh();
+} catch (err) {
+  console.error('[WorkerLab] poll boot failed', err);
+  setText(health, t('health_offline'));
+  if (health) health.title = err.message || String(err);
+  liveDot?.classList.add('off');
+}
 
