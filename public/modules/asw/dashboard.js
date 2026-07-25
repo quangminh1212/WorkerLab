@@ -319,10 +319,10 @@ function renderNetDetail(node, network) {
   for (const e of network?.edges || []) {
     if (e.from === node.id) {
       const tn = (network.nodes || []).find((n) => n.id === e.to);
-      if (tn) nbs.push({ dir: 'ΓåÆ', n: tn, kind: e.kind, active: e.active });
+      if (tn) nbs.push({ dir: '→', n: tn, kind: e.kind, active: e.active });
     } else if (e.to === node.id) {
       const tn = (network.nodes || []).find((n) => n.id === e.from);
-      if (tn) nbs.push({ dir: 'ΓåÉ', n: tn, kind: e.kind, active: e.active });
+      if (tn) nbs.push({ dir: '←', n: tn, kind: e.kind, active: e.active });
     }
   }
   const links = el('div', 'net-detail-links');
@@ -351,7 +351,7 @@ function setNetFocus(id) {
   if (lastNetwork) renderNetwork(lastNetwork);
 }
 
-/** Smooth cubic edge path between two points (horizontal flow leftΓåÆright). */
+/** Smooth cubic edge path between two points (horizontal flow left→right). */
 function edgePath(x1, y1, x2, y2) {
   const dx = Math.abs(x2 - x1);
   const c = Math.max(36, Math.min(120, dx * 0.42));
@@ -363,7 +363,7 @@ function edgePath(x1, y1, x2, y2) {
 
 /**
  * Universal monochrome outline icons (Lucide/Feather-style, 24├ù24).
- * Stroke-only + currentColor ΓÇö same set for map, legend, chips, theme.
+ * Stroke-only + currentColor — same set for map, legend, chips, theme.
  */
 
 
@@ -378,7 +378,7 @@ function edgePath(x1, y1, x2, y2) {
 /** Legend uses identical outline icons + kind colors as map nodes. */
 
 /**
- * Layered layout (left ΓåÆ right):
+ * Layered layout (left → right):
  *   Agent | Model | Workspace | Process | Tools
  * - Live/working agents fill the main band; idle agents sit in a compact rest row
  * - Exclusive satellites align to owner agent Y (lane offsets)
@@ -978,7 +978,7 @@ function itemsSignature(items, withTime = false) {
 function renderFlow(items) {
   const sig = `${filterMode}|${itemsSignature(items, false)}`;
   if (sig === fpFlow && flow.children.length) {
-    // still ok ΓÇö structure unchanged
+    // still ok — structure unchanged
     return;
   }
   fpFlow = sig;
@@ -1067,7 +1067,7 @@ function renderFlow(items) {
           const copy = el('span', 'tool-copy', c.label);
           chip.append(toolIconEl(meta, 13), copy, el('em', '', type));
           chip.title = hot
-            ? `${t('using')} ┬╖ ${type}: ${c.label}${c.detail ? `\n${c.detail}` : ''}`
+            ? `${t('using')} · ${type}: ${c.label}${c.detail ? `\n${c.detail}` : ''}`
             : `${type}: ${c.label}${c.detail ? `\n${c.detail}` : ''}`;
           return chip;
         }));
@@ -1163,10 +1163,10 @@ function renderCards(items) {
         const label = el('div', 'card-history-label', t('just_called'));
         histEl.replaceChildren(label, ...hist.map((h) => {
           const chip = el('span', 'hchip');
-          const t = el('span', 't', h.at ? clockTime(h.at) : '┬╖');
+          const t = el('span', 't', h.at ? clockTime(h.at) : '·');
           chip.append(t, document.createTextNode(` ${h.tool}`));
           chip.title = [h.tool, h.at ? ago(h.at) : '', h.ms != null ? fmtMs(h.ms) : '']
-            .filter(Boolean).join(' ┬╖ ');
+            .filter(Boolean).join(' · ');
           return chip;
         }));
       }
@@ -1185,7 +1185,7 @@ function renderCards(items) {
           const meta = toolMeta(tool);
           const chip = el('span', `tool-chip ${meta.className}${nowTools.length ? ' hot' : ''}`);
           chip.append(toolIconEl(meta, 12), el('span', 'tool-chip-label', tool));
-          chip.title = nowTools.length ? `${t('calling')} ┬╖ ${meta.type}` : `${t('recent')} ┬╖ ${meta.type}`;
+          chip.title = nowTools.length ? `${t('calling')} · ${meta.type}` : `${t('recent')} · ${meta.type}`;
           return chip;
         }));
       }
@@ -1235,20 +1235,20 @@ function renderHistory(timeline) {
     if (r.ok === true) row.classList.add('row-ok');
     if (r.ok === false) row.classList.add('row-fail');
     const time = el('span', 'htime', clockTime(r.at));
-    time.title = r.at ? `${r.at} ┬╖ ${ago(r.at)}` : t('hist_time_unknown');
-    const agent = el('span', 'hagent', r.agent || 'ΓÇö');
+    time.title = r.at ? `${r.at} · ${ago(r.at)}` : t('hist_time_unknown');
+    const agent = el('span', 'hagent', r.agent || '—');
     agent.title = r.sessionId || '';
     const meta = toolMeta(r.tool);
     const tool = el('span', `htool ${meta.className}`);
     tool.append(toolIconEl(meta, 13), el('span', 'hname', r.tool));
     tool.title = `${meta.type}: ${r.tool}`;
-    const title = el('span', 'htitle', r.title || r.sessionId || 'ΓÇö');
+    const title = el('span', 'htitle', r.title || r.sessionId || '—');
     title.title = r.title || r.sessionId || '';
     const ms = el('span', 'hms', fmtMs(r.ms));
     let ok;
     if (r.ok === true) ok = el('span', 'hok ok', t('hist_ok'));
     else if (r.ok === false) ok = el('span', 'hok fail', t('hist_fail'));
-    else ok = el('span', 'hok na', r.event === 'call' ? t('hist_call') : '┬╖');
+    else ok = el('span', 'hok na', r.event === 'call' ? t('hist_call') : '·');
     row.append(time, agent, tool, title, ms, ok);
     return row;
   });
@@ -1262,7 +1262,7 @@ function renderContext(ctx) {
   if (sig === fpContext && contextEl.children.length) {
     if (contextMeta && ctx?.summary) {
       const s = ctx.summary;
-      setText(contextMeta, t('ctx_summary', { model: s.modelDefault || 'ΓÇö', mcpOn: s.mcpOn, mcpTotal: s.mcpTotal, skills: s.skills, rules: s.rules, workflows: s.workflows }));
+      setText(contextMeta, t('ctx_summary', { model: s.modelDefault || '—', mcpOn: s.mcpOn, mcpTotal: s.mcpTotal, skills: s.skills, rules: s.rules, workflows: s.workflows }));
     }
     return;
   }
@@ -1273,7 +1273,7 @@ function renderContext(ctx) {
       const s = ctx.summary;
       setText(
         contextMeta,
-        t('ctx_summary', { model: s.modelDefault || 'ΓÇö', mcpOn: s.mcpOn, mcpTotal: s.mcpTotal, skills: s.skills, rules: s.rules, workflows: s.workflows }),
+        t('ctx_summary', { model: s.modelDefault || '—', mcpOn: s.mcpOn, mcpTotal: s.mcpTotal, skills: s.skills, rules: s.rules, workflows: s.workflows }),
       );
     }
   }
@@ -1306,7 +1306,7 @@ function renderContext(ctx) {
         if (it.enabled === true || it.active === true) chip.classList.add('on');
         if (it.enabled === false) chip.classList.add('off');
         if (it.scope) chip.classList.add(`scope-${it.scope}`);
-        const name = it.label || it.id || 'ΓÇö';
+        const name = it.label || it.id || '—';
         chip.textContent = name;
         const bits = [
           it.enabled === true ? t('ctx_on') : it.enabled === false ? t('ctx_off') : null,
@@ -1316,7 +1316,7 @@ function renderContext(ctx) {
           it.detail,
           it.path,
         ].filter(Boolean);
-        chip.title = bits.join(' ┬╖ ');
+        chip.title = bits.join(' · ');
         body.append(chip);
       }
     }
@@ -1448,7 +1448,7 @@ function setTab(name) {
 }
 renderNetLegend();
 // netFilters removed — map uses same Live filter
-// Click node ΓåÆ focus; click empty SVG ΓåÆ clear
+// Click node → focus; click empty SVG → clear
 // SVG path/text targets: use composedPath + parent walk (closest can miss)
 function netNodeFromEvent(ev) {
   const path = typeof ev.composedPath === 'function' ? ev.composedPath() : [];
