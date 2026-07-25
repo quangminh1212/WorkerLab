@@ -2,7 +2,7 @@
 
 Machine-readable: [`sources/catalog.yaml`](sources/catalog.yaml) · CLI: `workerlab sources`
 
-WorkerLab is a **live coding-agent monitor** (own code) plus a thin job queue.
+WorkerLab is a **live coding-agent monitor** (CLI + local dashboard) plus a thin job queue.
 External OpenWork / OpenWorker repos are **references only** (not git submodules).
 
 | Upstream | Stars (approx) | License | Integration |
