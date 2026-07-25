@@ -303,9 +303,11 @@ function renderNetDetail(node, network) {
   const close = el('button', 'net-detail-close', '×');
   close.type = 'button';
   close.title = t('detail_clear');
+  close.setAttribute('aria-label', t('detail_clear') || 'Close');
   close.addEventListener('click', (ev) => {
+    ev.preventDefault();
     ev.stopPropagation();
-    setNetFocus(null);
+    clearNetDetail();
   });
   head.append(close);
 
@@ -744,7 +746,8 @@ function renderNetwork(network) {
   };
   const neighbors = netNeighborIds(view, soloId);
   const focusing = Boolean(soloId);
-  const detailId = netFocusId || soloId;
+  // Detail panel only when user selected a node (X / Esc / empty click clears)
+  const detailId = netFocusId || null;
 
   let edgeLayer = netSvg.querySelector('g.net-edges');
   let nodeLayer = netSvg.querySelector('g.net-nodes');
@@ -837,12 +840,14 @@ function renderNetwork(network) {
     const hot = n.alive || n.active || n.processAlive || ACTIVE_PHASES.has(n.phase);
     const idle = isAgent && !hot && (n.phase === 'idle' || !n.alive);
     const isSolo = isAgent && n.id === soloId;
-    const isFocus = n.id === detailId || isSolo;
-    const isNeighbor = focusing && neighbors.has(n.id);
+    // Focus ring only for explicit selection (not auto-solo) so × can hide the panel
+    const isFocus = Boolean(detailId) && n.id === detailId;
+    const isNeighbor = Boolean(detailId) && neighbors.has(n.id);
     // Other agents stay visible but dimmed (click to switch); only solo has links
     const isFaded = isAgent ? n.id !== soloId : false;
     const clsParts = ['net-node', 'kind-' + (n.kind || 'tool'), hot ? 'hot' : 'cool'];
     if (idle) clsParts.push('idle');
+    if (isSolo) clsParts.push('solo');
     if (isFocus) clsParts.push('focus');
     if (isNeighbor && !isFocus) clsParts.push('neighbor');
     if (isFaded) clsParts.push('faded');
@@ -936,10 +941,22 @@ function renderNetwork(network) {
     );
   }
 
+  // Hide panel when no explicit selection (close × sets netFocusId = null)
   const focusNode = detailId
-    ? map.get(detailId) || (view.nodes || []).find((n) => n.id === detailId)
+    ? map.get(detailId) || (view.nodes || []).find((n) => n.id === detailId) || null
     : null;
-  renderNetDetail(focusNode || null, view);
+  renderNetDetail(focusNode, view);
+}
+
+/** Close map detail panel; keep solo-agent edges (auto pick). */
+function clearNetDetail() {
+  netFocusId = null;
+  if (netDetail) {
+    netDetail.hidden = true;
+    netDetail.replaceChildren();
+  }
+  fpNet = '';
+  if (lastNetwork) renderNetwork(lastNetwork);
 }
 
 function connectionChips(item) {
@@ -1471,8 +1488,8 @@ netSvg?.addEventListener('click', (ev) => {
     setNetFocus(g.dataset.id === netFocusId ? null : g.dataset.id);
     return;
   }
-  // background → auto-pick working agent
-  if (netFocusId) setNetFocus(null);
+  // background → hide detail, auto solo edges
+  if (netFocusId) clearNetDetail();
 });
 netSvg?.addEventListener('keydown', (ev) => {
   if (ev.key !== 'Enter' && ev.key !== ' ') return;
@@ -1488,12 +1505,12 @@ mainTabs?.addEventListener('click', (ev) => {
   if (!btn) return;
   setTab(btn.dataset.tab);
 });
-// Keyboard: 1-3 switch tabs; Esc clears map focus
+// Keyboard: 1-3 switch tabs; Esc closes map detail
 document.addEventListener('keydown', (ev) => {
   if (ev.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(ev.target.tagName)) return;
   if (ev.key === 'Escape' && netFocusId) {
     ev.preventDefault();
-    setNetFocus(null);
+    clearNetDetail();
     return;
   }
   const map = { 1: 'flow', 2: 'net', 3: 'more' };
