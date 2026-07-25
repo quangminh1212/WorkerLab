@@ -279,6 +279,31 @@ function netLabel(node) {
   return t;
 }
 
+/** Icon glyph for network node kind / agent brand. */
+function netIcon(node) {
+  const kind = node.kind || 'tool';
+  const label = String(node.label || node.id || '').toLowerCase();
+  if (kind === 'agent') {
+    if (label.includes('grok')) return '⚡';
+    if (label.includes('hermes')) return '✦';
+    if (label.includes('codex')) return '⌘';
+    if (label.includes('claude')) return '◈';
+    if (label.includes('cursor')) return '▣';
+    if (label.includes('copilot')) return '✦';
+    return '🤖';
+  }
+  if (kind === 'model') return '◈';
+  if (kind === 'workspace') return '📁';
+  if (kind === 'process') return '⚙';
+  if (kind === 'terminal') return '>_';
+  if (kind === 'file') return '▤';
+  if (kind === 'web') return '◉';
+  if (kind === 'mcp') return '◆';
+  if (kind === 'browser') return '◎';
+  if (kind === 'tool') return toolMeta(node.label).icon;
+  return toolMeta(node.label || kind).icon;
+}
+
 /**
  * Clean radial layout:
  * - agents evenly on inner ring
@@ -441,8 +466,9 @@ function networkSignature(network) {
 
 function renderNetwork(network) {
   if (!netSvg) return;
-  const sig = networkSignature(network);
-  if (sig === fpNet && netSvg.childNodes.length) return;
+  // v2: icon glyphs instead of bare circles
+  const sig = `icons-v2|${networkSignature(network)}`;
+  if (sig === fpNet && netSvg.querySelector('text.node-icon')) return;
   fpNet = sig;
 
   const { placed, edges, map } = layoutNetwork(network);
@@ -519,18 +545,35 @@ function renderNetwork(network) {
     if (!map.has(id)) g.remove();
   }
   for (const n of placed) {
-    const r = n.kind === 'agent' ? 22 : 14;
+    const isAgent = n.kind === 'agent';
+    const r = isAgent ? 24 : 18;
     const hot = n.alive || n.active || n.processAlive;
-    const cls = `net-node kind-${n.kind} ${hot ? 'hot' : 'cool'} phase-${n.phase || ''}`;
+    const cls = `net-node kind-${n.kind || 'tool'} ${hot ? 'hot' : 'cool'} phase-${n.phase || ''}`;
     let g = existingNodes.get(n.id);
     if (!g) {
       g = svgEl('g', { class: cls, transform: `translate(${n.x},${n.y})` });
       g.dataset.id = n.id;
+      // soft badge behind icon
       g.append(svgEl('circle', { r, class: 'node-disc' }));
-      const label = svgEl('text', { y: r + 14, 'text-anchor': 'middle', class: 'node-label' });
+      const icon = svgEl('text', {
+        y: isAgent ? 6 : 5,
+        'text-anchor': 'middle',
+        class: 'node-icon',
+        'dominant-baseline': 'middle',
+      });
+      g.append(icon);
+      const label = svgEl('text', {
+        y: r + 14,
+        'text-anchor': 'middle',
+        class: 'node-label',
+      });
       g.append(label);
-      if (n.kind === 'agent') {
-        const sub = svgEl('text', { y: 4, 'text-anchor': 'middle', class: 'node-sub' });
+      if (isAgent) {
+        const sub = svgEl('text', {
+          y: r + 26,
+          'text-anchor': 'middle',
+          class: 'node-sub',
+        });
         g.append(sub);
       }
       g.append(svgEl('title'));
@@ -538,20 +581,47 @@ function renderNetwork(network) {
     } else {
       g.setAttribute('transform', `translate(${n.x},${n.y})`);
       if (g.getAttribute('class') !== cls) g.setAttribute('class', cls);
+      // ensure icon exists when upgrading from old DOM
+      if (!g.querySelector('text.node-icon')) {
+        const icon = svgEl('text', {
+          y: isAgent ? 6 : 5,
+          'text-anchor': 'middle',
+          class: 'node-icon',
+          'dominant-baseline': 'middle',
+        });
+        const disc = g.querySelector('circle.node-disc');
+        if (disc && disc.nextSibling) g.insertBefore(icon, disc.nextSibling);
+        else g.append(icon);
+      }
+      // agent phase line under label
+      if (isAgent && !g.querySelector('text.node-sub')) {
+        const sub = svgEl('text', {
+          y: r + 26,
+          'text-anchor': 'middle',
+          class: 'node-sub',
+        });
+        g.append(sub);
+      }
     }
 
     // pulse ring for live agents only
     let pulse = g.querySelector('circle.node-pulse');
-    const wantPulse = n.kind === 'agent' && (n.alive || ACTIVE_PHASES.has(n.phase));
+    const wantPulse = isAgent && (n.alive || ACTIVE_PHASES.has(n.phase));
     if (wantPulse && !pulse) {
-      pulse = svgEl('circle', { r: r + 6, class: 'node-pulse' });
-      g.insertBefore(pulse, g.querySelector('.node-label'));
+      pulse = svgEl('circle', { r: r + 7, class: 'node-pulse' });
+      g.insertBefore(pulse, g.querySelector('.node-disc') || g.firstChild);
     } else if (!wantPulse && pulse) {
       pulse.remove();
+    } else if (pulse) {
+      pulse.setAttribute('r', String(r + 7));
     }
 
+    const disc = g.querySelector('circle.node-disc');
+    if (disc) disc.setAttribute('r', String(r));
+
+    setText(g.querySelector('text.node-icon'), netIcon(n));
     setText(g.querySelector('text.node-label'), netLabel(n));
-    if (n.kind === 'agent') {
+    if (isAgent) {
       setText(g.querySelector('text.node-sub'), (phaseLabels[n.phase] || n.phase || '').slice(0, 12));
     }
     setText(

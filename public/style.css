@@ -187,19 +187,32 @@ body{
 .net-edge{stroke:var(--border-default);stroke-width:1.1;opacity:.28}
 .net-edge.active{stroke:var(--primary);stroke-width:2.1;opacity:.9}
 .net-edge.dim{stroke:var(--border-default);opacity:.18}
-.net-node .node-disc{fill:var(--bg-secondary);stroke:var(--border-default);stroke-width:1.6}
-.net-node.hot .node-disc{stroke:var(--primary);stroke-width:2.1}
-.net-node.cool .node-disc{opacity:.92}
-.net-node.kind-agent .node-disc{fill:color-mix(in srgb,var(--primary) 22%,var(--bg-secondary));stroke:var(--primary)}
-.net-node.kind-model .node-disc{stroke:var(--info)}
-.net-node.kind-workspace .node-disc{stroke:var(--warning)}
-.net-node.kind-process .node-disc{stroke:var(--success)}
+.net-node .node-disc{fill:var(--bg-secondary);stroke:var(--border-default);stroke-width:1.5}
+.net-node.hot .node-disc{stroke:var(--primary);stroke-width:2}
+.net-node.cool .node-disc{opacity:.95}
+.net-node.kind-agent .node-disc{fill:color-mix(in srgb,var(--primary) 20%,var(--bg-secondary));stroke:var(--primary)}
+.net-node.kind-model .node-disc{fill:color-mix(in srgb,var(--info) 14%,var(--bg-secondary));stroke:var(--info)}
+.net-node.kind-workspace .node-disc{fill:color-mix(in srgb,var(--warning) 14%,var(--bg-secondary));stroke:var(--warning)}
+.net-node.kind-process .node-disc{fill:color-mix(in srgb,var(--success) 14%,var(--bg-secondary));stroke:var(--success)}
 .net-node.kind-tool .node-disc,
 .net-node.kind-file .node-disc,
 .net-node.kind-terminal .node-disc,
 .net-node.kind-web .node-disc,
-.net-node.kind-mcp .node-disc{stroke:var(--accent)}
-.node-pulse{fill:none;stroke:var(--primary);stroke-width:1;opacity:.45;animation:glow 2s ease-in-out infinite}
+.net-node.kind-mcp .node-disc,
+.net-node.kind-browser .node-disc{fill:color-mix(in srgb,var(--accent) 12%,var(--bg-secondary));stroke:var(--accent)}
+.node-pulse{fill:none;stroke:var(--primary);stroke-width:1.2;opacity:.4;animation:glow 2s ease-in-out infinite}
+.node-icon{
+  font-size:16px;font-family:"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",system-ui,sans-serif;
+  fill:var(--text-primary);user-select:none;pointer-events:none;
+}
+.net-node.kind-agent .node-icon{font-size:20px}
+.net-node.kind-model .node-icon{fill:var(--info);font-size:15px}
+.net-node.kind-workspace .node-icon{font-size:15px}
+.net-node.kind-process .node-icon{fill:var(--success);font-size:14px}
+.net-node.kind-terminal .node-icon{fill:var(--tool-terminal);font-size:13px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:700}
+.net-node.kind-file .node-icon{fill:var(--tool-file)}
+.net-node.kind-web .node-icon{fill:var(--tool-web)}
+.net-node.kind-mcp .node-icon{fill:var(--tool-mcp)}
 .node-label{
   fill:var(--text-primary);font-size:11px;font-weight:600;font-family:inherit;
   paint-order:stroke fill;stroke:var(--bg-secondary);stroke-width:4px;stroke-linejoin:round;
@@ -212,12 +225,12 @@ body{
 .net-node.cool .node-label{fill:var(--text-secondary)}
 .net-legend{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end}
 .net-legend .lg{font-size:12px;color:var(--text-secondary);display:inline-flex;align-items:center;gap:6px;font-weight:500}
-.net-legend .lg::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--border-default)}
-.net-legend .lg.agent::before{background:var(--primary)}
-.net-legend .lg.model::before{background:var(--info)}
-.net-legend .lg.workspace::before{background:var(--warning)}
-.net-legend .lg.tool::before{background:var(--accent)}
-.net-legend .lg.process::before{background:var(--success)}
+.net-legend .lg::before{content:'';font-size:13px;line-height:1;width:auto;height:auto;border-radius:0;background:transparent}
+.net-legend .lg.agent::before{content:'⚡'}
+.net-legend .lg.model::before{content:'◈';color:var(--info)}
+.net-legend .lg.workspace::before{content:'📁'}
+.net-legend .lg.tool::before{content:'⬡';color:var(--accent)}
+.net-legend .lg.process::before{content:'⚙';color:var(--success)}
 
 .meta-row{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
 .meta-chip{
