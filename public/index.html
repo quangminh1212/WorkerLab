@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>WorkerLab Dashboard</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+  <div class="brand">
+    <h1>WorkerLab</h1>
+    <p>AI Workflow Monitor · local only</p>
+  </div>
+  <div class="header-actions">
+    <button type="button" id="themeToggle" aria-label="Đổi giao diện">☀ Light</button>
+    <div id="clock"></div>
+  </div>
+</header>
+<main>
+  <section class="stats" id="stats" aria-live="polite"></section>
+
+  <section class="flow-section">
+    <div class="section-title">
+      <div>
+        <h2>Bản đồ hoạt động</h2>
+        <p>Agent → phiên làm việc → công cụ đang dùng</p>
+      </div>
+      <div class="meta">
+        <i class="live-dot" id="liveDot"></i>
+        <span id="health">Đang kết nối…</span>
+      </div>
+    </div>
+    <div class="filters" id="filters" role="tablist" aria-label="Bộ lọc phiên">
+      <button type="button" data-filter="working" class="active" role="tab">Đang xử lý</button>
+      <button type="button" data-filter="alive" role="tab">Phiên mở</button>
+      <button type="button" data-filter="all" role="tab">Tất cả</button>
+    </div>
+    <div class="flow-shell">
+      <div class="flow-legend"><span>AGENT</span><span>PHIÊN LÀM VIỆC</span><span>CÔNG CỤ</span></div>
+      <div id="flow" class="flow"></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="section-title">
+      <div>
+        <h2>Chi tiết phiên</h2>
+        <p>Làm mới mỗi 3 giây · chỉ đọc local process/session</p>
+      </div>
+    </div>
+    <div id="board" class="board"></div>
+  </section>
+</main>
+
+<template id="card">
+  <article>
+    <div class="top"><strong class="agent"></strong><span class="phase"></span></div>
+    <h3></h3>
+    <p class="action"></p>
+    <div class="tools"></div>
+    <footer><span class="badge"></span><time></time></footer>
+  </article>
+</template>
+<script type="module" src="/app.js"></script>
+</body>
+</html>

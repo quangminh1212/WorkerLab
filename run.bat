@@ -1,34 +1,31 @@
 @echo off
+setlocal
 cd /d "%~dp0"
 
-echo === WorkerLab ===
-echo.
-
-:: check venv
-if exist .venv\Scripts\python.exe (
-    set PY=.venv\Scripts\python.exe
-) else (
-    set PY=python
+where node >nul 2>nul || (
+  echo ERROR: Node.js 20+ is required for the dashboard.
+  echo https://nodejs.org/
+  pause
+  exit /b 1
 )
 
-:: ensure installed
-%PY% -c "import workerlab" 2>nul
-if errorlevel 1 (
-    echo [install] pip install -e ".[dev]" ...
-    %PY% -m pip install -q -e ".[dev]"
-    echo.
+where python >nul 2>nul || (
+  echo ERROR: Python 3.11+ is required for live probes.
+  pause
+  exit /b 1
 )
 
-:: smoke check first
-echo [smoke] ...
-%PY% -m workerlab smoke
-if errorlevel 1 (
-    echo WARNING: smoke check failed -- starting anyway
-    echo.
+python -c "import workerlab" >nul 2>nul || (
+  echo Installing workerlab package...
+  python -m pip install -q -e ".[dev]"
+  if errorlevel 1 (
+    echo ERROR: pip install failed
+    pause
+    exit /b 1
+  )
 )
 
-:: run live monitor (default)
-echo.
-echo [watch] live coding-agent monitor (Ctrl+C to stop)
-echo.
-%PY% -m workerlab watch --interval 3
+echo Starting WorkerLab dashboard on http://127.0.0.1:4173
+start "" http://127.0.0.1:4173
+node server.js
+if errorlevel 1 pause
