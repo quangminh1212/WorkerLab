@@ -7,6 +7,7 @@ const MESSAGES = {
   vi: {
     doc_title: 'WorkerLab — Theo dõi agent',
     brand_tagline: 'Agent local · Settings để đổi theme / poll',
+    brand_badge: 'Monitor',
     health_connecting: 'Đang kết nối…',
     health_live: 'Live',
     health_offline: 'Mất kết nối',
@@ -165,6 +166,7 @@ const MESSAGES = {
   en: {
     doc_title: 'WorkerLab — Agent monitor',
     brand_tagline: 'Local agents · Settings for theme / poll',
+    brand_badge: 'Monitor',
     health_connecting: 'Connecting…',
     health_live: 'Live',
     health_offline: 'Disconnected',

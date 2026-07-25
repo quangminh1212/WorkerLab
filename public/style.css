@@ -193,41 +193,83 @@ body{
   gap:0;width:100%;min-width:0;
 }
 .app-header{
-  display:grid;grid-template-columns:minmax(140px,auto) minmax(0,1fr) auto;
-  align-items:center;gap:12px 18px;
-  padding:14px 2px 12px;border-bottom:1px solid var(--header-border);
-  background:transparent;z-index:10;min-height:0;
+  padding:12px 0 10px;z-index:10;min-height:0;background:transparent;
+  border-bottom:none;
 }
+/* Product command bar — glass card (international SaaS header) */
+.header-bar{
+  display:grid;
+  grid-template-columns:minmax(200px,auto) minmax(0,1fr) auto;
+  align-items:center;gap:14px 18px;
+  padding:12px 14px 12px 12px;
+  border-radius:18px;
+  background:
+    linear-gradient(135deg,color-mix(in srgb,var(--primary) 10%,var(--bg-secondary)) 0%,var(--bg-secondary) 42%,var(--bg-secondary) 100%);
+  border:1px solid color-mix(in srgb,var(--primary) 18%,var(--border-subtle));
+  box-shadow:var(--shadow),inset 0 1px 0 var(--hairline);
+  backdrop-filter:blur(14px) saturate(1.15);
+  position:relative;overflow:hidden;
+}
+.header-bar::before{
+  content:'';position:absolute;inset:0 auto auto 0;width:42%;height:100%;pointer-events:none;
+  background:radial-gradient(420px 120px at 0% 0%,var(--surface-glow),transparent 70%);
+  opacity:.9;
+}
+.header-bar > *{position:relative;z-index:1}
+.brand{
+  display:flex;align-items:center;gap:12px;min-width:0;padding:2px 4px 2px 2px;
+}
+.brand-mark{
+  flex-shrink:0;width:40px;height:40px;border-radius:12px;
+  display:grid;place-items:center;
+  background:color-mix(in srgb,var(--primary) 14%,var(--bg-tertiary));
+  border:1px solid color-mix(in srgb,var(--primary) 35%,var(--border-default));
+  box-shadow:0 4px 14px color-mix(in srgb,var(--primary) 22%,transparent);
+}
+.brand-mark svg{display:block;width:28px;height:28px}
+.brand-text{min-width:0}
+.brand-row{display:flex;align-items:center;gap:8px;min-width:0}
 .app-header .brand h1{
-  margin:0;font-size:20px;font-weight:700;letter-spacing:-0.03em;line-height:1.15;
+  margin:0;font-size:18px;font-weight:750;letter-spacing:-0.035em;line-height:1.15;
   color:var(--text-primary);
-  background:linear-gradient(120deg,var(--text-primary) 30%,var(--primary));
-  -webkit-background-clip:text;background-clip:text;
-  color:transparent;
+  white-space:nowrap;
 }
-html[data-theme="light"] .app-header .brand h1{
-  background:linear-gradient(120deg,#1f1f1f 20%,var(--primary));
-  -webkit-background-clip:text;background-clip:text;color:transparent;
+.brand-badge{
+  font:10px/1 ui-sans-serif,system-ui,sans-serif;font-weight:700;letter-spacing:.06em;text-transform:uppercase;
+  padding:4px 7px;border-radius:999px;flex-shrink:0;
+  color:var(--primary);
+  background:color-mix(in srgb,var(--primary) 14%,transparent);
+  border:1px solid color-mix(in srgb,var(--primary) 28%,transparent);
 }
-.app-header .brand p{margin:3px 0 0;color:var(--text-tertiary);font-size:12px;line-height:1.35;font-weight:500}
+.app-header .brand p{
+  margin:3px 0 0;color:var(--text-tertiary);font-size:11.5px;line-height:1.35;font-weight:500;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px;
+}
 .header-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}
 .live-meta{
   display:inline-flex;align-items:center;gap:7px;font-size:12px;color:var(--text-secondary);
-  font-weight:550;white-space:nowrap;max-width:200px;overflow:hidden;text-overflow:ellipsis;
-  padding:6px 10px;border-radius:999px;background:var(--bg-secondary);
+  font-weight:600;white-space:nowrap;max-width:220px;overflow:hidden;text-overflow:ellipsis;
+  padding:8px 12px;border-radius:999px;
+  background:color-mix(in srgb,var(--bg-tertiary) 80%,var(--bg-secondary));
   border:1px solid var(--border-subtle);
+  box-shadow:inset 0 1px 0 var(--hairline);
 }
 .icon-btn{
   display:inline-flex;align-items:center;justify-content:center;
   width:40px;height:40px;padding:0;border-radius:12px;
-  border:1px solid transparent;background:var(--bg-secondary);
+  border:1px solid var(--border-subtle);
+  background:color-mix(in srgb,var(--bg-tertiary) 70%,var(--bg-secondary));
   color:var(--text-secondary);cursor:pointer;flex-shrink:0;
-  transition:background .15s,border-color .15s,color .15s,box-shadow .15s;
+  transition:background .15s,border-color .15s,color .15s,box-shadow .15s,transform .15s;
 }
-.icon-btn:hover{background:var(--bg-tertiary);color:var(--primary);border-color:var(--border-default)}
-.icon-btn[aria-expanded="true"]{
+.icon-btn:hover{
   background:var(--bg-selected);color:var(--primary);
   border-color:color-mix(in srgb,var(--primary) 35%,var(--border-default));
+  transform:translateY(-1px);
+}
+.icon-btn[aria-expanded="true"]{
+  background:var(--bg-selected);color:var(--primary);
+  border-color:color-mix(in srgb,var(--primary) 40%,var(--border-default));
   box-shadow:0 0 0 3px var(--ring);
 }
 .settings-wrap{position:relative}
@@ -266,38 +308,66 @@ html[data-theme="light"] .app-header .brand h1{
 .settings-row select{appearance:auto}
 #clock{
   font:12px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--text-secondary);
-  padding:7px 12px;background:var(--bg-secondary);border:1px solid var(--border-subtle);
-  border-radius:999px;white-space:nowrap;font-weight:550;
+  padding:8px 12px;
+  background:color-mix(in srgb,var(--bg-tertiary) 70%,var(--bg-secondary));
+  border:1px solid var(--border-subtle);
+  border-radius:999px;white-space:nowrap;font-weight:600;
+  box-shadow:inset 0 1px 0 var(--hairline);
 }
 .live-dot{width:8px;height:8px;border-radius:50%;background:var(--success);box-shadow:0 0 0 0 transparent;display:inline-block;flex-shrink:0}
-.live-dot:not(.off){box-shadow:0 0 0 4px color-mix(in srgb,var(--primary) 25%,transparent);background:var(--primary)}
+.live-dot:not(.off){box-shadow:0 0 0 4px color-mix(in srgb,var(--primary) 28%,transparent);background:var(--primary)}
 .live-dot.off{background:var(--text-tertiary);box-shadow:none;animation:none}
 
-/* KPI stats */
-.stats{display:grid;grid-template-columns:repeat(4,minmax(72px,1fr));gap:10px;min-width:0}
-.stat{
-  background:var(--bg-secondary);
-  border:1px solid var(--border-subtle);
-  border-radius:var(--radius-lg);
-  padding:12px 14px 12px 16px;position:relative;overflow:hidden;min-width:0;
-  box-shadow:var(--shadow-sm);
-  transition:border-color .15s,transform .15s,box-shadow .15s;
+/* KPI stats — dense product metrics */
+.stats{
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;min-width:0;
 }
-.stat:hover{border-color:color-mix(in srgb,var(--primary) 30%,var(--border-default));box-shadow:var(--shadow)}
+.stat{
+  background:color-mix(in srgb,var(--bg-tertiary) 55%,var(--bg-secondary));
+  border:1px solid var(--border-subtle);
+  border-radius:14px;
+  padding:10px 12px 11px;position:relative;overflow:hidden;min-width:0;
+  box-shadow:inset 0 1px 0 var(--hairline);
+  transition:border-color .15s,transform .15s,box-shadow .15s,background .15s;
+  display:flex;flex-direction:column;gap:6px;
+}
+.stat:hover{
+  border-color:color-mix(in srgb,var(--primary) 32%,var(--border-default));
+  box-shadow:var(--shadow-sm),inset 0 1px 0 var(--hairline);
+  transform:translateY(-1px);
+  background:color-mix(in srgb,var(--primary) 8%,var(--bg-secondary));
+}
 .stat::before{
   content:'';position:absolute;top:0;left:0;right:0;height:2px;
-  background:linear-gradient(90deg,var(--primary),color-mix(in srgb,var(--primary) 20%,transparent));
-  opacity:.9;
+  background:linear-gradient(90deg,var(--primary),transparent 85%);
+  opacity:.95;
 }
-.stat span{
-  display:block;font-size:11px;color:var(--text-tertiary);text-transform:uppercase;
-  letter-spacing:.04em;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+.stat-top{display:flex;align-items:center;gap:7px;min-width:0}
+.stat-ico{
+  width:26px;height:26px;border-radius:8px;flex-shrink:0;
+  display:inline-flex;align-items:center;justify-content:center;
+  background:color-mix(in srgb,var(--primary) 14%,var(--bg-secondary));
+  color:var(--primary);
+  border:1px solid color-mix(in srgb,var(--primary) 22%,transparent);
 }
-.stat b{display:block;font-size:24px;font-weight:700;margin-top:4px;color:var(--text-primary);letter-spacing:-0.03em;line-height:1.1}
-.stat.alive::before{background:linear-gradient(90deg,var(--success),transparent)}
-.stat.work::before{background:linear-gradient(90deg,var(--warning),transparent)}
-.stat.tools::before{background:linear-gradient(90deg,var(--info),transparent)}
-.stat.agents::before{background:linear-gradient(90deg,var(--primary),transparent)}
+.stat-ico .stat-svg,.stat-ico .ui-icon{width:14px;height:14px;display:block}
+.stat.alive .stat-ico{color:var(--success);background:color-mix(in srgb,var(--success) 14%,var(--bg-secondary));border-color:color-mix(in srgb,var(--success) 28%,transparent)}
+.stat.work .stat-ico{color:var(--warning);background:color-mix(in srgb,var(--warning) 14%,var(--bg-secondary));border-color:color-mix(in srgb,var(--warning) 28%,transparent)}
+.stat.tools .stat-ico{color:var(--info);background:color-mix(in srgb,var(--info) 14%,var(--bg-secondary));border-color:color-mix(in srgb,var(--info) 28%,transparent)}
+.stat.agents .stat-ico{color:var(--primary)}
+.stat-label,.stat span.stat-label,.stat .stat-top span{
+  display:block;font-size:10.5px;color:var(--text-tertiary);text-transform:uppercase;
+  letter-spacing:.05em;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;
+}
+.stat b,.stat-value{
+  display:block;font-size:22px;font-weight:750;margin:0;color:var(--text-primary);
+  letter-spacing:-0.04em;line-height:1.05;font-variant-numeric:tabular-nums;
+  padding-left:2px;
+}
+.stat.alive::before{background:linear-gradient(90deg,var(--success),transparent 85%)}
+.stat.work::before{background:linear-gradient(90deg,var(--warning),transparent 85%)}
+.stat.tools::before{background:linear-gradient(90deg,var(--info),transparent 85%)}
+.stat.agents::before{background:linear-gradient(90deg,var(--primary),transparent 85%)}
 
 /* Tabs — segmented underline (international product UI) */
 .tabs{
@@ -924,10 +994,11 @@ article,.stat,.flow-row,.tool-node{animation:none}
 
 /* Header stacks: brand + actions / stats full width */
 @media (max-width:1100px){
-  .app-header{
+  .header-bar{
     grid-template-columns:1fr auto;
     grid-template-rows:auto auto;
-    gap:10px 12px;
+    gap:12px;
+    padding:12px;
   }
   .app-header .brand{grid-column:1;min-width:0}
   .header-actions{grid-column:2;grid-row:1}

@@ -84,6 +84,24 @@ function visibleItems() {
   return lastAgents.map(workflowFromAgent);
 }
 
+const STAT_ICON = {
+  agents: 'agent',
+  alive: 'process',
+  work: 'ai',
+  tools: 'tool',
+};
+
+function buildStatCard(label, value, type, tip) {
+  const card = el('div', `stat ${type}`);
+  card.title = tip || '';
+  const top = el('div', 'stat-top');
+  const ico = el('i', `stat-ico kind-${type}`);
+  ico.append(makeIconSvg(STAT_ICON[type] || 'tool', { size: 14, className: 'ui-icon stat-svg' }));
+  top.append(ico, el('span', 'stat-label', label));
+  card.append(top, el('b', 'stat-value', String(value ?? 0)));
+  return card;
+}
+
 function renderStats(summary) {
   const s = summary || {
     agentsDetected: 0,
@@ -98,30 +116,26 @@ function renderStats(summary) {
     [t('stat_working'), s.working, 'work', t('stat_working_tip')],
     [t('stat_tools'), s.toolsRecent, 'tools', t('stat_tools_tip')],
   ];
-  const sig = stableJson(cards.map(([l, v, t]) => [l, v, t]));
+  const sig = stableJson(cards.map(([l, v, ty]) => [l, v, ty]));
   if (sig === fpStats && stats.children.length === cards.length) {
     cards.forEach(([, value], i) => {
-      const b = stats.children[i]?.querySelector('b');
+      const b = stats.children[i]?.querySelector('b.stat-value, b');
       setText(b, String(value ?? 0));
     });
     return;
   }
   fpStats = sig;
-  if (stats.children.length !== cards.length) {
-    stats.replaceChildren(...cards.map(([label, value, type, tip]) => {
-      const card = el('div', `stat ${type}`);
-      card.title = tip || '';
-      card.append(el('span', '', label), el('b', '', String(value ?? 0)));
-      return card;
-    }));
+  if (stats.children.length !== cards.length || !stats.querySelector('.stat-top')) {
+    stats.replaceChildren(...cards.map(([label, value, type, tip]) =>
+      buildStatCard(label, value, type, tip)));
     return;
   }
   cards.forEach(([label, value, type, tip], i) => {
     const card = stats.children[i];
     setClass(card, `stat ${type}`);
     card.title = tip || '';
-    setText(card.querySelector('span'), label);
-    setText(card.querySelector('b'), String(value ?? 0));
+    setText(card.querySelector('.stat-label, span'), label);
+    setText(card.querySelector('b.stat-value, b'), String(value ?? 0));
   });
 }
 
