@@ -396,85 +396,109 @@ html[data-theme="light"] .live-dot:not(.off){box-shadow:0 0 0 2px rgba(0,0,0,.06
   color:var(--text-secondary);border-color:transparent;
 }
 
-/* Panels — content fills remaining viewport */
-.panels{min-height:0;display:flex;flex-direction:column;min-width:0;overflow:hidden}
-.panel{
-  min-height:0;flex:1;display:none;flex-direction:column;padding-top:8px;min-width:0;overflow:hidden;
+/* Module chrome (tabs + filter) + draggable module board */
+.mod-chrome{
+  flex-shrink:0;display:flex;flex-direction:column;gap:0;
+  border-bottom:1px solid var(--header-border);
 }
-.panel.active{display:flex}
-.panel-toolbar{
-  display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
-  flex-shrink:0;padding:0 0 8px;
+.mod-filter-bar{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+  padding:8px 0 10px;
 }
-.panel-toolbar h2{margin:0;font-size:13px;font-weight:600;color:var(--text-primary);letter-spacing:-0.01em}
-.panel-toolbar p{margin:0;color:var(--text-secondary);font-size:12px;font-weight:400}
-.panel-meta{font-size:11px;color:var(--text-tertiary);font-weight:400}
-.panel-body{
-  min-height:0;flex:1;overflow:auto;
-  background:var(--bg-secondary);
-  border:1px solid var(--border-subtle);
-  border-radius:10px;
-  box-shadow:none;
-  background-image:none;
+.mod-hint{
+  margin:0;font-size:11px;color:var(--text-tertiary);font-weight:500;
+  white-space:nowrap;
 }
-.panel-toolbar.toolbar-compact{padding-bottom:8px;gap:8px}
 .tabs-simple button{padding:10px 12px}
-/* Tab already names the view — drop duplicate page title on Live */
-.panel-live .panel-toolbar h2{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);border:0}
-.panel-live .panel-toolbar{justify-content:flex-end;min-height:32px}
+.panel-meta{font-size:11px;color:var(--text-tertiary);font-weight:400}
 
-/* Live: flow sizes to content, board fills rest (no giant empty band) */
-.live-split{
-  display:grid;grid-template-rows:auto minmax(0,1fr);gap:0;overflow:hidden;padding:0;
-  min-height:0;min-width:0;
-}
-.live-flow{
-  min-height:0;min-width:0;max-height:min(42vh,380px);overflow:auto;
-  border-bottom:1px solid var(--border-subtle);
-  border-radius:0;box-shadow:none;background:transparent;
-  -webkit-overflow-scrolling:touch;
-}
-.live-board{min-height:0;overflow:auto;padding:8px 10px 10px;background:color-mix(in srgb,var(--bg-primary) 92%,var(--bg-secondary))}
-.live-board-head{
-  font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;
-  color:var(--text-tertiary);margin:0 0 8px;padding:0 2px;
-}
-.live-board .board{padding:0}
-
-/* More = history + context, one scene */
-.more-split{
-  display:grid;grid-template-columns:1fr 1fr;gap:0;min-height:0;min-width:0;overflow:hidden;padding:0;
-}
-.more-block{
-  min-height:0;overflow:auto;padding:8px 10px;
-  border-right:1px solid var(--border-subtle);
-}
-.more-block:last-child{border-right:0}
-.more-block h3{
-  margin:0 0 6px;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;
-  color:var(--text-tertiary);
-}
-.more-block .history,.more-block .context-board{
-  height:auto;max-height:none;overflow:visible;padding:0;border:0;box-shadow:none;background:transparent;
-}
-/* Network graph — fit shell width; vertical scroll only if tall */
-#panel-net.panel{overflow:hidden;min-height:0}
-#panel-net .panel-toolbar{flex-shrink:0}
-#panel-net .panel-body.net-shell{
-  overflow-x:hidden;overflow-y:auto;min-height:0;flex:1;
-  display:block;
+.module-board{
+  min-height:0;flex:1;overflow:auto;min-width:0;
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:10px;
+  padding:10px 0 12px;
+  align-content:start;
   scrollbar-gutter:stable;
 }
+.mod{
+  min-width:0;min-height:0;
+  display:flex;flex-direction:column;
+  background:var(--bg-secondary);
+  border:1px solid var(--border-subtle);
+  border-radius:12px;
+  overflow:hidden;
+  transition:border-color .15s,box-shadow .15s,opacity .15s;
+}
+.mod.mod-span-full{grid-column:1/-1}
+.mod.mod-span-half{grid-column:span 1}
+.mod.mod-focus{
+  border-color:var(--border-strong);
+  box-shadow:0 0 0 1px color-mix(in srgb,var(--text-secondary) 18%,transparent);
+}
+.mod.dragging{
+  opacity:.55;
+  border-color:var(--text-tertiary);
+  box-shadow:0 8px 24px rgba(0,0,0,.25);
+}
+.mod.drag-over{
+  border-color:var(--text-secondary);
+  outline:1px dashed color-mix(in srgb,var(--text-secondary) 45%,transparent);
+  outline-offset:-2px;
+}
+.mod-head{
+  display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+  flex-shrink:0;padding:8px 10px;
+  border-bottom:1px solid var(--border-subtle);
+  background:color-mix(in srgb,var(--bg-tertiary) 55%,var(--bg-secondary));
+  user-select:none;
+  cursor:grab;
+}
+.mod-head:active{cursor:grabbing}
+.mod-drag{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:22px;height:22px;border-radius:6px;
+  font-size:12px;line-height:1;letter-spacing:-1px;
+  color:var(--text-tertiary);cursor:grab;
+  flex-shrink:0;
+}
+.mod-drag:hover{color:var(--text-primary);background:var(--bg-selected)}
+.mod-head h2{
+  margin:0;font-size:13px;font-weight:600;color:var(--text-primary);
+  letter-spacing:-0.01em;flex:1;min-width:0;
+}
+.mod-head .tab-count,.mod-head .panel-meta,.mod-head .net-legend{flex-shrink:0}
+.mod-body{
+  min-height:0;flex:1;overflow:auto;
+  padding:8px 10px 10px;
+  -webkit-overflow-scrolling:touch;
+}
+#mod-flow .mod-body{max-height:min(42vh,380px)}
+#mod-board .mod-body{max-height:min(46vh,420px);padding:8px 10px 10px}
+#mod-net .mod-body{
+  max-height:min(58vh,560px);padding:8px 12px 12px;
+  overflow-x:hidden;overflow-y:auto;position:relative;
+}
+#mod-history .mod-body,#mod-context .mod-body{max-height:min(40vh,360px)}
+.live-board{background:transparent;padding:0}
+.live-board .board{padding:0}
+.flow-shell{padding:0;background:transparent;border:0}
+
+/* Network graph inside module */
 .net-shell{
   padding:8px 12px 12px;overflow-x:hidden;overflow-y:auto;
-  position:relative;background:var(--bg-secondary);
-  border:0;border-radius:10px;
-  min-width:0;
+  position:relative;background:transparent;
+  border:0;border-radius:0;min-width:0;
 }
 .net-svg{
   display:block;position:relative;z-index:1;
   width:100%;height:auto;max-width:100%;
   min-width:0;overflow:visible;
+}
+@media (max-width:900px){
+  .module-board{grid-template-columns:1fr}
+  .mod.mod-span-half{grid-column:1/-1}
+  .mod-hint{display:none}
 }
 /* Column bands — whisper tint per lane (minimal) */
 .net-col-band{fill:color-mix(in srgb,var(--bg-tertiary) 70%,transparent);stroke:none;opacity:.5}

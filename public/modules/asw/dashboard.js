@@ -47,7 +47,7 @@ const {
   board, flow, stats, health, template, filterBar, liveDot, clockEl, themeButton,
   paletteSelect, settingsBtn, settingsPanel, settingsWrap, pollIntervalSelect, defaultFilterSelect,
   netSvg, historyEl, historyMeta, contextEl, contextMeta, netDetail, netFilters,
-  mainTabs, panels, langSelect,
+  mainTabs, langSelect,
 } = els;
 
 function workflowFromAgent(a) {
@@ -138,7 +138,14 @@ function updateTabCounts() {
   const s = lastContext?.summary || {};
   const ctxN = (s.mcpTotal || 0) + (s.skills || 0) + (s.rules || 0) + (s.workflows || 0)
     + (s.plugins || 0) + (s.subagents || 0);
-  const map = { flow: shown, net: netN, more: histN + ctxN };
+  const map = {
+    flow: shown,
+    board: shown,
+    net: netN,
+    history: histN,
+    context: ctxN,
+    more: histN + ctxN,
+  };
   document.querySelectorAll('.tab-count[data-count]').forEach((node) => {
     const key = node.dataset.count;
     const n = map[key] ?? 0;
@@ -208,7 +215,7 @@ function ensureNetResizeObserver() {
     if (!w || Math.abs(w - netShellLastW) < 12) return;
     netShellLastW = w;
     fpNet = '';
-    if (lastNetwork && activeTab === 'net') renderNetwork(lastNetwork);
+    if (lastNetwork) renderNetwork(lastNetwork);
   });
   netShellRo.observe(shell);
 }
@@ -1596,25 +1603,124 @@ if (defaultFilterSelect) {
   });
 }
 
-// Main tabs — calm 3 scenes only: live | map | more
+// Legacy tab names → module ids
 const TAB_ALIASES = {
-  board: 'flow',
-  history: 'more',
-  context: 'more',
   live: 'flow',
   map: 'net',
-  info: 'more',
+  more: 'history',
+  info: 'history',
 };
+
+const MOD_IDS = ['flow', 'board', 'net', 'history', 'context'];
+const DEFAULT_MOD_ORDER = MOD_IDS.slice();
 
 function normalizeTab(name) {
   if (!name) return 'flow';
-  return TAB_ALIASES[name] || name;
+  const mapped = TAB_ALIASES[name] || name;
+  // legacy "more" → history module
+  if (mapped === 'more') return 'history';
+  return MOD_IDS.includes(mapped) ? mapped : 'flow';
+}
+
+function loadModOrder() {
+  try {
+    const raw = JSON.parse(localStorage.getItem('workerlab-mod-order') || 'null');
+    if (!Array.isArray(raw)) return DEFAULT_MOD_ORDER.slice();
+    const allowed = new Set(MOD_IDS);
+    const order = raw.filter((id) => allowed.has(id));
+    for (const id of MOD_IDS) {
+      if (!order.includes(id)) order.push(id);
+    }
+    return order;
+  } catch {
+    return DEFAULT_MOD_ORDER.slice();
+  }
+}
+
+function currentModOrder() {
+  const board = document.getElementById('moduleBoard');
+  if (!board) return DEFAULT_MOD_ORDER.slice();
+  return [...board.querySelectorAll('.mod[data-mod]')].map((m) => m.dataset.mod).filter(Boolean);
+}
+
+function saveModOrder(order) {
+  try {
+    localStorage.setItem('workerlab-mod-order', JSON.stringify(order));
+  } catch { /* ignore */ }
+}
+
+function applyModOrder(order) {
+  const board = document.getElementById('moduleBoard');
+  if (!board) return;
+  for (const id of order) {
+    const el = board.querySelector(`.mod[data-mod="${id}"]`);
+    if (el) board.appendChild(el);
+  }
+}
+
+function initModuleDnD() {
+  const board = document.getElementById('moduleBoard');
+  if (!board) return;
+  applyModOrder(loadModOrder());
+
+  let dragEl = null;
+
+  for (const mod of board.querySelectorAll('.mod[data-mod]')) {
+    mod.setAttribute('draggable', 'false');
+    const head = mod.querySelector('.mod-head');
+    head?.addEventListener('pointerdown', (ev) => {
+      if (ev.target.closest('button, a, input, select, .net-legend')) return;
+      mod.setAttribute('draggable', 'true');
+    });
+    mod.addEventListener('dragstart', (ev) => {
+      if (mod.getAttribute('draggable') !== 'true') {
+        ev.preventDefault();
+        return;
+      }
+      if (ev.target.closest('.mod-body')) {
+        ev.preventDefault();
+        return;
+      }
+      dragEl = mod;
+      mod.classList.add('dragging');
+      ev.dataTransfer.effectAllowed = 'move';
+      try { ev.dataTransfer.setData('text/plain', mod.dataset.mod || ''); } catch { /* ignore */ }
+    });
+    mod.addEventListener('dragend', () => {
+      mod.classList.remove('dragging');
+      mod.setAttribute('draggable', 'false');
+      board.querySelectorAll('.mod').forEach((m) => m.classList.remove('drag-over'));
+      dragEl = null;
+      saveModOrder(currentModOrder());
+      fpNet = '';
+      if (lastNetwork) renderNetwork(lastNetwork);
+    });
+  }
+
+  board.addEventListener('dragover', (ev) => {
+    if (!dragEl) return;
+    ev.preventDefault();
+    ev.dataTransfer.dropEffect = 'move';
+    const over = ev.target.closest?.('.mod');
+    if (!over || over === dragEl || !board.contains(over)) return;
+    board.querySelectorAll('.mod').forEach((m) => m.classList.toggle('drag-over', m === over));
+    const rect = over.getBoundingClientRect();
+    const before = ev.clientY < rect.top + rect.height / 2;
+    if (before) board.insertBefore(dragEl, over);
+    else board.insertBefore(dragEl, over.nextSibling);
+  });
+
+  board.addEventListener('drop', (ev) => {
+    if (!dragEl) return;
+    ev.preventDefault();
+    board.querySelectorAll('.mod').forEach((m) => m.classList.remove('drag-over'));
+    saveModOrder(currentModOrder());
+  });
 }
 
 function setTab(name) {
   if (!name) return;
   name = normalizeTab(name);
-  if (!['flow', 'net', 'more'].includes(name)) name = 'flow';
   activeTab = name;
   localStorage.setItem('workerlab-tab', name);
   mainTabs?.querySelectorAll('button[data-tab]').forEach((btn) => {
@@ -1622,12 +1728,13 @@ function setTab(name) {
     btn.classList.toggle('active', on);
     btn.setAttribute('aria-selected', on ? 'true' : 'false');
   });
-  panels.forEach((panel) => {
-    const on = panel.dataset.panel === name;
-    panel.classList.toggle('active', on);
-    if (on) panel.removeAttribute('hidden');
-    else panel.setAttribute('hidden', '');
+  document.querySelectorAll('.mod[data-mod]').forEach((mod) => {
+    mod.classList.toggle('mod-focus', mod.dataset.mod === name);
   });
+  const target = document.getElementById(`mod-${name}`);
+  if (target) {
+    target.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
   if (name === 'net' && lastNetwork) {
     fpNet = '';
     renderNetwork(lastNetwork);
@@ -1667,13 +1774,14 @@ netSvg?.addEventListener('keydown', (ev) => {
   setNetFocus(g.dataset.id === netFocusId ? null : g.dataset.id);
 });
 
+initModuleDnD();
 setTab(normalizeTab(activeTab));
 mainTabs?.addEventListener('click', (ev) => {
   const btn = ev.target.closest('button[data-tab]');
   if (!btn) return;
   setTab(btn.dataset.tab);
 });
-// Keyboard: 1-3 switch tabs; Esc closes map detail
+// Keyboard: 1-5 jump modules; Esc closes map detail
 document.addEventListener('keydown', (ev) => {
   if (ev.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(ev.target.tagName)) return;
   if (ev.key === 'Escape' && netFocusId) {
@@ -1681,7 +1789,7 @@ document.addEventListener('keydown', (ev) => {
     clearNetDetail();
     return;
   }
-  const map = { 1: 'flow', 2: 'net', 3: 'more' };
+  const map = { 1: 'flow', 2: 'board', 3: 'net', 4: 'history', 5: 'context' };
   if (map[ev.key]) {
     ev.preventDefault();
     setTab(map[ev.key]);

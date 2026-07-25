@@ -79,73 +79,93 @@
     </div>
   </header>
 
-  <nav class="tabs tabs-simple" id="mainTabs" role="tablist" data-i18n-aria="tabs_aria" aria-label="Chọn khung xem">
-    <button type="button" role="tab" data-tab="flow" class="active" aria-selected="true" aria-controls="panel-flow" title="1">
-      <span class="tab-label" data-i18n="tab_flow">Live</span><em class="tab-count" data-count="flow">0</em>
-    </button>
-    <button type="button" role="tab" data-tab="net" aria-selected="false" aria-controls="panel-net" title="2">
-      <span class="tab-label" data-i18n="tab_net">Sơ đồ</span><em class="tab-count" data-count="net">0</em>
-    </button>
-    <button type="button" role="tab" data-tab="more" aria-selected="false" aria-controls="panel-more" title="3">
-      <span class="tab-label" data-i18n="tab_more">Thêm</span><em class="tab-count" data-count="more">0</em>
-    </button>
-  </nav>
-
-  <main class="panels">
-    <!-- LIVE: filter + flow + cards (một scene) -->
-    <section class="panel active panel-live" id="panel-flow" role="tabpanel" data-panel="flow">
-      <div class="panel-toolbar toolbar-compact">
-        <h2 data-i18n="flow_h2">Live</h2>
-        <div class="filters" id="filters" role="tablist" data-i18n-aria="filters_aria" aria-label="Lọc">
-          <button type="button" data-filter="alive" class="active" role="tab" data-i18n="filter_alive" data-i18n-title="filter_alive_title">Đang mở</button>
-          <button type="button" data-filter="working" role="tab" data-i18n="filter_working" data-i18n-title="filter_working_title">Đang làm</button>
-          <button type="button" data-filter="all" role="tab" data-i18n="filter_all" data-i18n-title="filter_all_title">Tất cả</button>
-        </div>
+  <div class="mod-chrome">
+    <nav class="tabs tabs-simple" id="mainTabs" role="tablist" data-i18n-aria="tabs_aria" aria-label="Chọn khung xem">
+      <button type="button" role="tab" data-tab="flow" class="active" aria-selected="true" aria-controls="mod-flow" title="1">
+        <span class="tab-label" data-i18n="tab_flow">Live</span><em class="tab-count" data-count="flow">0</em>
+      </button>
+      <button type="button" role="tab" data-tab="board" aria-selected="false" aria-controls="mod-board" title="2">
+        <span class="tab-label" data-i18n="tab_board">Phiên</span><em class="tab-count" data-count="board">0</em>
+      </button>
+      <button type="button" role="tab" data-tab="net" aria-selected="false" aria-controls="mod-net" title="3">
+        <span class="tab-label" data-i18n="tab_net">Sơ đồ</span><em class="tab-count" data-count="net">0</em>
+      </button>
+      <button type="button" role="tab" data-tab="history" aria-selected="false" aria-controls="mod-history" title="4">
+        <span class="tab-label" data-i18n="tab_history">Lịch sử</span><em class="tab-count" data-count="history">0</em>
+      </button>
+      <button type="button" role="tab" data-tab="context" aria-selected="false" aria-controls="mod-context" title="5">
+        <span class="tab-label" data-i18n="tab_context">Tham chiếu</span><em class="tab-count" data-count="context">0</em>
+      </button>
+    </nav>
+    <div class="mod-filter-bar">
+      <div class="filters" id="filters" role="tablist" data-i18n-aria="filters_aria" aria-label="Lọc">
+        <button type="button" data-filter="alive" class="active" role="tab" data-i18n="filter_alive" data-i18n-title="filter_alive_title">Đang mở</button>
+        <button type="button" data-filter="working" role="tab" data-i18n="filter_working" data-i18n-title="filter_working_title">Đang làm</button>
+        <button type="button" data-filter="all" role="tab" data-i18n="filter_all" data-i18n-title="filter_all_title">Tất cả</button>
       </div>
-      <div class="panel-body live-split">
-        <div class="live-flow flow-shell">
-          <div class="flow-legend" aria-hidden="true">
-            <span data-i18n="flow_col_who">Ai</span>
-            <span data-i18n="flow_col_doing">Làm gì</span>
-            <span data-i18n="flow_col_touch">Chạm</span>
-          </div>
-          <div id="flow" class="flow"></div>
+      <p class="mod-hint" data-i18n="mod_hint">Kéo ⋮⋮ để sắp xếp module</p>
+    </div>
+  </div>
+
+  <main class="module-board" id="moduleBoard" aria-label="Modules">
+    <section class="mod mod-span-full" id="mod-flow" data-mod="flow" draggable="true">
+      <header class="mod-head">
+        <span class="mod-drag" data-i18n-title="mod_drag" title="Kéo để sắp xếp" aria-hidden="true">⋮⋮</span>
+        <h2 data-i18n="flow_h2">Live</h2>
+        <em class="tab-count" data-count="flow">0</em>
+      </header>
+      <div class="mod-body flow-shell">
+        <div class="flow-legend" aria-hidden="true">
+          <span data-i18n="flow_col_who">Ai</span>
+          <span data-i18n="flow_col_doing">Làm gì</span>
+          <span data-i18n="flow_col_touch">Chạm</span>
         </div>
-        <div class="live-board">
-          <div class="live-board-head" data-i18n="board_h2">Phiên</div>
-          <div id="board" class="board"></div>
-        </div>
+        <div id="flow" class="flow"></div>
       </div>
     </section>
 
-    <!-- MAP: chỉ sơ đồ, cùng bộ lọc Live -->
-    <section class="panel" id="panel-net" role="tabpanel" data-panel="net" hidden>
-      <div class="panel-toolbar toolbar-compact">
+    <section class="mod mod-span-full" id="mod-board" data-mod="board" draggable="true">
+      <header class="mod-head">
+        <span class="mod-drag" data-i18n-title="mod_drag" title="Kéo để sắp xếp" aria-hidden="true">⋮⋮</span>
+        <h2 data-i18n="board_h2">Phiên</h2>
+        <em class="tab-count" data-count="board">0</em>
+      </header>
+      <div class="mod-body live-board">
+        <div id="board" class="board"></div>
+      </div>
+    </section>
+
+    <section class="mod mod-span-full" id="mod-net" data-mod="net" draggable="true">
+      <header class="mod-head">
+        <span class="mod-drag" data-i18n-title="mod_drag" title="Kéo để sắp xếp" aria-hidden="true">⋮⋮</span>
         <h2 data-i18n="net_h2">Sơ đồ</h2>
         <div class="net-legend" aria-hidden="true"></div>
-      </div>
-      <div class="panel-body net-shell">
+      </header>
+      <div class="mod-body net-shell">
         <svg id="net" class="net-svg" viewBox="0 0 1100 560" preserveAspectRatio="xMidYMin meet" role="img" data-i18n-aria="net_svg_aria" aria-label="Sơ đồ"></svg>
         <aside id="netDetail" class="net-detail" hidden aria-live="polite"></aside>
       </div>
     </section>
 
-    <!-- MORE: lịch sử + tham chiếu gọn trong 1 scene -->
-    <section class="panel" id="panel-more" role="tabpanel" data-panel="more" hidden>
-      <div class="panel-toolbar toolbar-compact">
-        <h2 data-i18n="tab_more">Thêm</h2>
+    <section class="mod mod-span-half" id="mod-history" data-mod="history" draggable="true">
+      <header class="mod-head">
+        <span class="mod-drag" data-i18n-title="mod_drag" title="Kéo để sắp xếp" aria-hidden="true">⋮⋮</span>
+        <h2 data-i18n="history_h2">Lịch sử tool</h2>
         <span id="historyMeta" class="panel-meta">—</span>
-        <span id="contextMeta" class="panel-meta">—</span>
+      </header>
+      <div class="mod-body">
+        <div id="history" class="history" aria-live="polite"></div>
       </div>
-      <div class="panel-body more-split">
-        <section class="more-block">
-          <h3 data-i18n="history_h2">Lịch sử tool</h3>
-          <div id="history" class="history" aria-live="polite"></div>
-        </section>
-        <section class="more-block">
-          <h3 data-i18n="context_h2">Tham chiếu CLI</h3>
-          <div id="context" class="context-board" aria-live="polite"></div>
-        </section>
+    </section>
+
+    <section class="mod mod-span-half" id="mod-context" data-mod="context" draggable="true">
+      <header class="mod-head">
+        <span class="mod-drag" data-i18n-title="mod_drag" title="Kéo để sắp xếp" aria-hidden="true">⋮⋮</span>
+        <h2 data-i18n="context_h2">Tham chiếu CLI</h2>
+        <span id="contextMeta" class="panel-meta">—</span>
+      </header>
+      <div class="mod-body">
+        <div id="context" class="context-board" aria-live="polite"></div>
       </div>
     </section>
   </main>
@@ -161,6 +181,6 @@
     <footer><span class="badge"></span><time></time></footer>
   </article>
 </template>
-<script type="module" src="/app.js?v=mono1"></script>
+<script type="module" src="/app.js?v=mods1"></script>
 </body>
 </html>

@@ -28,7 +28,8 @@ export const els = {
   netDetail: document.querySelector('#netDetail'),
   netFilters: document.querySelector('#netFilters'),
   mainTabs: document.querySelector('#mainTabs'),
-  panels: document.querySelectorAll('.panel[data-panel]'),
+  panels: document.querySelectorAll('.mod[data-mod]'),
+  moduleBoard: document.querySelector('#moduleBoard'),
   langSelect: document.querySelector('#langSelect'),
 };
 
