@@ -1,205 +1,181 @@
 /*
- * WorkerLab Design System — international SaaS (Linear / Drive / Stripe grade)
- * Brand: XLab teal · Surfaces: Google Drive · Hierarchy: zinc scale
- * Presets: xlab (default) · drive · aurora
+ * WorkerLab Design System — VS Code theme tokens (Dark+ / Light+)
+ * Surfaces & chrome from VS Code workbench; map/tool hues from token colors.
+ * Presets: xlab = Dark+ default · drive = status-bar blue · aurora = violet accent
  */
 :root{
-  /* Dark — mostly monochrome; one quiet brand accent */
-  --bg-canvas:#0a0a0a;
-  --bg-primary:#0a0a0a;
-  --bg-secondary:#141414;
-  --bg-tertiary:#1c1c1c;
-  --bg-elevated:#1a1a1a;
-  --bg-selected:rgba(255,255,255,.06);
-  --text-primary:#f4f4f5;
-  --text-secondary:#a1a1aa;
-  --text-tertiary:#71717a;
-  --border-subtle:#222;
-  --border-default:#2e2e2e;
-  --border-strong:#404040;
-  --primary:#a1a1aa;          /* neutral accent (not loud teal) */
-  --primary-dark:#d4d4d8;
-  --on-primary:#0a0a0a;
-  --accent:#a1a1aa;
-  --success:#8a8a8a;          /* desaturated status */
-  --warning:#9a9a9a;
-  --error:#b0b0b0;
-  --info:#9a9a9a;
-  --phase-warn-bg:rgba(255,255,255,.04);
-  --phase-warn-fg:#d4d4d8;
-  --phase-info-bg:rgba(255,255,255,.04);
-  --phase-info-fg:#d4d4d8;
-  --phase-run-bg:rgba(255,255,255,.06);
-  --phase-run-fg:#e4e4e7;
-  /* tools: same family — no rainbow chips */
-  --tool-terminal:#a1a1aa;
-  --tool-file:#a1a1aa;
-  --tool-web:#a1a1aa;
-  --tool-mcp:#a1a1aa;
-  --tool-browser:#a1a1aa;
-  --tool-ai:#a1a1aa;
-  /* Map lanes — soft muted tints (minimal, even weight) */
-  --map-agent:#8aafb8;
-  --map-model:#a39bc0;
-  --map-workspace:#b8a98a;
-  --map-process:#8ea5bc;
-  --map-tool:#8fb49a;
-  --map-mcp:#b89a9e;
-  --map-terminal:#8fb49a;
-  --map-file:#8ea5bc;
-  --map-web:#8aafb8;
-  --map-skill:#a39bc0;
-  --map-plugin:#b8a08a;
-  --map-rule:#a1a1aa;
-  --map-browser:#9aa3c4;
-  --radius-sm:8px;
-  --radius-md:10px;
-  --radius-lg:14px;
-  --radius-xl:18px;
-  --shadow:0 8px 24px rgba(0,0,0,.4);
-  --shadow-sm:0 1px 2px rgba(0,0,0,.3);
-  --header-border:#222;
-  --chip-bg:#1c1c1c;
-  --ring:rgba(255,255,255,.12);
+  /* —— VS Code Dark+ workbench —— */
+  --bg-canvas:#1e1e1e;          /* editor.background */
+  --bg-primary:#1e1e1e;
+  --bg-secondary:#252526;       /* sideBar.background */
+  --bg-tertiary:#2d2d2d;        /* editorGroupHeader / input-ish */
+  --bg-elevated:#252526;
+  --bg-selected:#094771;        /* list.activeSelectionBackground */
+  --text-primary:#cccccc;       /* editor.foreground family */
+  --text-secondary:#9d9d9d;
+  --text-tertiary:#6e6e6e;
+  --border-subtle:#2b2b2b;
+  --border-default:#3e3e42;     /* panel / tab border */
+  --border-strong:#474747;
+  --primary:#007acc;            /* statusBar / focus classic blue */
+  --primary-dark:#1c97ea;
+  --on-primary:#ffffff;
+  --accent:#3794ff;             /* focusBorder-ish */
+  --success:#89d185;
+  --warning:#cca700;
+  --error:#f14c4c;
+  --info:#3794ff;
+  --phase-warn-bg:rgba(204,167,0,.12);
+  --phase-warn-fg:#dcdcaa;
+  --phase-info-bg:rgba(55,148,255,.12);
+  --phase-info-fg:#9cdcfe;
+  --phase-run-bg:rgba(0,122,204,.18);
+  --phase-run-fg:#9cdcfe;
+  /* tools — VS Code token colors (readable, familiar) */
+  --tool-terminal:#4ec9b0;      /* type / cyan */
+  --tool-file:#9cdcfe;          /* variable */
+  --tool-web:#569cd6;           /* keyword */
+  --tool-mcp:#c586c0;           /* control / magenta */
+  --tool-browser:#dcdcaa;       /* function */
+  --tool-ai:#b5cea8;            /* number */
+  /* Map lanes — same syntax palette, slightly soft */
+  --map-agent:#569cd6;
+  --map-model:#c586c0;
+  --map-workspace:#ce9178;
+  --map-process:#4ec9b0;
+  --map-tool:#6a9955;
+  --map-mcp:#dcdcaa;
+  --map-terminal:#4ec9b0;
+  --map-file:#9cdcfe;
+  --map-web:#569cd6;
+  --map-skill:#b5cea8;
+  --map-plugin:#d7ba7d;
+  --map-rule:#808080;
+  --map-browser:#dcdcaa;
+  /* VS Code-like tighter radii */
+  --radius-sm:4px;
+  --radius-md:6px;
+  --radius-lg:8px;
+  --radius-xl:10px;
+  --shadow:0 8px 24px rgba(0,0,0,.45);
+  --shadow-sm:0 1px 3px rgba(0,0,0,.35);
+  --header-border:#2b2b2b;
+  --chip-bg:#2d2d2d;
+  --ring:rgba(0,122,204,.45);
   --surface-glow:transparent;
-  --hairline:rgba(255,255,255,.04);
+  --hairline:rgba(255,255,255,.06);
   color-scheme:dark;
-  font:14px/1.45 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
-  letter-spacing:-0.011em;
+  font:13px/1.45 "Segoe UI",ui-sans-serif,system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;
+  letter-spacing:0;
 }
 
 html[data-theme="light"]{
-  /* Light — paper grey, single muted ink accent */
-  --bg-canvas:#f5f5f5;
-  --bg-primary:#f5f5f5;
-  --bg-secondary:#ffffff;
-  --bg-tertiary:#f0f0f0;
+  /* —— VS Code Light+ workbench —— */
+  --bg-canvas:#ffffff;
+  --bg-primary:#ffffff;
+  --bg-secondary:#f3f3f3;       /* sideBar */
+  --bg-tertiary:#ececec;
   --bg-elevated:#ffffff;
-  --bg-selected:rgba(0,0,0,.04);
-  --text-primary:#171717;
-  --text-secondary:#525252;
-  --text-tertiary:#737373;
-  --border-subtle:#ebebeb;
+  --bg-selected:#add6ff;        /* list selection (light) */
+  --text-primary:#333333;
+  --text-secondary:#616161;
+  --text-tertiary:#8a8a8a;
+  --border-subtle:#ececec;
   --border-default:#e5e5e5;
-  --border-strong:#d4d4d4;
-  --primary:#404040;
-  --primary-dark:#262626;
+  --border-strong:#cecece;
+  --primary:#007acc;
+  --primary-dark:#005a9e;
   --on-primary:#ffffff;
-  --accent:#525252;
-  --success:#525252;
-  --warning:#525252;
-  --error:#737373;
-  --info:#525252;
-  --phase-warn-bg:#f5f5f5;
-  --phase-warn-fg:#404040;
-  --phase-info-bg:#f5f5f5;
-  --phase-info-fg:#404040;
-  --phase-run-bg:#f0f0f0;
-  --phase-run-fg:#262626;
-  --tool-terminal:#525252;
-  --tool-file:#525252;
-  --tool-web:#525252;
-  --tool-mcp:#525252;
-  --tool-browser:#525252;
-  --tool-ai:#525252;
-  /* Map lanes — soft muted tints on light paper */
-  --map-agent:#5f7f88;
-  --map-model:#756d90;
-  --map-workspace:#8a7b5c;
-  --map-process:#5f758c;
-  --map-tool:#5f846c;
-  --map-mcp:#8a6d72;
-  --map-terminal:#5f846c;
-  --map-file:#5f758c;
-  --map-web:#5f7f88;
-  --map-skill:#756d90;
-  --map-plugin:#8a705c;
-  --map-rule:#737373;
-  --map-browser:#6b7390;
+  --accent:#0090f1;
+  --success:#388a34;
+  --warning:#bf8803;
+  --error:#e51400;
+  --info:#007acc;
+  --phase-warn-bg:#fff8e1;
+  --phase-warn-fg:#795e26;
+  --phase-info-bg:#e8f4fd;
+  --phase-info-fg:#0451a5;
+  --phase-run-bg:#e8f4fd;
+  --phase-run-fg:#0451a5;
+  --tool-terminal:#16825d;
+  --tool-file:#001080;
+  --tool-web:#0000ff;
+  --tool-mcp:#af00db;
+  --tool-browser:#795e26;
+  --tool-ai:#098658;
+  --map-agent:#0451a5;
+  --map-model:#af00db;
+  --map-workspace:#a31515;
+  --map-process:#16825d;
+  --map-tool:#098658;
+  --map-mcp:#795e26;
+  --map-terminal:#16825d;
+  --map-file:#001080;
+  --map-web:#0451a5;
+  --map-skill:#098658;
+  --map-plugin:#cd9731;
+  --map-rule:#808080;
+  --map-browser:#795e26;
   --shadow:0 1px 2px rgba(0,0,0,.06),0 2px 8px rgba(0,0,0,.04);
   --shadow-sm:0 1px 2px rgba(0,0,0,.05);
   --header-border:#e5e5e5;
-  --chip-bg:#f0f0f0;
-  --ring:rgba(0,0,0,.1);
+  --chip-bg:#f3f3f3;
+  --ring:rgba(0,122,204,.28);
   --surface-glow:transparent;
-  --hairline:rgba(0,0,0,.04);
+  --hairline:rgba(0,0,0,.06);
   color-scheme:light;
 }
 
-/* Drive — soft blue accent only (still restrained) */
+/* Drive — VS Code status-bar blue accent (same family, stronger chrome) */
 html[data-palette="drive"]{
-  --primary:#8ab4f8;
-  --primary-dark:#aecbfa;
-  --on-primary:#0b1c36;
-  --accent:#a1a1aa;
-  --bg-selected:rgba(138,180,248,.1);
-  --phase-run-bg:rgba(255,255,255,.05);
-  --phase-run-fg:#e4e4e7;
-  --ring:rgba(138,180,248,.28);
-  --info:#a1a1aa;
-  --tool-file:#a1a1aa;
-  --tool-terminal:#a1a1aa;
-  --tool-web:#a1a1aa;
-  --tool-mcp:#a1a1aa;
-  --tool-browser:#a1a1aa;
-  --tool-ai:#a1a1aa;
+  --primary:#0e639c;
+  --primary-dark:#1177bb;
+  --on-primary:#ffffff;
+  --accent:#3794ff;
+  --bg-selected:#094771;
+  --phase-run-bg:rgba(14,99,156,.28);
+  --phase-run-fg:#9cdcfe;
+  --ring:rgba(55,148,255,.4);
+  --info:#3794ff;
 }
 html[data-theme="light"][data-palette="drive"]{
-  --primary:#1a73e8;
-  --primary-dark:#1557b0;
+  --primary:#0078d4;
+  --primary-dark:#005a9e;
   --on-primary:#ffffff;
-  --accent:#5f6368;
-  --bg-selected:#e8f0fe;
-  --phase-run-bg:#f5f5f5;
-  --phase-run-fg:#404040;
-  --ring:rgba(26,115,232,.22);
-  --info:#5f6368;
-  --tool-file:#5f6368;
-  --tool-terminal:#5f6368;
-  --tool-web:#5f6368;
-  --tool-mcp:#5f6368;
-  --tool-browser:#5f6368;
-  --tool-ai:#5f6368;
+  --accent:#106ebe;
+  --bg-selected:#cce8ff;
+  --phase-run-bg:#e8f4fd;
+  --phase-run-fg:#005a9e;
+  --ring:rgba(0,120,212,.28);
+  --info:#0078d4;
 }
 
-/* Aurora — single violet accent, tools stay grey */
+/* Aurora — soft violet accent (VS Code-like token magenta family) */
 html[data-palette="aurora"]{
-  --primary:#a78bfa;
-  --primary-dark:#c4b5fd;
-  --on-primary:#1e1b4b;
-  --accent:#a1a1aa;
-  --bg-selected:rgba(167,139,250,.1);
-  --phase-run-bg:rgba(255,255,255,.05);
-  --phase-run-fg:#e4e4e7;
-  --phase-info-bg:rgba(255,255,255,.04);
-  --phase-info-fg:#d4d4d8;
-  --ring:rgba(167,139,250,.28);
-  --info:#a1a1aa;
-  --tool-file:#a1a1aa;
-  --tool-terminal:#a1a1aa;
-  --tool-web:#a1a1aa;
-  --tool-mcp:#a1a1aa;
-  --tool-browser:#a1a1aa;
-  --tool-ai:#a1a1aa;
+  --primary:#c586c0;
+  --primary-dark:#d7a0d2;
+  --on-primary:#1e1e1e;
+  --accent:#c586c0;
+  --bg-selected:rgba(197,134,192,.18);
+  --phase-run-bg:rgba(197,134,192,.16);
+  --phase-run-fg:#e2c5df;
+  --phase-info-bg:rgba(197,134,192,.1);
+  --phase-info-fg:#d7a0d2;
+  --ring:rgba(197,134,192,.4);
+  --info:#c586c0;
 }
 html[data-theme="light"][data-palette="aurora"]{
-  --primary:#6366f1;
-  --primary-dark:#4f46e5;
+  --primary:#af00db;
+  --primary-dark:#8200a1;
   --on-primary:#ffffff;
-  --accent:#525252;
-  --bg-selected:#eef2ff;
-  --phase-run-bg:#f5f5f5;
-  --phase-run-fg:#404040;
-  --phase-info-bg:#f5f5f5;
-  --phase-info-fg:#525252;
-  --ring:rgba(99,102,241,.22);
-  --info:#525252;
-  --tool-file:#525252;
-  --tool-terminal:#525252;
-  --tool-web:#525252;
-  --tool-mcp:#525252;
-  --tool-browser:#525252;
-  --tool-ai:#525252;
+  --accent:#af00db;
+  --bg-selected:#f3e8ff;
+  --phase-run-bg:#f3e8ff;
+  --phase-run-fg:#8200a1;
+  --phase-info-bg:#f9f0ff;
+  --phase-info-fg:#af00db;
+  --ring:rgba(175,0,219,.22);
+  --info:#af00db;
 }
 
 *{box-sizing:border-box}
@@ -327,9 +303,9 @@ body{
   padding:4px 6px;background:transparent;border:0;border-radius:0;
   white-space:nowrap;font-weight:500;box-shadow:none;
 }
-.live-dot{width:6px;height:6px;border-radius:50%;background:var(--success);display:inline-block;flex-shrink:0}
-.live-dot:not(.off){box-shadow:0 0 0 2px rgba(255,255,255,.08);background:var(--text-secondary)}
-html[data-theme="light"] .live-dot:not(.off){box-shadow:0 0 0 2px rgba(0,0,0,.06);background:var(--text-secondary)}
+.live-dot{width:7px;height:7px;border-radius:50%;background:var(--success);display:inline-block;flex-shrink:0}
+.live-dot:not(.off){box-shadow:0 0 0 2px color-mix(in srgb,var(--success) 28%,transparent);background:var(--success)}
+html[data-theme="light"] .live-dot:not(.off){box-shadow:0 0 0 2px color-mix(in srgb,var(--success) 22%,transparent);background:var(--success)}
 .live-dot.off{background:var(--text-tertiary);box-shadow:none}
 
 /* Metrics — equal columns, number then label (Google Analytics tidy) */

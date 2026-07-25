@@ -2059,7 +2059,7 @@ function render({ force = false } = {}) {
   }
 }
 
-// Theme + color palette (XLab×Drive / Google Drive / Aurora)
+// Theme + color palette (VS Code Dark+ / Blue / Violet)
 const savedTheme = localStorage.getItem('workerlab-theme') || 'dark';
 document.documentElement.dataset.theme = savedTheme;
 const savedPalette = (() => {
