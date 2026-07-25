@@ -914,12 +914,17 @@ html:not([data-theme="light"]) .net-filters button.active{
 .net-detail-body dd{
   margin:0;color:var(--text-primary);
   word-break:break-word;overflow-wrap:anywhere;line-height:1.5;
+  white-space:pre-wrap;
+}
+.net-detail-body dd.mono{
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  font-size:12.5px;
 }
 .net-detail-links{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
 .net-detail-links-h{width:100%;font-size:11px;font-weight:700;color:var(--text-secondary);letter-spacing:.04em;text-transform:uppercase}
 .net-detail-inventory{margin-top:12px}
 .net-detail-inv-list{
-  display:flex;flex-wrap:wrap;gap:6px;max-height:min(240px,36vh);overflow:auto;padding:4px 0;
+  display:flex;flex-wrap:wrap;gap:6px;max-height:min(320px,42vh);overflow:auto;padding:4px 0;
 }
 .net-detail-inv-list .ctx-chip{font-size:12px;max-width:100%}
 .net-link-chip{

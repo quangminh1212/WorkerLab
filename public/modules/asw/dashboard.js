@@ -426,6 +426,126 @@ function cycleNetDetailSize() {
   applyNetDetailSize();
 }
 
+function yesNoLabel(v) {
+  if (v === true) return t('detail_yes') || 'Có';
+  if (v === false) return t('detail_no') || 'Không';
+  return null;
+}
+
+/** Merge live /api/agents fields onto agent map nodes for full detail. */
+function enrichNodeFromAgents(node) {
+  if (!node || node.kind !== 'agent') return node;
+  const agents = lastAgents || [];
+  let a = agents.find((x) => {
+    const sid = x.session_id || (x.pids || [])[0] || 'home';
+    return `agent:${x.agent}:${sid}` === node.id;
+  });
+  if (!a) a = agents.find((x) => x.agent === node.agentId);
+  if (!a) return node;
+  return {
+    ...node,
+    agentId: a.agent || node.agentId,
+    label: a.label || node.label,
+    phase: a.phase || node.phase,
+    status: a.status || a.last_action || node.status,
+    title: a.title || node.title,
+    sessionId: a.session_id || node.sessionId,
+    alive: a.alive ?? node.alive,
+    processAlive: a.process_alive ?? node.processAlive,
+    model: a.model || node.model,
+    cwd: a.cwd || node.cwd,
+    pids: Array.isArray(a.pids) ? a.pids : (node.pids || []),
+    source: a.source || node.source,
+    updatedAt: a.updated_at || node.updatedAt,
+    thinking: a.thinking || node.thinking,
+    currentTools: a.current_tools || node.currentTools || [],
+    recentTools: a.recent_tools || node.recentTools || [],
+    installed: a.installed ?? node.installed,
+    detail: a.detail || a.last_action || node.detail,
+  };
+}
+
+/** Merge MCP / skill inventory from /api/context when node payload is thin. */
+function enrichNodeFromContext(node) {
+  if (!node || !lastContext) return node;
+  const ctx = lastContext;
+  if (node.kind === 'mcp') {
+    const mid = String(node.id || '').replace(/^mcp:/, '');
+    if (mid && mid !== '__more__') {
+      const m = (ctx.grok?.mcp || []).find((x) => x.id === mid);
+      if (m) {
+        return {
+          ...node,
+          label: m.label || node.label,
+          detail: [m.transport, m.detail, m.command].filter(Boolean).join(' · ') || node.detail,
+          transport: m.transport || node.transport,
+          enabled: m.enabled !== false,
+          ownerAgent: node.ownerAgent || 'grok',
+          ownerLabel: node.ownerLabel || ctx.grok?.label || 'Grok CLI',
+          items: node.items?.length ? node.items : [{
+            id: m.id,
+            label: m.label || m.id,
+            scope: m.transport || null,
+            path: m.detail || m.command || null,
+          }],
+        };
+      }
+    }
+  }
+  return node;
+}
+
+function inventoryForNode(node) {
+  if (Array.isArray(node.items) && node.items.length) return node.items;
+  const ctx = lastContext;
+  if (!ctx) return [];
+  const mapItem = (s) => ({
+    id: s?.id || s?.name || s?.label || String(s),
+    label: s?.label || s?.id || s?.name || String(s),
+    scope: s?.scope || null,
+    path: s?.path || null,
+  });
+  if (node.kind === 'skill') {
+    const hermes = String(node.id || '').includes('hermes') || node.ownerAgent === 'hermes';
+    return (hermes ? (ctx.hermes?.skills || []) : (ctx.grok?.skills || [])).map(mapItem);
+  }
+  if (node.kind === 'rule') {
+    return [...(ctx.grok?.rulesGlobal || []), ...(ctx.grok?.rulesProject || [])].map(mapItem);
+  }
+  if (node.kind === 'plugin') {
+    const pg = (ctx.groups || []).find((g) => g.kind === 'plugin');
+    return (pg?.items || ctx.grok?.plugins || []).map(mapItem);
+  }
+  if (node.kind === 'mcp' && String(node.id) === 'mcp:__more__') {
+    return (ctx.grok?.mcp || [])
+      .filter((m) => m && m.enabled)
+      .slice(8)
+      .map((m) => ({
+        id: m.id,
+        label: m.label || m.id,
+        scope: m.transport || null,
+        path: m.detail || m.command || null,
+      }));
+  }
+  return [];
+}
+
+function appendChipList(parent, title, items, kindClass) {
+  if (!items?.length) return;
+  const sec = el('div', 'net-detail-inventory');
+  sec.append(el('div', 'net-detail-links-h', `${title} · ${items.length}`));
+  const wrap = el('div', 'net-detail-inv-list');
+  for (const it of items) {
+    const label = typeof it === 'string' ? it : (it.label || it.id || '—');
+    const chip = el('span', `ctx-chip kind-${kindClass || 'other'}`, label);
+    const tip = [it.scope, it.path, it.id && it.id !== label ? it.id : null].filter(Boolean).join(' · ');
+    if (tip) chip.title = tip;
+    wrap.append(chip);
+  }
+  sec.append(wrap);
+  parent.append(sec);
+}
+
 function renderNetDetail(node, network) {
   if (!netDetail) return;
   const host = netDetailHost();
@@ -437,22 +557,54 @@ function renderNetDetail(node, network) {
   }
   if (host) host.hidden = false;
   netDetail.hidden = false;
+
+  // Full payload: map node + live agents + context fallbacks
+  node = enrichNodeFromContext(enrichNodeFromAgents(node));
+
   const kind = kindLabels[node.kind] || node.kind || 'Node';
   const phase = node.phase ? (phaseLabels[node.phase] || node.phase) : '';
-  const bits = [
-    [t('detail_kind'), kind],
-    [t('detail_name'), node.label || node.id],
-    node.ownerLabel || node.ownerAgent
-      ? [t('detail_owner') || 'Agent', node.ownerLabel || node.ownerAgent]
-      : null,
-    phase ? [t('detail_status'), phase] : null,
-    node.status ? [t('detail_info'), String(node.status).slice(0, 280)] : null,
-    node.title ? [t('detail_title'), String(node.title).slice(0, 160)] : null,
-    node.detail && !(node.items && node.items.length)
-      ? [t('detail_path'), String(node.detail).slice(0, 320)]
-      : null,
-    node.sessionId ? [t('detail_session'), String(node.sessionId)] : null,
-  ].filter(Boolean);
+  const bits = [];
+  const push = (label, value) => {
+    if (value == null || value === '') return;
+    bits.push([label, String(value)]);
+  };
+
+  push(t('detail_kind'), kind);
+  push(t('detail_id') || 'ID', node.id);
+  push(t('detail_name'), node.label || node.id);
+  push(t('detail_agent_id') || 'Agent ID', node.agentId);
+  if (node.ownerLabel || node.ownerAgent) {
+    push(t('detail_owner') || 'Agent', node.ownerLabel || node.ownerAgent);
+  }
+  if (phase) push(t('detail_status'), phase);
+  if (node.phase && phase !== node.phase) push(t('detail_phase_raw') || 'Phase', node.phase);
+  const ynAlive = yesNoLabel(node.alive);
+  if (ynAlive) push(t('detail_alive') || 'Alive', ynAlive);
+  const ynProc = yesNoLabel(node.processAlive);
+  if (ynProc) push(t('detail_process_alive') || 'Process', ynProc);
+  if (node.kind !== 'agent') {
+    const ynAct = yesNoLabel(node.active);
+    if (ynAct) push(t('detail_active') || 'Active', ynAct);
+  }
+  const ynInst = yesNoLabel(node.installed);
+  if (ynInst) push(t('detail_installed') || 'Installed', ynInst);
+  const ynEn = yesNoLabel(node.enabled);
+  if (ynEn) push(t('detail_enabled') || 'Enabled', ynEn);
+  push(t('detail_title'), node.title);
+  // Full text — no aggressive truncation (scroll panel instead)
+  push(t('detail_info'), node.status);
+  push(t('detail_thinking') || 'Thinking', node.thinking);
+  push(t('detail_model') || 'Model', node.model);
+  push(t('detail_cwd') || 'CWD', node.cwd);
+  push(t('detail_path'), node.detail);
+  push(t('detail_transport') || 'Transport', node.transport);
+  push(t('detail_session'), node.sessionId);
+  if (Array.isArray(node.pids) && node.pids.length) {
+    push(t('detail_pids') || 'PIDs', node.pids.join(', '));
+  }
+  if (node.count != null) push(t('detail_count') || 'Số lượng', node.count);
+  push(t('detail_source') || 'Source', node.source);
+  push(t('detail_updated') || 'Updated', node.updatedAt);
 
   const head = el('div', 'net-detail-head');
   head.append(el('strong', '', `${kind}${node.label ? ` · ${node.label}` : ''}`));
@@ -480,28 +632,23 @@ function renderNetDetail(node, network) {
   const scroll = el('div', 'net-detail-scroll');
   const body = el('dl', 'net-detail-body');
   for (const [k, v] of bits) {
-    body.append(el('dt', '', k), el('dd', '', v));
+    const dd = el('dd', '', v);
+    if (k === (t('detail_id') || 'ID') || k === (t('detail_session'))) dd.classList.add('mono');
+    body.append(el('dt', '', k), dd);
   }
+  scroll.append(body);
 
-  // Full skill / rule / plugin roster (who has what)
-  const inv = el('div', 'net-detail-inventory');
-  const items = Array.isArray(node.items) ? node.items : [];
-  if (items.length) {
-    const invH = el('div', 'net-detail-links-h', t('detail_inventory') || 'Danh sách');
-    inv.append(invH);
-    const wrap = el('div', 'net-detail-inv-list');
-    for (const it of items.slice(0, 120)) {
-      const chip = el('span', `ctx-chip kind-${node.kind || 'other'}`, it.label || it.id || '—');
-      if (it.scope) chip.title = String(it.scope);
-      wrap.append(chip);
-    }
-    if (items.length > 120) {
-      wrap.append(el('span', 'ctx-chip muted', `+${items.length - 120}`));
-    }
-    inv.append(wrap);
-  }
+  // Inventory: skills / rules / plugins / mcp lists
+  const items = inventoryForNode(node);
+  appendChipList(scroll, t('detail_inventory') || 'Danh sách', items, node.kind || 'other');
 
-  // linked neighbors (owner agent, etc.)
+  // Agent tool lists
+  const cur = Array.isArray(node.currentTools) ? node.currentTools : [];
+  const rec = Array.isArray(node.recentTools) ? node.recentTools : [];
+  appendChipList(scroll, t('detail_tools_now') || 'Tools đang dùng', cur, 'tool');
+  appendChipList(scroll, t('detail_tools_recent') || 'Tools gần đây', rec, 'tool');
+
+  // Linked neighbors (full list)
   const nbs = [];
   for (const e of network?.edges || []) {
     if (e.from === node.id) {
@@ -514,21 +661,21 @@ function renderNetDetail(node, network) {
   }
   const links = el('div', 'net-detail-links');
   if (nbs.length) {
-    links.append(el('div', 'net-detail-links-h', t('detail_links')));
-    for (const x of nbs.slice(0, 16)) {
+    links.append(el('div', 'net-detail-links-h', `${t('detail_links')} · ${nbs.length}`));
+    for (const x of nbs) {
       const chip = el('button', `net-link-chip kind-${x.n.kind || 'tool'}${x.active ? ' hot' : ''}`, '');
       chip.type = 'button';
       chip.textContent = `${x.dir} ${x.n.label || x.n.id}`;
-      chip.title = `${kindLabels[x.n.kind] || x.n.kind}: ${x.n.label}`;
+      chip.title = `${kindLabels[x.n.kind] || x.n.kind}: ${x.n.label || x.n.id}`;
       chip.addEventListener('click', (ev) => {
         ev.stopPropagation();
         setNetFocus(x.n.id);
       });
       links.append(chip);
     }
+    scroll.append(links);
   }
 
-  scroll.append(body, inv, links);
   netDetail.replaceChildren(head, scroll);
   applyNetDetailSize();
 }

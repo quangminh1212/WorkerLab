@@ -207,14 +207,34 @@ export function buildNetwork(agents, { includeIdle = false, clean = true } = {})
         processAlive: Boolean(a.process_alive || (a.pids || []).length),
         title: a.title || null,
         sessionId: a.session_id || null,
+        model: a.model || null,
+        cwd: a.cwd || null,
+        pids: Array.isArray(a.pids) ? a.pids : [],
+        source: a.source || null,
+        updatedAt: a.updated_at || null,
+        installed: a.installed != null ? Boolean(a.installed) : null,
+        thinking: a.thinking || null,
+        currentTools: Array.isArray(a.current_tools) ? a.current_tools : [],
+        recentTools: Array.isArray(a.recent_tools) ? a.recent_tools : [],
+        detail: a.detail || a.last_action || null,
       });
     } else {
       const n = nodes.get(agentNodeId);
       if (a.alive) n.alive = true;
+      if (a.process_alive || (a.pids || []).length) n.processAlive = true;
       if (ACTIVE_PHASES.has(a.phase)) {
         n.phase = a.phase;
         n.status = a.status || a.phase;
       }
+      if (a.model) n.model = a.model;
+      if (a.cwd) n.cwd = a.cwd;
+      if (a.pids?.length) n.pids = a.pids;
+      if (a.title) n.title = a.title;
+      if (a.thinking) n.thinking = a.thinking;
+      if (a.updated_at) n.updatedAt = a.updated_at;
+      if (a.current_tools?.length) n.currentTools = a.current_tools;
+      if (a.recent_tools?.length) n.recentTools = a.recent_tools;
+      if (a.detail || a.last_action) n.detail = a.detail || a.last_action;
     }
 
     const conns = clean ? cleanConnectionsForNet(a) : deriveConnections(a);
@@ -226,6 +246,10 @@ export function buildNetwork(agents, { includeIdle = false, clean = true } = {})
           label: c.label || c.id,
           detail: c.detail || null,
           active: Boolean(c.active || c.now),
+          // keep original connection meta for detail panel
+          agentId: a.agent || null,
+          ownerAgent: a.agent || null,
+          ownerLabel: a.label || a.agent || null,
         });
       } else if (c.active || c.now) {
         nodes.get(c.id).active = true;
@@ -317,15 +341,34 @@ export function enrichNetworkWithContext(network, context) {
     const id = `mcp:${m.id}`;
     addNode(id, 'mcp', m.label || m.id, {
       active: true,
-      detail: [m.transport, m.detail].filter(Boolean).join(' · '),
+      detail: [m.transport, m.detail, m.command].filter(Boolean).join(' · '),
+      ownerAgent: 'grok',
+      ownerLabel: grokAnchor.label || 'Grok CLI',
+      transport: m.transport || null,
+      enabled: m.enabled !== false,
+      items: [{
+        id: m.id,
+        label: m.label || m.id,
+        scope: m.transport || null,
+        path: m.detail || m.command || null,
+      }],
     });
     link(grokAnchor.id, id, 'mcp', true);
   });
   if (mcpOn.length > mcpCap) {
     const id = 'mcp:__more__';
-    addNode(id, 'mcp', `MCP +${mcpOn.length - mcpCap}`, {
+    const rest = mcpOn.slice(mcpCap);
+    addNode(id, 'mcp', `MCP +${rest.length}`, {
       active: true,
       detail: 'more enabled MCP servers',
+      ownerAgent: 'grok',
+      ownerLabel: grokAnchor.label || 'Grok CLI',
+      items: rest.map((m) => ({
+        id: m.id,
+        label: m.label || m.id,
+        scope: m.transport || null,
+        path: m.detail || m.command || null,
+      })),
     });
     link(grokAnchor.id, id, 'mcp', true);
   }
@@ -362,7 +405,8 @@ export function enrichNetworkWithContext(network, context) {
           detail: [ownerLabel, s.scope, s.path, extraDetail].filter(Boolean).join(' · '),
           ownerAgent: agentKey,
           ownerLabel,
-          items: [{ id: s.id || raw, label: raw, scope: s.scope || null }],
+          items: [{ id: s.id || raw, label: raw, scope: s.scope || null, path: s.path || null }],
+          count: 1,
           active: false,
         });
         link(anchor.id, id, kind, false);
@@ -379,7 +423,9 @@ export function enrichNetworkWithContext(network, context) {
         id: s.id || itemLabel(s),
         label: itemLabel(s),
         scope: s.scope || null,
+        path: s.path || null,
       })),
+      count: list.length,
       active: false,
     });
     link(anchor.id, id, kind, false);
@@ -389,7 +435,7 @@ export function enrichNetworkWithContext(network, context) {
   attachInventory(grokAnchor, 'grok', 'skill', skills, {
     labelPrefix: grok.label || 'Grok',
     maxExpand: 6,
-    idPrefix: 'skill:grok',
+    idPrefix: 'skill',
     extraDetail: `user ${(grok.skillsUser || []).length} / bundled ${(grok.skillsBundled || []).length}`,
   });
 
@@ -425,7 +471,7 @@ export function enrichNetworkWithContext(network, context) {
   attachInventory(grokAnchor, 'grok', 'rule', rules, {
     labelPrefix: grok.label || 'Grok',
     maxExpand: 8,
-    idPrefix: 'rule:grok',
+    idPrefix: 'rule',
     extraDetail: 'AGENTS / rules',
   });
 
@@ -437,7 +483,7 @@ export function enrichNetworkWithContext(network, context) {
     attachInventory(hermesAnchor, 'hermes', 'skill', hermesSkills, {
       labelPrefix: hermes.label || 'Hermes',
       maxExpand: 6,
-      idPrefix: 'skill:hermes',
+      idPrefix: 'skill',
       extraDetail: 'Hermes + custom',
     });
   }
