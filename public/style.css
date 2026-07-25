@@ -708,8 +708,8 @@ html[data-theme="light"] .sidebar .has-tip[data-tip]::after{
   width:100%;
   margin:0;
   padding:4px 0 2px;
-  border-bottom:1px solid var(--border-subtle);
-  background:color-mix(in srgb,var(--bg-tertiary) 40%,var(--bg-secondary));
+  border-bottom:0;
+  background:transparent;
   overflow:visible;
   box-sizing:border-box;
 }
