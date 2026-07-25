@@ -589,18 +589,18 @@ html[data-theme="light"] .live-dot:not(.off){box-shadow:0 0 0 2px rgba(0,0,0,.06
 .net-empty{fill:var(--text-secondary);font-size:15px;font-weight:500}
 .net-edge{
   stroke-linejoin:round;
-  stroke:var(--border-default);stroke-width:1.25;opacity:.16;
+  stroke:var(--border-default);stroke-width:1.15;opacity:.18;
   stroke-linecap:round;fill:none;
   pointer-events:none;
 }
-.net-edge.dim{stroke:var(--border-strong);opacity:.12;stroke-dasharray:none}
+.net-edge.dim{stroke:var(--border-strong);opacity:.14;stroke-dasharray:none;stroke-width:1.05}
 .net-edge.active-base{
-  stroke:var(--primary);stroke-width:2.8;opacity:.1;
+  stroke:var(--primary);stroke-width:2.4;opacity:.1;
   stroke-linecap:round;stroke-linejoin:round;fill:none;
   pointer-events:none;
 }
 .net-edge.active{
-  stroke:var(--primary);stroke-width:1.75;opacity:.72;
+  stroke:var(--primary);stroke-width:1.65;opacity:.78;
   stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:8 6;
   animation:edge-flow .75s linear infinite;
   pointer-events:none;
