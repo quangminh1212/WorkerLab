@@ -7,6 +7,7 @@ import {
   toWorkflow,
   buildWorkflows,
   buildSummary,
+  buildNetwork,
 } from '../server.js';
 
 test('dashboard assets exist and wire API routes', async () => {
@@ -16,11 +17,12 @@ test('dashboard assets exist and wire API routes', async () => {
     readFile(new URL('../public/style.css', import.meta.url), 'utf8'),
   ]);
   assert.match(html, /WorkerLab/);
-  assert.match(html, /data-filter="working"/);
+  assert.match(html, /Mạng nhện|net-svg|id="net"/);
   assert.match(js, /api\/summary/);
   assert.match(js, /api\/agents/);
+  assert.match(js, /renderNetwork/);
   assert.match(css, /data-theme="light"/);
-  assert.match(css, /--radius-md/);
+  assert.match(css, /net-edge/);
 });
 
 test('ACTIVE_PHASES covers dashboard vocabulary', () => {
@@ -100,4 +102,33 @@ test('buildSummary counts agents and tools', () => {
   assert.equal(summary.working, 1);
   assert.equal(summary.toolsRecent, 3);
   assert.equal(summary.totalViews, 3);
+});
+
+test('buildNetwork spider edges agent→model/workspace/tool', () => {
+  const agents = [
+    {
+      agent: 'grok',
+      label: 'Grok CLI',
+      alive: true,
+      phase: 'tool_running',
+      session_id: 's1',
+      model: 'grok-4.5',
+      cwd: 'C:\\\\Dev\\\\WorkerLab',
+      current_tools: ['read_file'],
+      recent_tools: ['todo_write'],
+      pids: [42],
+      status: 'Đang gọi read_file',
+      updated_at: new Date().toISOString(),
+    },
+  ];
+  const net = buildNetwork(agents);
+  const kinds = new Set(net.nodes.map((n) => n.kind));
+  assert.equal(kinds.has('agent'), true);
+  assert.equal(kinds.has('model'), true);
+  assert.equal(kinds.has('workspace'), true);
+  assert.equal(kinds.has('tool') || kinds.has('file'), true);
+  assert.ok(net.edges.length >= 3);
+  const wf = toWorkflow(agents[0]);
+  assert.ok(wf.connections.length >= 3);
+  assert.equal(wf.statusText, 'Đang gọi read_file');
 });

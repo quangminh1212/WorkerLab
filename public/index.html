@@ -11,7 +11,7 @@
 <header>
   <div class="brand">
     <h1>WorkerLab</h1>
-    <p>AI Workflow Monitor · local only</p>
+    <p>Mạng trạng thái agent · local only</p>
   </div>
   <div class="header-actions">
     <button type="button" id="themeToggle" aria-label="Đổi giao diện">☀ Light</button>
@@ -21,24 +21,43 @@
 <main>
   <section class="stats" id="stats" aria-live="polite"></section>
 
-  <section class="flow-section">
+  <section class="net-section">
     <div class="section-title">
       <div>
-        <h2>Bản đồ hoạt động</h2>
-        <p>Agent → phiên làm việc → công cụ đang dùng</p>
+        <h2>Mạng nhện kết nối</h2>
+        <p>Agent → model / workspace / tool / process · cạnh sáng = đang active</p>
       </div>
       <div class="meta">
         <i class="live-dot" id="liveDot"></i>
         <span id="health">Đang kết nối…</span>
       </div>
     </div>
+    <div class="net-shell">
+      <svg id="net" class="net-svg" viewBox="0 0 1000 560" role="img" aria-label="Agent connection network"></svg>
+      <div class="net-legend">
+        <span class="lg agent">Agent</span>
+        <span class="lg model">Model</span>
+        <span class="lg workspace">Workspace</span>
+        <span class="lg tool">Tool</span>
+        <span class="lg process">Process</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="flow-section">
+    <div class="section-title">
+      <div>
+        <h2>Đang làm gì</h2>
+        <p>Trạng thái đúng phase · tool đang gọi · workspace</p>
+      </div>
+    </div>
     <div class="filters" id="filters" role="tablist" aria-label="Bộ lọc phiên">
-      <button type="button" data-filter="working" class="active" role="tab">Đang xử lý</button>
-      <button type="button" data-filter="alive" role="tab">Phiên mở</button>
+      <button type="button" data-filter="alive" class="active" role="tab">Phiên / process</button>
+      <button type="button" data-filter="working" role="tab">Đang xử lý</button>
       <button type="button" data-filter="all" role="tab">Tất cả</button>
     </div>
     <div class="flow-shell">
-      <div class="flow-legend"><span>AGENT</span><span>PHIÊN LÀM VIỆC</span><span>CÔNG CỤ</span></div>
+      <div class="flow-legend"><span>AGENT</span><span>TRẠNG THÁI</span><span>KẾT NỐI</span></div>
       <div id="flow" class="flow"></div>
     </div>
   </section>
@@ -59,6 +78,7 @@
     <div class="top"><strong class="agent"></strong><span class="phase"></span></div>
     <h3></h3>
     <p class="action"></p>
+    <div class="meta-row"></div>
     <div class="tools"></div>
     <footer><span class="badge"></span><time></time></footer>
   </article>

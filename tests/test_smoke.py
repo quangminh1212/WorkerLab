@@ -4,12 +4,14 @@ from workerlab import __version__
 from workerlab.cli import main
 from workerlab.live import (
     AgentSnapshot,
+    build_connections,
     collect_all,
     format_live_report,
     format_snapshot,
     normalize_phase,
     probe_grok,
     probe_hermes,
+    status_text,
 )
 from workerlab.sources import check_catalog, format_catalog, load_catalog
 from workerlab.state import enqueue_job, init_project, load_state, status_report
@@ -30,6 +32,42 @@ def test_normalize_phase():
     assert normalize_phase(None) == "unknown"
     s = AgentSnapshot(agent="x", label="X", phase="response")
     assert s.phase == "responding"
+
+
+def test_connections_and_status():
+    conns = build_connections(
+        model="grok-4.5",
+        cwd=r"C:\Dev\AgentLab",
+        current_tools=["run_terminal_command"],
+        recent_tools=["read_file", "run_terminal_command"],
+        pids=[1],
+        phase="tool_running",
+        alive=True,
+    )
+    kinds = {c["kind"] for c in conns}
+    assert "model" in kinds
+    assert "workspace" in kinds
+    assert "process" in kinds
+    assert any(c["label"] == "run_terminal_command" and c.get("active") for c in conns)
+    assert "Đang gọi" in status_text(
+        "tool_running", current_tools=["read_file"], alive=True
+    )
+    s = AgentSnapshot(
+        agent="grok",
+        label="Grok CLI",
+        alive=True,
+        phase="idle",
+        current_tools=[],
+        recent_tools=["read_file"],
+        model="grok-4.5",
+        cwd=r"C:\Dev\WorkerLab",
+        pids=[9],
+    )
+    assert s.status
+    assert s.connections
+    assert s.process_alive
+    d = s.to_dict()
+    assert "connections" in d and "status" in d
 
 
 def test_cli_smoke():

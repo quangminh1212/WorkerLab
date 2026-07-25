@@ -175,6 +175,175 @@ def normalize_phase(phase: str | None) -> str:
     return p if p in VALID_PHASES else "unknown"
 
 
+def _tool_kind(name: str) -> str:
+    n = (name or "").lower()
+    if "mcp" in n or n.startswith("use_tool") or (
+        "__" in n
+        and any(x in n for x in ("context7", "deepwiki", "fetch", "git", "time", "duck"))
+    ):
+        return "mcp"
+    if any(x in n for x in ("browser", "playwright", "computer")):
+        return "browser"
+    if any(x in n for x in ("terminal", "shell", "bash", "process", "execute", "run_terminal")):
+        return "terminal"
+    if any(
+        x in n
+        for x in (
+            "search_replace",
+            "read_file",
+            "write",
+            "patch",
+            "edit",
+            "grep",
+            "todo_write",
+            "list_dir",
+            "glob",
+        )
+    ) or n.endswith("_file") or "file" in n:
+        return "file"
+    if any(x in n for x in ("web_search", "web_", "http", "fetch", "curl", "open_page", "x_keyword", "x_semantic")):
+        return "web"
+    if "search" in n:
+        return "web"
+    return "tool"
+
+
+def build_connections(
+    *,
+    model: str | None = None,
+    cwd: str | None = None,
+    current_tools: list[str] | None = None,
+    recent_tools: list[str] | None = None,
+    pids: list[int] | None = None,
+    phase: str = "unknown",
+    alive: bool = False,
+) -> list[dict[str, Any]]:
+    """Edges for spider map: agent → model / workspace / tools / process."""
+    out: list[dict[str, Any]] = []
+    active_work = alive and normalize_phase(phase) not in ("idle", "unknown")
+    if model:
+        out.append(
+            {
+                "kind": "model",
+                "id": f"model:{model}",
+                "label": str(model),
+                "active": active_work,
+            }
+        )
+    if cwd:
+        try:
+            short = Path(cwd).name or str(cwd)
+        except Exception:
+            short = str(cwd)
+        out.append(
+            {
+                "kind": "workspace",
+                "id": f"ws:{cwd}",
+                "label": short,
+                "detail": str(cwd),
+                "active": bool(alive),
+            }
+        )
+    seen_tools: set[str] = set()
+    for t in current_tools or []:
+        if not t or t in seen_tools:
+            continue
+        seen_tools.add(t)
+        out.append(
+            {
+                "kind": _tool_kind(t),
+                "id": f"tool:{t}",
+                "label": str(t),
+                "active": True,
+                "now": True,
+            }
+        )
+    for t in recent_tools or []:
+        if not t or t in seen_tools:
+            continue
+        seen_tools.add(t)
+        out.append(
+            {
+                "kind": _tool_kind(t),
+                "id": f"tool:{t}",
+                "label": str(t),
+                "active": False,
+                "now": False,
+            }
+        )
+    if pids:
+        out.append(
+            {
+                "kind": "process",
+                "id": f"proc:{','.join(str(p) for p in pids[:6])}",
+                "label": "pid " + ",".join(str(p) for p in pids[:4]),
+                "active": True,
+            }
+        )
+    return out
+
+
+def refresh_derived(s: "AgentSnapshot") -> "AgentSnapshot":
+    """Recompute status + connections after mutating a snapshot."""
+    s.phase = normalize_phase(s.phase)
+    s.process_alive = bool(s.pids) or bool(s.process_alive)
+    # current_tools only meaningful while tool_running / waiting_model
+    if s.phase not in ("tool_running", "waiting_model"):
+        s.current_tools = []
+    s.connections = build_connections(
+        model=s.model,
+        cwd=s.cwd,
+        current_tools=s.current_tools,
+        recent_tools=s.recent_tools,
+        pids=s.pids,
+        phase=s.phase,
+        alive=s.alive,
+    )
+    s.status = status_text(
+        s.phase,
+        current_tools=s.current_tools,
+        last_action=s.last_action,
+        thinking=s.thinking,
+        alive=s.alive,
+        process_alive=s.process_alive,
+    )
+    return s
+
+
+def status_text(
+    phase: str,
+    *,
+    current_tools: list[str] | None = None,
+    last_action: str | None = None,
+    thinking: str | None = None,
+    alive: bool = False,
+    process_alive: bool = False,
+) -> str:
+    """Short Vietnamese status for UI."""
+    ph = normalize_phase(phase)
+    tools = current_tools or []
+    if ph == "tool_running" and tools:
+        return "Đang gọi " + ", ".join(tools[:3])
+    if ph == "thinking":
+        tip = _clip(thinking, 80) if thinking else None
+        return f"Đang suy nghĩ: {tip}" if tip else "Đang suy nghĩ"
+    if ph == "waiting_model":
+        return "Chờ mô hình (sau tool)"
+    if ph == "responding":
+        return "Đang trả lời"
+    if ph == "running":
+        return "Đang chạy"
+    if ph == "idle":
+        if alive:
+            return "Phiên mở · đang nghỉ"
+        if process_alive:
+            return "Process online · session nghỉ"
+        return "Đang nghỉ"
+    if last_action:
+        return _clip(last_action, 100) or "Không rõ"
+    return "Không rõ"
+
+
 @dataclass
 class AgentSnapshot:
     agent: str
@@ -195,12 +364,54 @@ class AgentSnapshot:
     updated_at: str | None = None
     detail: str | None = None
     installed: bool = False
+    process_alive: bool = False
+    status: str | None = None  # human-readable doing-what
+    connections: list[dict[str, Any]] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         self.phase = normalize_phase(self.phase)
+        self.process_alive = bool(self.process_alive or self.pids)
+        if not self.connections:
+            self.connections = build_connections(
+                model=self.model,
+                cwd=self.cwd,
+                current_tools=self.current_tools,
+                recent_tools=self.recent_tools,
+                pids=self.pids,
+                phase=self.phase,
+                alive=self.alive,
+            )
+        if not self.status:
+            self.status = status_text(
+                self.phase,
+                current_tools=self.current_tools,
+                last_action=self.last_action,
+                thinking=self.thinking,
+                alive=self.alive,
+                process_alive=self.process_alive,
+            )
 
     def to_dict(self) -> dict[str, Any]:
         self.phase = normalize_phase(self.phase)
+        if not self.status:
+            self.status = status_text(
+                self.phase,
+                current_tools=self.current_tools,
+                last_action=self.last_action,
+                thinking=self.thinking,
+                alive=self.alive,
+                process_alive=self.process_alive,
+            )
+        if not self.connections:
+            self.connections = build_connections(
+                model=self.model,
+                cwd=self.cwd,
+                current_tools=self.current_tools,
+                recent_tools=self.recent_tools,
+                pids=self.pids,
+                phase=self.phase,
+                alive=self.alive,
+            )
         return asdict(self)
 
 
@@ -510,10 +721,12 @@ def _parse_grok_chat(chat_path: Path) -> dict[str, Any]:
                 content = o.get("content")
                 if content:
                     last_action = _clip(str(content), 160)
+                    # Finished text turn — not actively calling tools anymore.
+                    current_tools = []
                     phase = "idle"
         elif t == "tool_result":
             last_action = "tool_result"
-            # stay on recent tool
+            # Tool returned; model will continue — keep last tools as context.
             if phase == "tool_running":
                 phase = "waiting_model"
     # unique recent, keep order
@@ -642,6 +855,9 @@ def probe_grok(procs: list[dict[str, Any]] | None = None) -> list[AgentSnapshot]
                     recent_tools.append(t)
         if uni.get("last_tool") and not current_tools and phase == "tool_running":
             current_tools = [uni["last_tool"]]
+        # Only tool_running keeps "now" tools; other phases must not lie.
+        if phase in ("idle", "responding", "thinking"):
+            current_tools = []
         if not alive and not chat_parsed:
             phase = "idle"
         # Prefer chat/summary mtime over opened_at (opened_at is session start).
@@ -858,12 +1074,16 @@ def _hermes_from_db(limit: int = 8) -> list[AgentSnapshot]:
                     phase = "waiting_model"
                 elif top["role"] == "assistant" and top["content"]:
                     phase = "idle"
+                    current_tools = []
                 elif thinking and phase == "idle" and recent:
                     phase = "thinking"
+                    current_tools = []
 
             alive = bool(recent and open_sess)
             if not recent:
                 phase = "idle"
+                current_tools = []
+            if phase in ("idle", "responding", "thinking"):
                 current_tools = []
             snaps.append(
                 AgentSnapshot(
@@ -947,14 +1167,12 @@ def probe_hermes(procs: list[dict[str, Any]] | None = None) -> list[AgentSnapsho
     snaps = _hermes_from_db() if installed else []
     log_info = _hermes_from_log() if installed else {}
 
-    # attach pids to first open snap
+    # attach pids (process online) and recompute derived fields
     if snaps and pids:
-        for s in snaps:
-            if s.alive and not s.pids:
-                s.pids = list(pids)
-                break
-        else:
-            snaps[0].pids = list(pids)
+        target = next((s for s in snaps if s.alive), snaps[0])
+        if not target.pids:
+            target.pids = list(pids)
+        refresh_derived(target)
     elif not snaps and pids:
         snaps.append(
             AgentSnapshot(

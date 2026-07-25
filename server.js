@@ -58,27 +58,116 @@ export function isRunning(agent, now = Date.now()) {
  * Normalize a live snapshot into a dashboard workflow card.
  * @param {object} a
  */
+function deriveConnections(a) {
+  if (Array.isArray(a.connections) && a.connections.length) return a.connections;
+  const out = [];
+  if (a.model) out.push({ kind: 'model', id: `model:${a.model}`, label: a.model, active: Boolean(a.alive) });
+  if (a.cwd) {
+    const parts = String(a.cwd).replace(/\\/g, '/').split('/');
+    out.push({ kind: 'workspace', id: `ws:${a.cwd}`, label: parts[parts.length - 1] || a.cwd, detail: a.cwd, active: Boolean(a.alive) });
+  }
+  const now = new Set(a.current_tools || []);
+  for (const t of a.current_tools || []) {
+    out.push({ kind: 'tool', id: `tool:${t}`, label: t, active: true, now: true });
+  }
+  for (const t of a.recent_tools || []) {
+    if (now.has(t)) continue;
+    out.push({ kind: 'tool', id: `tool:${t}`, label: t, active: false, now: false });
+  }
+  if (a.pids?.length) {
+    out.push({ kind: 'process', id: `proc:${a.pids.join(',')}`, label: `pid ${a.pids.slice(0, 4).join(',')}`, active: true });
+  }
+  return out;
+}
+
 export function toWorkflow(a) {
-  const tools = Array.isArray(a.current_tools) && a.current_tools.length
-    ? a.current_tools
-    : Array.isArray(a.recent_tools)
-      ? a.recent_tools
-      : [];
+  const toolsNow = Array.isArray(a.current_tools) ? a.current_tools : [];
+  const toolsRecent = Array.isArray(a.recent_tools) ? a.recent_tools : [];
+  const tools = toolsNow.length ? toolsNow : toolsRecent;
   return {
     id: a.session_id || `${a.agent}-${(a.pids || []).join('-') || '0'}`,
     agent: a.label || a.agent || 'unknown',
     agentId: a.agent || null,
     title: a.title || a.cwd || 'Phiên đang chạy',
     status: a.phase || 'unknown',
+    statusText: a.status || null,
     tools,
-    action: a.last_action || a.thinking || a.detail || '',
+    toolsNow,
+    toolsRecent,
+    action: a.status || a.last_action || a.thinking || a.detail || '',
     thinking: a.thinking || null,
     cwd: a.cwd || null,
     model: a.model || null,
     pids: Array.isArray(a.pids) ? a.pids : [],
     updatedAt: a.updated_at || null,
     alive: Boolean(a.alive),
+    processAlive: Boolean(a.process_alive || (a.pids || []).length),
     source: a.source || null,
+    connections: deriveConnections(a),
+  };
+}
+
+/**
+ * Spider-web graph: agent sessions → model / workspace / tools / process.
+ * @param {object[]} agents
+ */
+export function buildNetwork(agents, { includeIdle = false } = {}) {
+  const nodes = new Map();
+  const edges = [];
+  const list = (agents || []).filter((a) => {
+    if (includeIdle) return a.installed || a.alive || (a.pids || []).length || a.session_id;
+    return a.alive || a.process_alive || (a.pids || []).length || (a.session_id && a.phase !== 'unknown');
+  });
+
+  for (const a of list) {
+    const agentNodeId = `agent:${a.agent}:${a.session_id || (a.pids || [])[0] || 'home'}`;
+    if (!nodes.has(agentNodeId)) {
+      nodes.set(agentNodeId, {
+        id: agentNodeId,
+        kind: 'agent',
+        agentId: a.agent,
+        label: a.label || a.agent,
+        phase: a.phase || 'unknown',
+        status: a.status || a.phase,
+        alive: Boolean(a.alive),
+        processAlive: Boolean(a.process_alive || (a.pids || []).length),
+        title: a.title || null,
+        sessionId: a.session_id || null,
+      });
+    } else {
+      const n = nodes.get(agentNodeId);
+      if (a.alive) n.alive = true;
+      if (ACTIVE_PHASES.has(a.phase)) {
+        n.phase = a.phase;
+        n.status = a.status || a.phase;
+      }
+    }
+
+    for (const c of deriveConnections(a)) {
+      if (!nodes.has(c.id)) {
+        nodes.set(c.id, {
+          id: c.id,
+          kind: c.kind || 'tool',
+          label: c.label || c.id,
+          detail: c.detail || null,
+          active: Boolean(c.active),
+        });
+      } else if (c.active) {
+        nodes.get(c.id).active = true;
+      }
+      edges.push({
+        from: agentNodeId,
+        to: c.id,
+        active: Boolean(c.active || c.now),
+        kind: c.kind || 'tool',
+      });
+    }
+  }
+
+  return {
+    nodes: [...nodes.values()],
+    edges,
+    updatedAt: new Date().toISOString(),
   };
 }
 
@@ -107,6 +196,7 @@ export function buildSummary(agents, workflows) {
   return {
     agentsDetected: agentIds.size,
     sessionsOpen: list.filter((a) => a.alive).length,
+    processOnline: list.filter((a) => a.process_alive || (a.pids || []).length).length,
     working: flows.length,
     toolsRecent: tools.size,
     totalViews: list.length,
@@ -217,7 +307,7 @@ export async function handleRequest(req, res) {
       return sendJson(res, pythonOk ? 200 : 503, {
         ok: pythonOk,
         service: 'workerlab-dashboard',
-        version: '0.4.0',
+        version: '0.4.1',
         python: pythonOk,
         agentViews,
         cacheAgeMs: cache.data ? Date.now() - cache.at : null,
@@ -238,10 +328,18 @@ export async function handleRequest(req, res) {
     if (req.method === 'GET' && path === '/api/summary') {
       const agents = await getSnapshots({ force: url.searchParams.get('fresh') === '1' });
       const workflows = buildWorkflows(agents);
+      const includeIdle = url.searchParams.get('all') === '1';
       return sendJson(res, 200, {
         summary: buildSummary(agents, workflows),
         workflows,
+        network: buildNetwork(agents, { includeIdle }),
       });
+    }
+
+    if (req.method === 'GET' && path === '/api/network') {
+      const agents = await getSnapshots({ force: url.searchParams.get('fresh') === '1' });
+      const includeIdle = url.searchParams.get('all') === '1';
+      return sendJson(res, 200, buildNetwork(agents, { includeIdle }));
     }
 
     if (req.method !== 'GET' && req.method !== 'HEAD') {
