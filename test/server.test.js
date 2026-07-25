@@ -12,9 +12,10 @@ import {
 } from '../server.js';
 
 test('dashboard assets exist and wire API routes', async () => {
-  const [html, js, css] = await Promise.all([
+  const [html, boot, dash, css] = await Promise.all([
     readFile(new URL('../public/index.html', import.meta.url), 'utf8'),
     readFile(new URL('../public/app.js', import.meta.url), 'utf8'),
+    readFile(new URL('../public/modules/asw/dashboard.js', import.meta.url), 'utf8'),
     readFile(new URL('../public/style.css', import.meta.url), 'utf8'),
   ]);
   assert.match(html, /WorkerLab/);
@@ -23,13 +24,16 @@ test('dashboard assets exist and wire API routes', async () => {
   assert.match(html, /mainTabs|data-tab|class="app"/);
   assert.match(html, /Hoạt động|Lịch sử tool|tab-count/);
   assert.match(html, /Tham chiếu|id="context"|data-tab="context"/);
-  assert.match(js, /api\/summary/);
-  assert.match(js, /api\/agents/);
-  assert.match(js, /api\/context/);
-  assert.match(js, /renderNetwork/);
-  assert.match(js, /renderHistory|lastTimeline/);
-  assert.match(js, /renderContext|lastContext/);
-  assert.match(js, /setTab|workerlab-tab|fpNet|fingerprint|refreshBusy/);
+  // layered modules (AUTOSAR-inspired ASW/BSW/Services)
+  assert.match(boot, /modules\/asw\/dashboard/);
+  assert.match(dash, /api\/summary/);
+  assert.match(dash, /api\/agents/);
+  assert.match(dash, /api\/context/);
+  assert.match(dash, /renderNetwork/);
+  assert.match(dash, /renderHistory|lastTimeline/);
+  assert.match(dash, /renderContext|lastContext/);
+  assert.match(dash, /setTab|workerlab-tab|fpNet|refreshBusy/);
+  assert.match(dash, /\.\.\/bsw\/|\.\.\/services\//);
   assert.match(css, /data-theme="light"/);
   assert.match(css, /net-edge/);
   assert.match(css, /\.history-row|history-section|\.history\b/);
