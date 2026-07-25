@@ -38,20 +38,20 @@
   --tool-mcp:#a1a1aa;
   --tool-browser:#a1a1aa;
   --tool-ai:#a1a1aa;
-  /* Map lanes — evenly spaced hues (agent → mcp) */
-  --map-agent:#22d3ee;
-  --map-model:#a78bfa;
-  --map-workspace:#fbbf24;
-  --map-process:#60a5fa;
-  --map-tool:#4ade80;
-  --map-mcp:#fb7185;
-  --map-terminal:#34d399;
-  --map-file:#38bdf8;
-  --map-web:#2dd4bf;
-  --map-skill:#c084fc;
-  --map-plugin:#fb923c;
-  --map-rule:#e7e5e4;
-  --map-browser:#818cf8;
+  /* Map lanes — soft muted tints (minimal, even weight) */
+  --map-agent:#8aafb8;
+  --map-model:#a39bc0;
+  --map-workspace:#b8a98a;
+  --map-process:#8ea5bc;
+  --map-tool:#8fb49a;
+  --map-mcp:#b89a9e;
+  --map-terminal:#8fb49a;
+  --map-file:#8ea5bc;
+  --map-web:#8aafb8;
+  --map-skill:#a39bc0;
+  --map-plugin:#b8a08a;
+  --map-rule:#a1a1aa;
+  --map-browser:#9aa3c4;
   --radius-sm:8px;
   --radius-md:10px;
   --radius-lg:14px;
@@ -102,20 +102,20 @@ html[data-theme="light"]{
   --tool-mcp:#525252;
   --tool-browser:#525252;
   --tool-ai:#525252;
-  /* Map lanes — slightly deeper for light paper */
-  --map-agent:#0891b2;
-  --map-model:#7c3aed;
-  --map-workspace:#d97706;
-  --map-process:#2563eb;
-  --map-tool:#16a34a;
-  --map-mcp:#e11d48;
-  --map-terminal:#059669;
-  --map-file:#0284c7;
-  --map-web:#0d9488;
-  --map-skill:#9333ea;
-  --map-plugin:#ea580c;
-  --map-rule:#57534e;
-  --map-browser:#4f46e5;
+  /* Map lanes — soft muted tints on light paper */
+  --map-agent:#5f7f88;
+  --map-model:#756d90;
+  --map-workspace:#8a7b5c;
+  --map-process:#5f758c;
+  --map-tool:#5f846c;
+  --map-mcp:#8a6d72;
+  --map-terminal:#5f846c;
+  --map-file:#5f758c;
+  --map-web:#5f7f88;
+  --map-skill:#756d90;
+  --map-plugin:#8a705c;
+  --map-rule:#737373;
+  --map-browser:#6b7390;
   --shadow:0 1px 2px rgba(0,0,0,.06),0 2px 8px rgba(0,0,0,.04);
   --shadow-sm:0 1px 2px rgba(0,0,0,.05);
   --header-border:#e5e5e5;
@@ -476,17 +476,17 @@ html[data-theme="light"] .live-dot:not(.off){box-shadow:0 0 0 2px rgba(0,0,0,.06
   width:auto;height:auto;
   max-width:none;max-height:none;
 }
-/* Column bands — soft tint per lane, evenly weighted */
-.net-col-band{fill:color-mix(in srgb,var(--bg-tertiary) 70%,transparent);stroke:none;opacity:.55}
-.net-col-band.band-agent{fill:color-mix(in srgb,var(--map-agent) 14%,var(--bg-tertiary))}
-.net-col-band.band-model{fill:color-mix(in srgb,var(--map-model) 14%,var(--bg-tertiary))}
-.net-col-band.band-workspace{fill:color-mix(in srgb,var(--map-workspace) 14%,var(--bg-tertiary))}
-.net-col-band.band-process{fill:color-mix(in srgb,var(--map-process) 14%,var(--bg-tertiary))}
-.net-col-band.band-tool{fill:color-mix(in srgb,var(--map-tool) 14%,var(--bg-tertiary))}
-.net-col-band.band-mcp{fill:color-mix(in srgb,var(--map-mcp) 14%,var(--bg-tertiary))}
+/* Column bands — whisper tint per lane (minimal) */
+.net-col-band{fill:color-mix(in srgb,var(--bg-tertiary) 70%,transparent);stroke:none;opacity:.5}
+.net-col-band.band-agent{fill:color-mix(in srgb,var(--map-agent) 8%,var(--bg-tertiary))}
+.net-col-band.band-model{fill:color-mix(in srgb,var(--map-model) 8%,var(--bg-tertiary))}
+.net-col-band.band-workspace{fill:color-mix(in srgb,var(--map-workspace) 8%,var(--bg-tertiary))}
+.net-col-band.band-process{fill:color-mix(in srgb,var(--map-process) 8%,var(--bg-tertiary))}
+.net-col-band.band-tool{fill:color-mix(in srgb,var(--map-tool) 8%,var(--bg-tertiary))}
+.net-col-band.band-mcp{fill:color-mix(in srgb,var(--map-mcp) 8%,var(--bg-tertiary))}
 .net-col-label{
   fill:var(--text-tertiary);font-size:10px;font-weight:600;letter-spacing:.06em;
-  font-family:inherit;opacity:.95;
+  font-family:inherit;opacity:.88;
 }
 .net-col-label.lab-agent{fill:var(--map-agent)}
 .net-col-label.lab-model{fill:var(--map-model)}
@@ -504,12 +504,12 @@ html[data-theme="light"] .live-dot:not(.off){box-shadow:0 0 0 2px rgba(0,0,0,.06
 }
 .net-edge.dim{stroke:var(--border-strong);opacity:.12;stroke-dasharray:none}
 .net-edge.active-base{
-  stroke:var(--primary);stroke-width:3.2;opacity:.16;
+  stroke:var(--primary);stroke-width:2.8;opacity:.1;
   stroke-linecap:round;stroke-linejoin:round;fill:none;
   pointer-events:none;
 }
 .net-edge.active{
-  stroke:var(--primary);stroke-width:2;opacity:.95;
+  stroke:var(--primary);stroke-width:1.75;opacity:.72;
   stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:8 6;
   animation:edge-flow .75s linear infinite;
   pointer-events:none;
@@ -541,7 +541,7 @@ html[data-theme="light"] .live-dot:not(.off){box-shadow:0 0 0 2px rgba(0,0,0,.06
 .net-edge.active-base.kind-browser{stroke:var(--map-browser)}
 .net-edge.active.kind-agent,
 .net-edge.active-base.kind-agent{stroke:var(--map-agent)}
-.net-edge.active-base{opacity:.18}
+.net-edge.active-base{opacity:.1}
 @keyframes edge-flow{
   from{stroke-dashoffset:0}
   to{stroke-dashoffset:-32}
@@ -554,69 +554,63 @@ html[data-theme="light"] .live-dot:not(.off){box-shadow:0 0 0 2px rgba(0,0,0,.06
 .net-node.cool .node-disc{opacity:.96}
 .net-node.idle{opacity:.62}
 .net-node.idle .node-label{fill:var(--text-tertiary)}
-/* Map nodes — tinted disc + kind stroke (even visual weight) */
+/* Map nodes — light tint + soft stroke (minimal) */
 .net-node.kind-agent .node-disc{
-  fill:color-mix(in srgb,var(--map-agent) 18%,var(--bg-elevated));
-  stroke:var(--map-agent);stroke-width:1.9;
+  fill:color-mix(in srgb,var(--map-agent) 10%,var(--bg-elevated));
+  stroke:var(--map-agent);stroke-width:1.75;
 }
 .net-node.kind-model .node-disc{
-  fill:color-mix(in srgb,var(--map-model) 16%,var(--bg-elevated));
+  fill:color-mix(in srgb,var(--map-model) 9%,var(--bg-elevated));
   stroke:var(--map-model);
 }
 .net-node.kind-workspace .node-disc{
-  fill:color-mix(in srgb,var(--map-workspace) 16%,var(--bg-elevated));
+  fill:color-mix(in srgb,var(--map-workspace) 9%,var(--bg-elevated));
   stroke:var(--map-workspace);
 }
 .net-node.kind-process .node-disc{
-  fill:color-mix(in srgb,var(--map-process) 16%,var(--bg-elevated));
+  fill:color-mix(in srgb,var(--map-process) 9%,var(--bg-elevated));
   stroke:var(--map-process);
 }
 .net-node.kind-tool .node-disc{
-  fill:color-mix(in srgb,var(--map-tool) 16%,var(--bg-elevated));
+  fill:color-mix(in srgb,var(--map-tool) 9%,var(--bg-elevated));
   stroke:var(--map-tool);
 }
 .net-node.kind-terminal .node-disc{
-  fill:color-mix(in srgb,var(--map-terminal) 16%,var(--bg-elevated));
+  fill:color-mix(in srgb,var(--map-terminal) 9%,var(--bg-elevated));
   stroke:var(--map-terminal);
 }
 .net-node.kind-file .node-disc{
-  fill:color-mix(in srgb,var(--map-file) 16%,var(--bg-elevated));
+  fill:color-mix(in srgb,var(--map-file) 9%,var(--bg-elevated));
   stroke:var(--map-file);
 }
 .net-node.kind-web .node-disc{
-  fill:color-mix(in srgb,var(--map-web) 16%,var(--bg-elevated));
+  fill:color-mix(in srgb,var(--map-web) 9%,var(--bg-elevated));
   stroke:var(--map-web);
 }
 .net-node.kind-mcp .node-disc{
-  fill:color-mix(in srgb,var(--map-mcp) 16%,var(--bg-elevated));
+  fill:color-mix(in srgb,var(--map-mcp) 9%,var(--bg-elevated));
   stroke:var(--map-mcp);
 }
 .net-node.kind-skill .node-disc{
-  fill:color-mix(in srgb,var(--map-skill) 16%,var(--bg-elevated));
+  fill:color-mix(in srgb,var(--map-skill) 9%,var(--bg-elevated));
   stroke:var(--map-skill);
 }
 .net-node.kind-plugin .node-disc{
-  fill:color-mix(in srgb,var(--map-plugin) 16%,var(--bg-elevated));
+  fill:color-mix(in srgb,var(--map-plugin) 9%,var(--bg-elevated));
   stroke:var(--map-plugin);
 }
 .net-node.kind-rule .node-disc{
-  fill:color-mix(in srgb,var(--map-rule) 14%,var(--bg-elevated));
-  stroke:color-mix(in srgb,var(--map-rule) 70%,var(--border-strong));
+  fill:color-mix(in srgb,var(--map-rule) 8%,var(--bg-elevated));
+  stroke:color-mix(in srgb,var(--map-rule) 65%,var(--border-strong));
 }
 .net-node.kind-browser .node-disc{
-  fill:color-mix(in srgb,var(--map-browser) 16%,var(--bg-elevated));
+  fill:color-mix(in srgb,var(--map-browser) 9%,var(--bg-elevated));
   stroke:var(--map-browser);
 }
-.net-node.hot.kind-agent .node-disc{
-  stroke:var(--map-agent);filter:drop-shadow(0 0 6px color-mix(in srgb,var(--map-agent) 45%,transparent));
-}
-.net-node.hot.kind-model .node-disc{filter:drop-shadow(0 0 5px color-mix(in srgb,var(--map-model) 40%,transparent))}
-.net-node.hot.kind-workspace .node-disc{filter:drop-shadow(0 0 5px color-mix(in srgb,var(--map-workspace) 40%,transparent))}
-.net-node.hot.kind-process .node-disc{filter:drop-shadow(0 0 5px color-mix(in srgb,var(--map-process) 40%,transparent))}
-.net-node.hot.kind-tool .node-disc,
-.net-node.hot.kind-terminal .node-disc{filter:drop-shadow(0 0 5px color-mix(in srgb,var(--map-tool) 40%,transparent))}
-.net-node.hot.kind-mcp .node-disc{filter:drop-shadow(0 0 5px color-mix(in srgb,var(--map-mcp) 40%,transparent))}
-.node-pulse{fill:none;stroke:var(--map-agent);stroke-width:1.35;opacity:.45;animation:glow 2s ease-in-out infinite}
+/* hot: slightly stronger stroke only — no glow */
+.net-node.hot .node-disc{stroke-width:2.2}
+.net-node.hot.kind-agent .node-disc{stroke:var(--map-agent);filter:none}
+.node-pulse{fill:none;stroke:var(--map-agent);stroke-width:1.2;opacity:.32;animation:glow 2s ease-in-out infinite}
 .net-node.kind-model .node-pulse{stroke:var(--map-model)}
 .net-node.kind-workspace .node-pulse{stroke:var(--map-workspace)}
 .net-node.kind-process .node-pulse{stroke:var(--map-process)}
