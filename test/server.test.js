@@ -8,6 +8,7 @@ import {
   buildWorkflows,
   buildSummary,
   buildNetwork,
+  buildToolTimeline,
 } from '../server.js';
 
 test('dashboard assets exist and wire API routes', async () => {
@@ -18,12 +19,15 @@ test('dashboard assets exist and wire API routes', async () => {
   ]);
   assert.match(html, /WorkerLab/);
   assert.match(html, /Mạng nhện|net-svg|id="net"/);
+  assert.match(html, /Lịch sử tool|id="history"/);
   assert.match(js, /api\/summary/);
   assert.match(js, /api\/agents/);
   assert.match(js, /renderNetwork/);
+  assert.match(js, /renderHistory|lastTimeline/);
   assert.match(js, /fpNet|fingerprint|refreshBusy/);
   assert.match(css, /data-theme="light"/);
   assert.match(css, /net-edge/);
+  assert.match(css, /\.history-row|tool.history|history-section/);
   // no enter-fade on poll (flicker)
   assert.match(css, /No enter-fade|animation:\s*none/);
 });
@@ -134,4 +138,35 @@ test('buildNetwork spider edges agent→model/workspace/tool', () => {
   const wf = toWorkflow(agents[0]);
   assert.ok(wf.connections.length >= 3);
   assert.equal(wf.statusText, 'Đang gọi read_file');
+});
+
+test('buildToolTimeline sorts newest first with timestamps', () => {
+  const agents = [
+    {
+      agent: 'grok',
+      label: 'Grok CLI',
+      session_id: 's1',
+      title: 'demo',
+      updated_at: '2026-07-25T12:00:00.000Z',
+      tool_history: [
+        { tool: 'read_file', at: '2026-07-25T11:59:00.000Z', ms: 12, ok: true, event: 'done' },
+        { tool: 'run_terminal_command', at: '2026-07-25T12:00:00.000Z', ms: 400, ok: true, event: 'done' },
+      ],
+    },
+    {
+      agent: 'hermes',
+      label: 'Hermes',
+      session_id: 'h1',
+      recent_tools: ['patch'],
+      updated_at: '2026-07-25T11:50:00.000Z',
+    },
+  ];
+  const tl = buildToolTimeline(agents, 10);
+  assert.ok(tl.length >= 3);
+  assert.equal(tl[0].tool, 'run_terminal_command');
+  assert.equal(tl[0].agent, 'Grok CLI');
+  assert.equal(tl[0].ms, 400);
+  assert.ok(tl.some((r) => r.tool === 'patch' && r.agent === 'Hermes'));
+  const wf = toWorkflow(agents[0]);
+  assert.equal(wf.toolHistory.length, 2);
 });

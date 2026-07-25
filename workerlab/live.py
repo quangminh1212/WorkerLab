@@ -358,6 +358,8 @@ class AgentSnapshot:
     thinking: str | None = None
     current_tools: list[str] = field(default_factory=list)
     recent_tools: list[str] = field(default_factory=list)
+    # chronological-ish tool events: {tool, at?, ms?, ok?, event?}
+    tool_history: list[dict[str, Any]] = field(default_factory=list)
     last_action: str | None = None
     title: str | None = None
     source: str | None = None  # data source used
@@ -750,7 +752,8 @@ def _parse_grok_unified(sid: str) -> dict[str, Any]:
     phase = None
     recent_tools: list[str] = []
     last_tool = None
-    for line in _tail_lines(path, max_bytes=300_000, max_lines=500):
+    tool_history: list[dict[str, Any]] = []
+    for line in _tail_lines(path, max_bytes=600_000, max_lines=1200):
         try:
             o = json.loads(line)
         except Exception:
@@ -766,6 +769,21 @@ def _parse_grok_unified(sid: str) -> dict[str, Any]:
             if tn:
                 recent_tools.append(str(tn))
                 last_tool = str(tn)
+                entry: dict[str, Any] = {
+                    "tool": str(tn),
+                    "event": "done",
+                }
+                ts = o.get("ts")
+                if ts:
+                    entry["at"] = str(ts)
+                if ctx.get("elapsed_ms") is not None:
+                    try:
+                        entry["ms"] = int(ctx["elapsed_ms"])
+                    except (TypeError, ValueError):
+                        pass
+                if "success" in ctx:
+                    entry["ok"] = bool(ctx.get("success"))
+                tool_history.append(entry)
         elif msg == "shell.turn.inference_done":
             phase = phase or "thinking"
     seen: set[str] = set()
@@ -778,6 +796,7 @@ def _parse_grok_unified(sid: str) -> dict[str, Any]:
         "phase": phase,
         "recent_tools": uniq[-12:],
         "last_tool": last_tool,
+        "tool_history": tool_history[-40:],
     }
 
 
@@ -811,6 +830,7 @@ def probe_grok(procs: list[dict[str, Any]] | None = None) -> list[AgentSnapshot]
         thinking = None
         current_tools: list[str] = []
         recent_tools: list[str] = []
+        tool_history: list[dict[str, Any]] = []
         last_action = None
         phase = "running" if alive else "idle"
         chat_parsed = None
@@ -853,8 +873,13 @@ def probe_grok(procs: list[dict[str, Any]] | None = None) -> list[AgentSnapshot]
             for t in uni["recent_tools"]:
                 if t not in recent_tools:
                     recent_tools.append(t)
+        if uni.get("tool_history"):
+            tool_history = list(uni["tool_history"])
         if uni.get("last_tool") and not current_tools and phase == "tool_running":
             current_tools = [uni["last_tool"]]
+        # Fallback: ordered recent tools without wall-clock (order only)
+        if not tool_history and recent_tools:
+            tool_history = [{"tool": t, "event": "seen"} for t in recent_tools[-16:]]
         # Only tool_running keeps "now" tools; other phases must not lie.
         if phase in ("idle", "responding", "thinking"):
             current_tools = []
@@ -882,6 +907,7 @@ def probe_grok(procs: list[dict[str, Any]] | None = None) -> list[AgentSnapshot]
                 thinking=thinking,
                 current_tools=current_tools,
                 recent_tools=recent_tools[-12:],
+                tool_history=tool_history[-40:],
                 last_action=last_action,
                 title=_clip(str(title), 120) if title else None,
                 source="~/.grok/active_sessions+chat+unified",
@@ -1022,11 +1048,13 @@ def _hermes_from_db(limit: int = 8) -> list[AgentSnapshot]:
             thinking = None
             current_tools: list[str] = []
             recent_tools: list[str] = []
+            tool_history: list[dict[str, Any]] = []
             last_action = None
             phase = "idle"
             # msgs are DESC
             for m in msgs:
                 role = m["role"]
+                msg_at = _from_epoch(m["timestamp"]) if m["timestamp"] else None
                 if thinking is None:
                     for key in ("reasoning_content", "reasoning"):
                         val = m[key]
@@ -1054,10 +1082,18 @@ def _hermes_from_db(limit: int = 8) -> list[AgentSnapshot]:
                         for n in names:
                             if n not in recent_tools:
                                 recent_tools.append(n)
+                            entry = {"tool": n, "event": "call"}
+                            if msg_at:
+                                entry["at"] = msg_at
+                            tool_history.append(entry)
                 if role == "tool" and m["tool_name"]:
                     tn = str(m["tool_name"])
                     if tn not in recent_tools:
                         recent_tools.append(tn)
+                    entry = {"tool": tn, "event": "done"}
+                    if msg_at:
+                        entry["at"] = msg_at
+                    tool_history.append(entry)
                     if last_action is None:
                         last_action = f"tool:{tn}"
                         phase = phase if phase != "idle" else "waiting_model"
@@ -1066,6 +1102,8 @@ def _hermes_from_db(limit: int = 8) -> list[AgentSnapshot]:
                     if m["finish_reason"] == "stop":
                         phase = "idle"
             recent_tools = list(reversed(recent_tools))[-12:]
+            # msgs DESC → history is newest-first; reverse to chronological then keep tail
+            tool_history = list(reversed(tool_history))[-40:]
             if msgs:
                 top = msgs[0]
                 if top["role"] == "assistant" and top["tool_calls"]:
@@ -1098,6 +1136,7 @@ def _hermes_from_db(limit: int = 8) -> list[AgentSnapshot]:
                     thinking=_clip(thinking, 320),
                     current_tools=current_tools if alive else [],
                     recent_tools=recent_tools,
+                    tool_history=tool_history,
                     last_action=last_action,
                     title=_clip(row["title"] or row["display_name"], 120),
                     source="HERMES_HOME/state.db",

@@ -94,6 +94,7 @@ export function toWorkflow(a) {
     tools,
     toolsNow,
     toolsRecent,
+    toolHistory: Array.isArray(a.tool_history) ? a.tool_history : [],
     action: a.status || a.last_action || a.thinking || a.detail || '',
     thinking: a.thinking || null,
     cwd: a.cwd || null,
@@ -105,6 +106,60 @@ export function toWorkflow(a) {
     source: a.source || null,
     connections: deriveConnections(a),
   };
+}
+
+/**
+ * Merge per-agent tool_history into a global newest-first timeline.
+ * @param {object[]} agents
+ * @param {number} [limit=60]
+ */
+export function buildToolTimeline(agents, limit = 60) {
+  const rows = [];
+  for (const a of agents || []) {
+    const agent = a.label || a.agent || 'unknown';
+    const agentId = a.agent || null;
+    const sessionId = a.session_id || null;
+    const title = a.title || null;
+    const hist = Array.isArray(a.tool_history) ? a.tool_history : [];
+    if (hist.length) {
+      for (const h of hist) {
+        if (!h || !h.tool) continue;
+        rows.push({
+          tool: String(h.tool),
+          at: h.at || a.updated_at || null,
+          ms: h.ms == null ? null : Number(h.ms),
+          ok: h.ok == null ? null : Boolean(h.ok),
+          event: h.event || 'done',
+          agent,
+          agentId,
+          sessionId,
+          title,
+        });
+      }
+    } else {
+      // Fallback: recent tools without timestamps
+      for (const t of a.recent_tools || []) {
+        rows.push({
+          tool: String(t),
+          at: a.updated_at || null,
+          ms: null,
+          ok: null,
+          event: 'seen',
+          agent,
+          agentId,
+          sessionId,
+          title,
+        });
+      }
+    }
+  }
+  rows.sort((x, y) => {
+    const tx = Date.parse(x.at || '') || 0;
+    const ty = Date.parse(y.at || '') || 0;
+    if (ty !== tx) return ty - tx;
+    return String(y.tool).localeCompare(String(x.tool));
+  });
+  return rows.slice(0, Math.max(1, limit));
 }
 
 /**
@@ -333,7 +388,14 @@ export async function handleRequest(req, res) {
         summary: buildSummary(agents, workflows),
         workflows,
         network: buildNetwork(agents, { includeIdle }),
+        timeline: buildToolTimeline(agents, 80),
       });
+    }
+
+    if (req.method === 'GET' && path === '/api/timeline') {
+      const agents = await getSnapshots({ force: url.searchParams.get('fresh') === '1' });
+      const lim = Number(url.searchParams.get('limit') || 80);
+      return sendJson(res, 200, buildToolTimeline(agents, Number.isFinite(lim) ? lim : 80));
     }
 
     if (req.method === 'GET' && path === '/api/network') {

@@ -8,6 +8,8 @@ const liveDot = document.querySelector('#liveDot');
 const clockEl = document.querySelector('#clock');
 const themeButton = document.querySelector('#themeToggle');
 const netSvg = document.querySelector('#net');
+const historyEl = document.querySelector('#history');
+const historyMeta = document.querySelector('#historyMeta');
 
 const ACTIVE_PHASES = new Set(['tool_running', 'thinking', 'waiting_model', 'running', 'responding']);
 
@@ -21,6 +23,8 @@ let lastWorkflows = [];
 let lastSummary = null;
 /** @type {object|null} */
 let lastNetwork = null;
+/** @type {object[]} */
+let lastTimeline = [];
 
 /** Stable network layout positions so nodes don't jump every poll. */
 const netPos = new Map();
@@ -29,6 +33,7 @@ let fpStats = '';
 let fpNet = '';
 let fpFlow = '';
 let fpBoard = '';
+let fpHistory = '';
 let fpFilter = '';
 let refreshBusy = false;
 
@@ -88,6 +93,21 @@ const ago = (date) => {
   return `${Math.floor(seconds / 3600)} giờ trước`;
 };
 
+const clockTime = (date) => {
+  if (!date) return '—';
+  const d = new Date(date);
+  if (Number.isNaN(d.getTime())) return '—';
+  return d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+};
+
+const fmtMs = (ms) => {
+  if (ms == null || Number.isNaN(Number(ms))) return '—';
+  const n = Number(ms);
+  if (n < 1000) return `${Math.round(n)} ms`;
+  if (n < 60_000) return `${(n / 1000).toFixed(1)} s`;
+  return `${(n / 60_000).toFixed(1)} m`;
+};
+
 const el = (tag, className, text) => {
   const node = document.createElement(tag);
   if (className) node.className = className;
@@ -125,6 +145,7 @@ function workflowFromAgent(a) {
     tools: toolsNow.length ? toolsNow : toolsRecent,
     toolsNow,
     toolsRecent,
+    toolHistory: Array.isArray(a.tool_history) ? a.tool_history : [],
     action: a.status || a.last_action || a.thinking || a.detail || '',
     model: a.model || null,
     cwd: a.cwd || null,
@@ -578,6 +599,32 @@ function renderCards(items) {
       }
     }
 
+    // Mini timeline of last tools for this session card
+    let histEl = article.querySelector('.card-history');
+    if (!histEl) {
+      histEl = el('div', 'card-history');
+      const toolsEl0 = article.querySelector('.tools');
+      if (toolsEl0) article.insertBefore(histEl, toolsEl0);
+      else article.append(histEl);
+    }
+    const hist = (item.toolHistory || []).slice(-6).reverse();
+    const histSig = stableJson(hist.map((h) => [h.tool, h.at, h.ms]));
+    if (histEl.dataset.sig !== histSig) {
+      histEl.dataset.sig = histSig;
+      if (!hist.length) {
+        histEl.replaceChildren();
+      } else {
+        histEl.replaceChildren(...hist.map((h) => {
+          const chip = el('span', 'hchip');
+          const t = el('span', 't', h.at ? clockTime(h.at) : '·');
+          chip.append(t, document.createTextNode(h.tool));
+          chip.title = [h.tool, h.at ? ago(h.at) : '', h.ms != null ? fmtMs(h.ms) : '']
+            .filter(Boolean).join(' · ');
+          return chip;
+        }));
+      }
+    }
+
     const toolsEl = article.querySelector('.tools');
     const nowTools = item.toolsNow?.length ? item.toolsNow : [];
     const showTools = nowTools.length ? nowTools : (item.tools || []);
@@ -602,14 +649,59 @@ function renderCards(items) {
   fpBoard = sig;
 }
 
+function renderHistory(timeline) {
+  if (!historyEl) return;
+  const rows = timeline || [];
+  const sig = stableJson(rows.map((r) => [r.at, r.agent, r.tool, r.ms, r.ok]));
+  if (sig === fpHistory && historyEl.children.length) {
+    // only refresh relative labels in head meta
+    if (historyMeta) setText(historyMeta, `${rows.length} sự kiện · cập nhật ${ago(rows[0]?.at)}`);
+    return;
+  }
+  fpHistory = sig;
+  if (historyMeta) {
+    setText(historyMeta, rows.length ? `${rows.length} sự kiện · mới nhất ${ago(rows[0]?.at)}` : 'Chưa có sự kiện tool');
+  }
+  if (!rows.length) {
+    historyEl.replaceChildren(el('div', 'empty', 'Chưa ghi nhận tool call (cần session Grok/Hermes có log tool).'));
+    return;
+  }
+  const head = el('div', 'history-head');
+  for (const label of ['Giờ', 'Agent', 'Tool', 'Phiên', 'Thời lượng', 'KQ']) {
+    head.append(el('span', '', label));
+  }
+  const body = rows.map((r) => {
+    const row = el('div', 'history-row');
+    const time = el('span', 'htime', clockTime(r.at));
+    time.title = r.at ? `${r.at} · ${ago(r.at)}` : 'Không rõ thời gian';
+    const agent = el('span', 'hagent', r.agent || '—');
+    agent.title = r.sessionId || '';
+    const meta = toolMeta(r.tool);
+    const tool = el('span', `htool ${meta.className}`);
+    tool.append(el('i', 'tool-icon', meta.icon), el('span', 'hname', r.tool));
+    tool.title = `${meta.type}: ${r.tool}`;
+    const title = el('span', 'htitle', r.title || r.sessionId || '—');
+    title.title = r.title || r.sessionId || '';
+    const ms = el('span', 'hms', fmtMs(r.ms));
+    let ok;
+    if (r.ok === true) ok = el('span', 'hok ok', 'OK');
+    else if (r.ok === false) ok = el('span', 'hok fail', 'ERR');
+    else ok = el('span', 'hok na', r.event === 'call' ? 'CALL' : '·');
+    row.append(time, agent, tool, title, ms, ok);
+    return row;
+  });
+  historyEl.replaceChildren(head, ...body);
+}
+
 function render({ force = false } = {}) {
   if (force) {
-    fpStats = fpNet = fpFlow = fpBoard = '';
+    fpStats = fpNet = fpFlow = fpBoard = fpHistory = '';
   }
   renderStats(lastSummary);
   renderNetwork(lastNetwork);
   const items = visibleItems();
   renderFlow(items);
+  renderHistory(lastTimeline);
   renderCards(items);
   if (filterBar && fpFilter !== filterMode) {
     fpFilter = filterMode;
@@ -664,6 +756,19 @@ async function refresh() {
     }));
     lastSummary = summaryBody.summary || null;
     lastNetwork = summaryBody.network || null;
+    lastTimeline = Array.isArray(summaryBody.timeline) ? summaryBody.timeline : [];
+    // Enrich workflows with tool history from matching agents
+    if (lastTimeline.length || lastAgents.some((a) => a.tool_history?.length)) {
+      const bySession = new Map();
+      for (const a of lastAgents) {
+        const id = a.session_id || `${a.agent}-${(a.pids || []).join('-') || '0'}`;
+        bySession.set(id, a.tool_history || []);
+      }
+      lastWorkflows = lastWorkflows.map((w) => ({
+        ...w,
+        toolHistory: w.toolHistory || bySession.get(w.id) || [],
+      }));
+    }
     if (!lastSummary) {
       const agentIds = new Set(lastAgents.map((a) => a.agent));
       const tools = new Set();

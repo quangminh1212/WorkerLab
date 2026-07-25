@@ -334,6 +334,54 @@ article footer .badge{padding:3px 8px;border-radius:6px;font-weight:700;letter-s
 }
 .empty::before{content:'⊙';display:block;font-size:32px;margin-bottom:10px;opacity:.5}
 
+/* Tool time history */
+.history-section{margin-bottom:36px}
+.history{
+  background:var(--bg-secondary);border:1px solid var(--border-default);border-radius:14px;
+  box-shadow:var(--shadow);max-height:420px;overflow:auto;padding:4px 0;
+}
+.history-row{
+  display:grid;grid-template-columns:92px 120px minmax(140px,1.1fr) minmax(120px,.9fr) 72px 56px;
+  gap:10px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--border-subtle);
+  font-size:13px;
+}
+.history-row:last-child{border-bottom:0}
+.history-row:hover{background:var(--bg-selected)}
+.history-row .htime{
+  font:12px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--text-secondary);font-weight:600;
+}
+.history-row .hagent{font-weight:600;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.history-row .htool{
+  display:inline-flex;align-items:center;gap:6px;font:12px ui-monospace,SFMono-Regular,Menlo,monospace;
+  font-weight:600;color:var(--primary);min-width:0;
+}
+.history-row .htool .hname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.history-row .htitle{color:var(--text-secondary);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.history-row .hms{font:12px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--text-secondary);text-align:right}
+.history-row .hok{font-size:11px;font-weight:700;text-align:center;padding:2px 6px;border-radius:999px}
+.history-row .hok.ok{background:color-mix(in srgb,var(--success) 16%,transparent);color:var(--success)}
+.history-row .hok.fail{background:color-mix(in srgb,var(--error) 16%,transparent);color:var(--error)}
+.history-row .hok.na{color:var(--text-tertiary);font-weight:500}
+.history-head{
+  display:grid;grid-template-columns:92px 120px minmax(140px,1.1fr) minmax(120px,.9fr) 72px 56px;
+  gap:10px;padding:8px 16px;font-size:11px;font-weight:700;letter-spacing:.06em;
+  color:var(--text-secondary);text-transform:uppercase;border-bottom:1px solid var(--border-default);
+  position:sticky;top:0;background:var(--bg-secondary);z-index:1;
+}
+.history .empty{margin:12px;border-style:dashed}
+.card-history{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 10px}
+.card-history .hchip{
+  font:11px ui-monospace,SFMono-Regular,Menlo,monospace;padding:3px 7px;border-radius:999px;
+  border:1px solid var(--border-default);background:var(--bg-tertiary);color:var(--text-secondary);
+}
+.card-history .hchip .t{color:var(--text-tertiary);margin-right:4px}
+
+@media(max-width:900px){
+  .history-row,.history-head{grid-template-columns:78px 1fr;gap:6px}
+  .history-row .htitle,.history-row .hms,.history-row .hok,
+  .history-head span:nth-child(4),.history-head span:nth-child(5),.history-head span:nth-child(6){display:none}
+}
+
 @keyframes glow{0%,100%{opacity:.4}50%{opacity:1}}
 @keyframes travel{from{left:0}to{left:calc(100% - 6px)}}
 /* No enter-fade on poll refresh — prevents screen flicker every 2s */
