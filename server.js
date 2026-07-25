@@ -12,12 +12,52 @@ import { dirname, join, resolve } from 'node:path';
 
 const exec = promisify(execFile);
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const host = process.env.HOST || '127.0.0.1';
-const port = Number(process.env.PORT || 4173);
+
+function integerEnv(name, fallback, { min, max }) {
+  const raw = process.env[name];
+  if (raw === undefined || raw === '') return fallback;
+  if (!/^\d+$/.test(raw)) throw new Error(`${name} must be an integer from ${min} to ${max}`);
+  const value = Number(raw);
+  if (!Number.isSafeInteger(value) || value < min || value > max) {
+    throw new Error(`${name} must be an integer from ${min} to ${max}`);
+  }
+  return value;
+}
+
+export function assertLoopbackHost(value) {
+  if (!['127.0.0.1', '::1', 'localhost'].includes(value)) {
+    throw new Error('HOST must be localhost, 127.0.0.1, or ::1');
+  }
+  return value;
+}
+
+const host = assertLoopbackHost(process.env.HOST || '127.0.0.1');
+const port = integerEnv('PORT', 4173, { min: 1, max: 65535 });
 const pythonBin = process.env.WORKERLAB_PYTHON || 'python';
-const cacheTtlMs = Number(process.env.WORKERLAB_CACHE_MS || 1500);
-const contextCacheTtlMs = Number(process.env.WORKERLAB_CONTEXT_CACHE_MS || 8000);
+const cacheTtlMs = integerEnv('WORKERLAB_CACHE_MS', 1500, { min: 0, max: 60_000 });
+const contextCacheTtlMs = integerEnv('WORKERLAB_CONTEXT_CACHE_MS', 8000, { min: 0, max: 300_000 });
 const publicDir = join(__dirname, 'public');
+const MAX_TIMELINE_LIMIT = 500;
+
+const SECURITY_HEADERS = {
+  'content-security-policy': "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
+  'cross-origin-opener-policy': 'same-origin',
+  'cross-origin-resource-policy': 'same-origin',
+  'referrer-policy': 'no-referrer',
+  'x-content-type-options': 'nosniff',
+  'x-frame-options': 'DENY',
+  'permissions-policy': 'camera=(), microphone=(), geolocation=()',
+};
+
+const PRIVATE_KEYS = new Set(['thinking', 'content', 'excerpt', 'cwd', 'home', 'homedir']);
+export function sanitizeForApi(value) {
+  if (Array.isArray(value)) return value.map(sanitizeForApi);
+  if (!value || typeof value !== 'object') return value;
+  return Object.fromEntries(Object.entries(value).map(([key, item]) => [
+    key,
+    PRIVATE_KEYS.has(key.toLowerCase()) ? '[redacted]' : sanitizeForApi(item),
+  ]));
+}
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -166,8 +206,9 @@ export async function getSnapshots({ force = false } = {}) {
 // --- HTTP -----------------------------------------------------------------
 
 function sendJson(res, status, body) {
-  const payload = JSON.stringify(body);
+  const payload = JSON.stringify(sanitizeForApi(body));
   res.writeHead(status, {
+    ...SECURITY_HEADERS,
     'content-type': 'application/json; charset=utf-8',
     'cache-control': 'no-store',
     'content-length': Buffer.byteLength(payload),
@@ -195,6 +236,7 @@ async function serveStatic(res, name) {
     return;
   }
   res.writeHead(200, {
+    ...SECURITY_HEADERS,
     'content-type': MIME[ext] || 'application/octet-stream',
     'cache-control': 'no-cache',
     'content-length': data.length,
@@ -204,19 +246,18 @@ async function serveStatic(res, name) {
 
 export async function handleRequest(req, res) {
   try {
-    const url = new URL(req.url || '/', `http://${req.headers.host || `${host}:${port}`}`);
+    const url = new URL(req.url || '/', 'http://localhost');
     const path = url.pathname;
 
     if (req.method === 'GET' && path === '/api/health') {
       let pythonOk = false;
       let agentViews = 0;
-      let err = null;
+
       try {
         const snaps = await getSnapshots();
         pythonOk = true;
         agentViews = snaps.length;
-      } catch (e) {
-        err = e.message;
+      } catch {
       }
       return sendJson(res, pythonOk ? 200 : 503, {
         ok: pythonOk,
@@ -225,7 +266,7 @@ export async function handleRequest(req, res) {
         python: pythonOk,
         agentViews,
         cacheAgeMs: cache.data ? Date.now() - cache.at : null,
-        error: err,
+        error: pythonOk ? null : 'Upstream unavailable',
       });
     }
 
@@ -261,8 +302,9 @@ export async function handleRequest(req, res) {
 
     if (req.method === 'GET' && path === '/api/timeline') {
       const agents = await getSnapshots({ force: url.searchParams.get('fresh') === '1' });
-      const lim = Number(url.searchParams.get('limit') || 80);
-      return sendJson(res, 200, buildToolTimeline(agents, Number.isFinite(lim) ? lim : 80));
+      const requested = url.searchParams.get('limit');
+      const lim = requested && /^\d+$/.test(requested) ? Number(requested) : 80;
+      return sendJson(res, 200, buildToolTimeline(agents, Math.min(Math.max(lim, 1), MAX_TIMELINE_LIMIT)));
     }
 
     if (req.method === 'GET' && path === '/api/context') {
@@ -293,12 +335,13 @@ export async function handleRequest(req, res) {
       return sendJson(res, 400, { error: 'Bad path' });
     }
     return await serveStatic(res, name);
-  } catch (error) {
-    sendJson(res, 500, { error: error.message || String(error) });
+  } catch {
+    sendJson(res, 500, { error: 'Internal server error' });
   }
 }
 
 export function startServer(listenPort = port, listenHost = host) {
+  assertLoopbackHost(listenHost);
   const server = createServer((req, res) => {
     handleRequest(req, res);
   });

@@ -10,7 +10,44 @@ import {
   buildNetwork,
   enrichNetworkWithContext,
   buildToolTimeline,
+  assertLoopbackHost,
+  sanitizeForApi,
+  handleRequest,
 } from '../server.js';
+
+function responseCapture() {
+  let resolve;
+  const done = new Promise((r) => { resolve = r; });
+  return { done, res: {
+    writeHead(status, headers) { this.status = status; this.headers = headers; },
+    end(body) { this.body = body; resolve(this); },
+  } };
+}
+
+test('HTTP boundary rejects public bind and redacts private fields', () => {
+  assert.equal(assertLoopbackHost('127.0.0.1'), '127.0.0.1');
+  assert.equal(assertLoopbackHost('::1'), '::1');
+  assert.throws(() => assertLoopbackHost('0.0.0.0'), /HOST must be localhost/);
+  assert.deepEqual(sanitizeForApi({ cwd: 'C:/secret', nested: { thinking: 'token', ok: 1 } }), {
+    cwd: '[redacted]', nested: { thinking: '[redacted]', ok: 1 },
+  });
+});
+
+test('HTTP ignores Host, sets security headers, hides internal errors', async () => {
+  const capture = responseCapture();
+  await handleRequest({ method: 'GET', url: '/', headers: { host: 'evil.example' } }, capture.res);
+  const served = await capture.done;
+  assert.equal(served.status, 200);
+  assert.equal(served.headers['x-content-type-options'], 'nosniff');
+  assert.equal(served.headers['x-frame-options'], 'DENY');
+  assert.match(served.headers['content-security-policy'], /default-src 'self'/);
+
+  const broken = responseCapture();
+  await handleRequest({ method: 'GET', url: 'http://[invalid', headers: {} }, broken.res);
+  const failed = await broken.done;
+  assert.equal(failed.status, 500);
+  assert.deepEqual(JSON.parse(failed.body), { error: 'Internal server error' });
+});
 
 test('dashboard assets exist and wire API routes', async () => {
   const [html, boot, dash, css] = await Promise.all([
