@@ -603,9 +603,17 @@ function renderNetwork(network) {
   if (!netSvg) return;
   const filtered = filterNetwork(network, filterMode);
   const focusKey = netFocusId || '';
-  const sig = `layout-v10-calm|${filterMode}|${focusKey}|${networkSignature(filtered)}`;
-  if (sig === fpNet && netSvg.querySelector('g.node-icon-g path') && netSvg.querySelector('path.net-edge')) return;
+  const sig = `layout-v11-iconfix|${filterMode}|${focusKey}|${networkSignature(filtered)}`;
+  // force rebuild if legacy giant nested <svg> icons still present
+  const hasLegacyGiant = Boolean(netSvg.querySelector('g.node-icon-g > svg'));
+  if (sig === fpNet && !hasLegacyGiant && netSvg.querySelector('g.node-icon-g .node-icon-stroke') && netSvg.querySelector('path.net-edge, line.net-edge')) return;
   fpNet = sig;
+  if (hasLegacyGiant) {
+    for (const wrap of netSvg.querySelectorAll('g.node-icon-g')) {
+      while (wrap.firstChild) wrap.removeChild(wrap.firstChild);
+      delete wrap.dataset.icon;
+    }
+  }
 
   // Drop focus if node vanished after filter
   if (netFocusId && !(filtered.nodes || []).some((n) => n.id === netFocusId)) {

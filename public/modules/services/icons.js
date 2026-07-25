@@ -145,6 +145,11 @@ export function toolIconEl(meta, size = 14) {
   return wrap;
 }
 
+/**
+ * Draw icon paths directly into the node group (NO nested <svg>).
+ * Nested SVGs inherit the map viewBox and explode to full canvas size.
+ * Paths use 24×24 design space, then scale into ~13–16 map units.
+ */
 export function syncNodeIcon(g, node, isAgent) {
   const key = netIconKey(node);
   let wrap = g.querySelector('g.node-icon-g');
@@ -155,15 +160,33 @@ export function syncNodeIcon(g, node, isAgent) {
     if (disc?.nextSibling) g.insertBefore(wrap, disc.nextSibling);
     else g.append(wrap);
   }
-  const scale = isAgent ? 0.72 : 0.58;
-  wrap.setAttribute('transform', `translate(${(-12 * scale).toFixed(2)},${(-12 * scale).toFixed(2)}) scale(${scale})`);
-  if (wrap.dataset.icon === key && wrap.querySelector('svg')) return;
+  // strip any legacy nested SVG that caused giant icons
+  for (const bad of [...wrap.querySelectorAll('svg')]) bad.remove();
+
+  // Final on-map size (viewBox units of #net 1000×580)
+  const box = isAgent ? 15 : 12;
+  const s = box / 24;
+  wrap.setAttribute(
+    'transform',
+    `translate(${(-box / 2).toFixed(2)},${(-box / 2).toFixed(2)}) scale(${s.toFixed(4)})`,
+  );
+
+  if (wrap.dataset.icon === key && wrap.querySelector('.node-icon-stroke')) return;
+
   while (wrap.firstChild) wrap.removeChild(wrap.firstChild);
-  const icon = makeIconSvg(key, { size: 24, className: 'node-icon-svg' });
-  // strip size attrs so group scale controls size
-  icon.removeAttribute('width');
-  icon.removeAttribute('height');
-  wrap.append(icon);
+  const parts = UI_ICONS[key] || UI_ICONS.tool;
+  for (const part of parts) {
+    const { tag, ...attrs } = part;
+    wrap.append(svgEl(tag, {
+      ...attrs,
+      class: 'node-icon-stroke',
+      fill: 'none',
+      stroke: 'currentColor',
+      'stroke-width': '2.25',
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round',
+    }));
+  }
   wrap.dataset.icon = key;
 }
 
