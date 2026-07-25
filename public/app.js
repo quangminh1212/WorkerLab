@@ -61,26 +61,43 @@ const toolMeta = (name) => {
 };
 
 const phaseLabels = {
-  tool_running: 'Đang dùng công cụ',
-  thinking: 'Đang suy nghĩ',
-  waiting_model: 'Chờ mô hình',
+  tool_running: 'Đang gọi tool',
+  thinking: 'Đang nghĩ',
+  waiting_model: 'Chờ model',
   running: 'Đang chạy',
   responding: 'Đang trả lời',
-  idle: 'Đang nghỉ',
-  unknown: 'Không rõ',
+  idle: 'Nghỉ',
+  unknown: 'Chưa rõ',
+};
+
+/** Short badge text for at-a-glance scan */
+const phaseShort = {
+  tool_running: 'TOOL',
+  thinking: 'NGHĨ',
+  waiting_model: 'CHỜ',
+  running: 'CHẠY',
+  responding: 'TRẢ LỜI',
+  idle: 'NGHỈ',
+  unknown: '?',
 };
 
 const kindLabels = {
   agent: 'Agent',
-  model: 'Model',
-  workspace: 'Workspace',
+  model: 'Model AI',
+  workspace: 'Thư mục',
   tool: 'Tool',
   terminal: 'Terminal',
   file: 'File',
   web: 'Web',
   mcp: 'MCP',
-  browser: 'Browser',
+  browser: 'Trình duyệt',
   process: 'Process',
+};
+
+const liveLabel = (item) => {
+  if (item.alive) return 'Trực tiếp';
+  if (item.processAlive) return 'Process';
+  return 'Nghỉ';
 };
 
 const ago = (date) => {
@@ -183,14 +200,13 @@ function renderStats(summary) {
     toolsRecent: 0,
   };
   const cards = [
-    ['Agents', s.agentsDetected, 'agents'],
-    ['Phiên mở', s.sessionsOpen, 'alive'],
-    ['Đang xử lý', s.working, 'work'],
-    ['Công cụ', s.toolsRecent, 'tools'],
+    ['Agent', s.agentsDetected, 'agents', 'Số loại agent thấy trên máy'],
+    ['Phiên live', s.sessionsOpen, 'alive', 'Phiên chat còn mở'],
+    ['Đang làm', s.working, 'work', 'Đang nghĩ / gọi tool / trả lời'],
+    ['Tool gần đây', s.toolsRecent, 'tools', 'Số tool khác nhau vừa dùng'],
   ];
-  const sig = stableJson(cards);
+  const sig = stableJson(cards.map(([l, v, t]) => [l, v, t]));
   if (sig === fpStats && stats.children.length === cards.length) {
-    // in-place value update only
     cards.forEach(([, value], i) => {
       const b = stats.children[i]?.querySelector('b');
       setText(b, String(value ?? 0));
@@ -198,20 +214,36 @@ function renderStats(summary) {
     return;
   }
   fpStats = sig;
-  // Build once or when structure changes — no fade animation in CSS
   if (stats.children.length !== cards.length) {
-    stats.replaceChildren(...cards.map(([label, value, type]) => {
+    stats.replaceChildren(...cards.map(([label, value, type, tip]) => {
       const card = el('div', `stat ${type}`);
+      card.title = tip || '';
       card.append(el('span', '', label), el('b', '', String(value ?? 0)));
       return card;
     }));
     return;
   }
-  cards.forEach(([label, value, type], i) => {
+  cards.forEach(([label, value, type, tip], i) => {
     const card = stats.children[i];
     setClass(card, `stat ${type}`);
+    card.title = tip || '';
     setText(card.querySelector('span'), label);
     setText(card.querySelector('b'), String(value ?? 0));
+  });
+}
+
+function updateTabCounts() {
+  const aliveN = lastAgents.filter((a) => a.alive || a.process_alive || (a.pids || []).length || a.session_id).length;
+  const workingN = lastWorkflows.length;
+  const shown = filterMode === 'working' ? workingN : filterMode === 'alive' ? aliveN : lastAgents.length;
+  const netN = (lastNetwork?.nodes || []).filter((n) => n.kind === 'agent').length;
+  const histN = lastTimeline.length;
+  const map = { flow: shown, net: netN, history: histN, board: shown };
+  document.querySelectorAll('.tab-count[data-count]').forEach((node) => {
+    const key = node.dataset.count;
+    const n = map[key] ?? 0;
+    setText(node, String(n));
+    node.hidden = false;
   });
 }
 
@@ -313,7 +345,7 @@ function renderNetwork(network) {
     if (!empty) {
       while (netSvg.firstChild) netSvg.removeChild(netSvg.firstChild);
       empty = svgEl('text', { x: 500, y: 280, 'text-anchor': 'middle', class: 'net-empty' });
-      empty.textContent = 'Chưa có agent/session để vẽ mạng.';
+      empty.textContent = 'Chưa có agent để vẽ sơ đồ · mở phiên Grok/Hermes';
       netSvg.append(empty);
     }
     return;
@@ -464,13 +496,17 @@ function renderFlow(items) {
 
   if (!items.length) {
     const msg = filterMode === 'working'
-      ? 'Không có agent đang xử lý (thinking/tool/responding).'
-      : 'Không có phiên/process phù hợp bộ lọc.';
+      ? 'Hiện không ai đang làm việc.\nThử lọc “Đang mở” hoặc mở một phiên Grok/Hermes.'
+      : filterMode === 'all'
+        ? 'Chưa thấy agent nào trên máy này.'
+        : 'Không có phiên đang mở.\nMở Grok/Hermes hoặc chọn “Tất cả”.';
     if (flow.children.length === 1 && flow.children[0].classList.contains('empty')) {
       setText(flow.children[0], msg);
       return;
     }
-    flow.replaceChildren(el('div', 'empty', msg));
+    const empty = el('div', 'empty');
+    empty.textContent = msg;
+    flow.replaceChildren(empty);
     return;
   }
 
@@ -509,15 +545,19 @@ function renderFlow(items) {
 
     const online = item.alive || item.processAlive;
     const agent = row.children[0];
+    row.classList.toggle('is-live', Boolean(online));
+    row.classList.toggle('is-working', ACTIVE_PHASES.has(item.status));
     setClass(agent.querySelector('i'), online ? 'node-dot live' : 'node-dot');
     setText(agent.querySelector('strong'), item.agent);
-    setText(agent.querySelector('small'), item.alive ? 'SESSION' : item.processAlive ? 'PROCESS' : 'IDLE');
+    setText(agent.querySelector('small'), liveLabel(item));
 
     const session = row.children[2];
     setClass(session, `flow-node session-node ${item.status}`);
     setText(session.querySelector('.phase-name'), phaseLabels[item.status] || item.status);
-    setText(session.querySelector('strong'), item.title);
-    setText(session.querySelector('small'), item.statusText || phaseLabels[item.status] || item.status);
+    setText(session.querySelector('strong'), item.title || 'Không có tiêu đề');
+    const detail = item.statusText || item.action || phaseLabels[item.status] || '';
+    setText(session.querySelector('small'), detail);
+    session.title = detail;
 
     const toolBox = row.children[4];
     const chips = connectionChips(item);
@@ -525,17 +565,21 @@ function renderFlow(items) {
     if (toolBox.dataset.sig !== chipSig) {
       toolBox.dataset.sig = chipSig;
       if (!chips.length) {
-        toolBox.replaceChildren(el('span', 'tool-node muted', 'Chưa có kết nối'));
+        toolBox.replaceChildren(el('span', 'tool-node muted', 'Chưa chạm tool / model'));
       } else {
+        // Active first already sorted in connectionChips
         toolBox.replaceChildren(...chips.map((c) => {
           const kind = c.kind || 'tool';
           const meta = toolMeta(c.label);
-          const cls = ['tool-node', kind, c.active || c.now ? 'hot' : 'dim', meta.className].join(' ');
+          const hot = Boolean(c.active || c.now);
+          const cls = ['tool-node', kind, hot ? 'hot' : 'dim', meta.className].join(' ');
           const chip = el('span', cls);
           const type = kindLabels[kind] || meta.type;
           chip.append(el('i', 'tool-icon', meta.icon), el('span', 'tool-copy'), el('em', '', type));
           chip.querySelector('.tool-copy').textContent = c.label;
-          chip.title = c.detail || `${type}: ${c.label}`;
+          chip.title = hot
+            ? `Đang dùng · ${type}: ${c.label}${c.detail ? `\n${c.detail}` : ''}`
+            : `${type}: ${c.label}${c.detail ? `\n${c.detail}` : ''}`;
           return chip;
         }));
       }
@@ -552,8 +596,15 @@ function renderCards(items) {
   }
 
   if (!items.length) {
-    if (board.children.length === 1 && board.children[0].classList.contains('empty')) return;
-    board.replaceChildren(el('div', 'empty', 'Không có phiên phù hợp bộ lọc.'));
+    const msg = 'Không có phiên để hiện.\nĐổi bộ lọc ở tab Hoạt động (Đang mở / Đang làm / Tất cả).';
+    if (board.children.length === 1 && board.children[0].classList.contains('empty')) {
+      setText(board.children[0], msg);
+      fpBoard = sig;
+      return;
+    }
+    const empty = el('div', 'empty');
+    empty.textContent = msg;
+    board.replaceChildren(empty);
     fpBoard = sig;
     return;
   }
@@ -582,8 +633,12 @@ function renderCards(items) {
     const phase = article.querySelector('.phase');
     setText(phase, phaseLabels[item.status] || item.status);
     setClass(phase, `phase ${item.status}`);
-    setText(article.querySelector('h3'), item.title);
-    setText(article.querySelector('.action'), item.statusText || item.action || 'Không có hoạt động gần đây');
+    phase.title = phaseShort[item.status] || item.status;
+    setText(article.querySelector('h3'), item.title || 'Không có tiêu đề');
+    setText(
+      article.querySelector('.action'),
+      item.statusText || item.action || 'Chưa có hoạt động gần đây',
+    );
 
     const metaRow = article.querySelector('.meta-row');
     if (metaRow) {
@@ -591,10 +646,12 @@ function renderCards(items) {
       if (metaRow.dataset.sig !== metaSig) {
         metaRow.dataset.sig = metaSig;
         metaRow.replaceChildren();
-        if (item.model) metaRow.append(el('span', 'meta-chip model', `model: ${item.model}`));
+        if (item.model) metaRow.append(el('span', 'meta-chip model', `Model · ${item.model}`));
         if (item.cwd) {
           const short = String(item.cwd).replace(/\\/g, '/').split('/').pop();
-          metaRow.append(el('span', 'meta-chip workspace', `ws: ${short}`));
+          const chip = el('span', 'meta-chip workspace', `Thư mục · ${short}`);
+          chip.title = item.cwd;
+          metaRow.append(chip);
         }
       }
     }
@@ -607,17 +664,18 @@ function renderCards(items) {
       if (toolsEl0) article.insertBefore(histEl, toolsEl0);
       else article.append(histEl);
     }
-    const hist = (item.toolHistory || []).slice(-6).reverse();
+    const hist = (item.toolHistory || []).slice(-5).reverse();
     const histSig = stableJson(hist.map((h) => [h.tool, h.at, h.ms]));
     if (histEl.dataset.sig !== histSig) {
       histEl.dataset.sig = histSig;
       if (!hist.length) {
         histEl.replaceChildren();
       } else {
-        histEl.replaceChildren(...hist.map((h) => {
+        const label = el('div', 'card-history-label', 'Vừa gọi');
+        histEl.replaceChildren(label, ...hist.map((h) => {
           const chip = el('span', 'hchip');
           const t = el('span', 't', h.at ? clockTime(h.at) : '·');
-          chip.append(t, document.createTextNode(h.tool));
+          chip.append(t, document.createTextNode(` ${h.tool}`));
           chip.title = [h.tool, h.at ? ago(h.at) : '', h.ms != null ? fmtMs(h.ms) : '']
             .filter(Boolean).join(' · ');
           return chip;
@@ -627,23 +685,27 @@ function renderCards(items) {
 
     const toolsEl = article.querySelector('.tools');
     const nowTools = item.toolsNow?.length ? item.toolsNow : [];
-    const showTools = nowTools.length ? nowTools : (item.tools || []);
+    const showTools = nowTools.length ? nowTools : (item.tools || []).slice(0, 6);
     const toolsSig = stableJson({ now: nowTools, show: showTools });
     if (toolsEl.dataset.sig !== toolsSig) {
       toolsEl.dataset.sig = toolsSig;
-      toolsEl.replaceChildren(...showTools.map((tool) => {
-        const meta = toolMeta(tool);
-        const chip = el('span', `${meta.className}${nowTools.length ? ' hot' : ''}`);
-        chip.textContent = `${meta.icon} ${tool}`;
-        chip.title = nowTools.length ? `Đang gọi · ${meta.type}` : meta.type;
-        return chip;
-      }));
+      if (!showTools.length) {
+        toolsEl.replaceChildren(el('span', 'tool-empty', 'Chưa ghi tool'));
+      } else {
+        toolsEl.replaceChildren(...showTools.map((tool) => {
+          const meta = toolMeta(tool);
+          const chip = el('span', `${meta.className}${nowTools.length ? ' hot' : ''}`);
+          chip.textContent = `${meta.icon} ${tool}`;
+          chip.title = nowTools.length ? `Đang gọi · ${meta.type}` : `Gần đây · ${meta.type}`;
+          return chip;
+        }));
+      }
     }
 
     const badge = article.querySelector('.badge');
-    setText(badge, item.alive ? 'LIVE' : item.processAlive ? 'PROC' : 'IDLE');
+    setText(badge, liveLabel(item));
     setClass(badge, `badge ${item.alive ? 'live' : item.processAlive ? 'proc' : 'idle'}`);
-    setText(article.querySelector('time'), ago(item.updatedAt));
+    setText(article.querySelector('time'), `Cập nhật ${ago(item.updatedAt)}`);
   });
 
   fpBoard = sig;
@@ -654,24 +716,35 @@ function renderHistory(timeline) {
   const rows = timeline || [];
   const sig = stableJson(rows.map((r) => [r.at, r.agent, r.tool, r.ms, r.ok]));
   if (sig === fpHistory && historyEl.children.length) {
-    // only refresh relative labels in head meta
-    if (historyMeta) setText(historyMeta, `${rows.length} sự kiện · cập nhật ${ago(rows[0]?.at)}`);
+    if (historyMeta) {
+      setText(
+        historyMeta,
+        rows.length ? `${rows.length} lần gọi · mới nhất ${ago(rows[0]?.at)}` : 'Chưa có',
+      );
+    }
     return;
   }
   fpHistory = sig;
   if (historyMeta) {
-    setText(historyMeta, rows.length ? `${rows.length} sự kiện · mới nhất ${ago(rows[0]?.at)}` : 'Chưa có sự kiện tool');
+    setText(
+      historyMeta,
+      rows.length ? `${rows.length} lần gọi · mới nhất ${ago(rows[0]?.at)}` : 'Chưa có log tool',
+    );
   }
   if (!rows.length) {
-    historyEl.replaceChildren(el('div', 'empty', 'Chưa ghi nhận tool call (cần session Grok/Hermes có log tool).'));
+    const empty = el('div', 'empty');
+    empty.textContent = 'Chưa có lịch sử tool.\nKhi Grok/Hermes gọi tool, danh sách sẽ hiện ở đây (mới nhất trên cùng).';
+    historyEl.replaceChildren(empty);
     return;
   }
   const head = el('div', 'history-head');
-  for (const label of ['Giờ', 'Agent', 'Tool', 'Phiên', 'Thời lượng', 'KQ']) {
+  for (const label of ['Giờ', 'Ai', 'Tool', 'Phiên làm gì', 'Mất bao lâu', 'KQ']) {
     head.append(el('span', '', label));
   }
   const body = rows.map((r) => {
     const row = el('div', 'history-row');
+    if (r.ok === true) row.classList.add('row-ok');
+    if (r.ok === false) row.classList.add('row-fail');
     const time = el('span', 'htime', clockTime(r.at));
     time.title = r.at ? `${r.at} · ${ago(r.at)}` : 'Không rõ thời gian';
     const agent = el('span', 'hagent', r.agent || '—');
@@ -684,9 +757,9 @@ function renderHistory(timeline) {
     title.title = r.title || r.sessionId || '';
     const ms = el('span', 'hms', fmtMs(r.ms));
     let ok;
-    if (r.ok === true) ok = el('span', 'hok ok', 'OK');
-    else if (r.ok === false) ok = el('span', 'hok fail', 'ERR');
-    else ok = el('span', 'hok na', r.event === 'call' ? 'CALL' : '·');
+    if (r.ok === true) ok = el('span', 'hok ok', 'Xong');
+    else if (r.ok === false) ok = el('span', 'hok fail', 'Lỗi');
+    else ok = el('span', 'hok na', r.event === 'call' ? 'Gọi' : '·');
     row.append(time, agent, tool, title, ms, ok);
     return row;
   });
@@ -703,6 +776,7 @@ function render({ force = false } = {}) {
   renderFlow(items);
   renderHistory(lastTimeline);
   renderCards(items);
+  updateTabCounts();
   if (filterBar && fpFilter !== filterMode) {
     fpFilter = filterMode;
     filterBar.querySelectorAll('button').forEach((btn) => {
@@ -716,7 +790,7 @@ const savedTheme = localStorage.getItem('workerlab-theme') || 'dark';
 document.documentElement.dataset.theme = savedTheme;
 const syncThemeButton = () => {
   if (!themeButton) return;
-  themeButton.textContent = document.documentElement.dataset.theme === 'dark' ? '☀ Light' : '◐ Dark';
+  themeButton.textContent = document.documentElement.dataset.theme === 'dark' ? '☀ Sáng' : '◐ Tối';
 };
 syncThemeButton();
 themeButton?.addEventListener('click', () => {
@@ -827,10 +901,11 @@ async function refresh() {
       };
     }
     render();
-    setText(health, `Trực tiếp · ${new Date().toLocaleTimeString('vi-VN')}`);
+    setText(health, `Live · ${new Date().toLocaleTimeString('vi-VN')}`);
     liveDot?.classList.remove('off');
   } catch (error) {
-    setText(health, `Mất kết nối: ${error.message}`);
+    setText(health, `Mất kết nối`);
+    health.title = error.message || String(error);
     liveDot?.classList.add('off');
   } finally {
     refreshBusy = false;

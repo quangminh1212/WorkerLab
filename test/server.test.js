@@ -21,6 +21,7 @@ test('dashboard assets exist and wire API routes', async () => {
   assert.match(html, /Mạng nhện|net-svg|id="net"/);
   assert.match(html, /Lịch sử tool|id="history"/);
   assert.match(html, /mainTabs|data-tab|class="app"/);
+  assert.match(html, /Hoạt động|Lịch sử tool|tab-count/);
   assert.match(js, /api\/summary/);
   assert.match(js, /api\/agents/);
   assert.match(js, /renderNetwork/);
