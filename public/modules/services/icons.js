@@ -113,12 +113,13 @@ export const UI_ICONS = {
 
 
 
+/** Header legend — column order left→right, then ref kinds */
 export const NET_LEGEND_ITEMS = () => [
   { kind: 'agent', label: t('legend_agent') },
   { kind: 'model', label: t('legend_model') },
   { kind: 'workspace', label: t('legend_workspace') },
-  { kind: 'tool', label: t('legend_tool') },
   { kind: 'process', label: t('legend_process') },
+  { kind: 'tool', label: t('legend_tool') },
   { kind: 'mcp', label: t('legend_mcp') || 'MCP' },
   { kind: 'skill', label: t('legend_skill') || 'Skill' },
   { kind: 'plugin', label: t('legend_plugin') || 'Plugin' },

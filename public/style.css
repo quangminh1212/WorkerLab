@@ -467,7 +467,24 @@ html[data-theme="light"] .live-dot:not(.off){box-shadow:0 0 0 2px rgba(0,0,0,.06
   margin:0;font-size:13px;font-weight:600;color:var(--text-primary);
   letter-spacing:-0.01em;flex:1;min-width:0;
 }
-.mod-head .tab-count,.mod-head .panel-meta,.mod-head .net-legend{flex-shrink:0}
+.mod-head .tab-count,.mod-head .panel-meta{flex-shrink:0}
+/* Map module: no title — legend is the top row (column kinds) */
+.mod-head-net{
+  gap:10px;
+}
+.mod-head-net .net-legend{
+  flex:1;min-width:0;
+  display:flex;flex-wrap:wrap;align-items:center;
+  gap:6px 12px;justify-content:flex-start;
+  max-width:none;max-height:none;overflow:visible;
+}
+.mod-head-net .net-legend .lg{
+  font-size:11.5px;font-weight:600;color:var(--text-secondary);
+  gap:5px;
+}
+.mod-head-net .net-legend .lg-badge{
+  width:20px;height:20px;
+}
 .mod-body{
   min-height:0;flex:1;overflow:auto;
   padding:8px 10px 10px;
@@ -508,16 +525,7 @@ html[data-theme="light"] .live-dot:not(.off){box-shadow:0 0 0 2px rgba(0,0,0,.06
 .net-col-band.band-process{fill:color-mix(in srgb,var(--map-process) 8%,var(--bg-tertiary))}
 .net-col-band.band-tool{fill:color-mix(in srgb,var(--map-tool) 8%,var(--bg-tertiary))}
 .net-col-band.band-mcp{fill:color-mix(in srgb,var(--map-mcp) 8%,var(--bg-tertiary))}
-.net-col-label{
-  fill:var(--text-tertiary);font-size:10px;font-weight:600;letter-spacing:.06em;
-  font-family:inherit;opacity:.88;
-}
-.net-col-label.lab-agent{fill:var(--map-agent)}
-.net-col-label.lab-model{fill:var(--map-model)}
-.net-col-label.lab-workspace{fill:var(--map-workspace)}
-.net-col-label.lab-process{fill:var(--map-process)}
-.net-col-label.lab-tool{fill:var(--map-tool)}
-.net-col-label.lab-mcp{fill:var(--map-mcp)}
+.net-col-label{display:none}
 .net-hub{display:none}
 .net-empty{fill:var(--text-secondary);font-size:15px;font-weight:500}
 .net-edge{
@@ -712,8 +720,8 @@ html:not([data-theme="light"]) .net-filters button.active{
   background:var(--primary);color:var(--on-primary);box-shadow:none;
 }
 .net-legend{
-  display:flex;flex-wrap:wrap;gap:8px 12px;justify-content:flex-end;align-items:center;
-  max-width:min(100%,780px);max-height:52px;overflow:auto;scrollbar-width:thin;
+  display:flex;flex-wrap:wrap;gap:8px 12px;justify-content:flex-start;align-items:center;
+  max-width:100%;max-height:none;overflow:visible;
 }
 .net-legend .lg{
   font-size:12px;color:var(--text-secondary);display:inline-flex;align-items:center;gap:6px;font-weight:600;

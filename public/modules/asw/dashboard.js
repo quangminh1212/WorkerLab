@@ -496,7 +496,8 @@ function layoutNetwork(network, availW) {
 
   const placed = new Map();
   // Height grows with content; width already set from shell
-  const padT = 56;
+  // No in-map column title row — top chrome is the header legend
+  const padT = 36;
   const restGap = 32;
   // Soft floor — expands after placement based on max Y
   let padB = 560;
@@ -730,34 +731,26 @@ function ensureNetChrome(cols, mapH = 520, colStep = 180) {
     defs.append(f);
   }
 
-  const bandH = Math.max(280, mapH - 24);
-  // Band width tracks column pitch so lanes stay separate without overflow
+  const bandH = Math.max(280, mapH - 16);
+  // Soft column bands only — labels live in the module header legend
   const half = Math.max(44, Math.min(86, Math.round(colStep * 0.4)));
   const bands = [
-      { key: 'agent', label: t('col_agent'), x: cols.agent },
-      { key: 'model', label: t('col_model'), x: cols.model },
-      { key: 'workspace', label: t('col_workspace'), x: cols.workspace },
-      { key: 'process', label: t('col_process'), x: cols.process },
-      { key: 'tool', label: t('col_tool'), x: cols.tool },
-      { key: 'mcp', label: t('col_mcp') || 'MCP / REF', x: cols.mcp },
-    ];
+    { key: 'agent', x: cols.agent },
+    { key: 'model', x: cols.model },
+    { key: 'workspace', x: cols.workspace },
+    { key: 'process', x: cols.process },
+    { key: 'tool', x: cols.tool },
+    { key: 'mcp', x: cols.mcp },
+  ];
   for (const b of bands) {
     chrome.append(svgEl('rect', {
       x: b.x - half,
-      y: 12,
+      y: 4,
       width: half * 2,
       height: bandH,
       rx: 12,
       class: 'net-col-band band-' + b.key,
     }));
-    const label = svgEl('text', {
-      x: b.x,
-      y: 34,
-      'text-anchor': 'middle',
-      class: 'net-col-label lab-' + b.key,
-    });
-    label.textContent = b.label;
-    chrome.append(label);
   }
   return chrome;
 }
