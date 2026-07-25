@@ -7,6 +7,11 @@ const filterBar = document.querySelector('#filters');
 const liveDot = document.querySelector('#liveDot');
 const clockEl = document.querySelector('#clock');
 const themeButton = document.querySelector('#themeToggle');
+const settingsBtn = document.querySelector('#settingsBtn');
+const settingsPanel = document.querySelector('#settingsPanel');
+const settingsWrap = document.querySelector('#settingsWrap');
+const pollIntervalSelect = document.querySelector('#pollInterval');
+const defaultFilterSelect = document.querySelector('#defaultFilter');
 const netSvg = document.querySelector('#net');
 const historyEl = document.querySelector('#history');
 const historyMeta = document.querySelector('#historyMeta');
@@ -14,9 +19,20 @@ const contextEl = document.querySelector('#context');
 const contextMeta = document.querySelector('#contextMeta');
 
 const ACTIVE_PHASES = new Set(['tool_running', 'thinking', 'waiting_model', 'running', 'responding']);
+const POLL_OPTIONS = new Set([1000, 2000, 5000, 10000]);
+const FILTER_OPTIONS = new Set(['working', 'alive', 'all']);
 
 /** @type {'working'|'alive'|'all'} */
-let filterMode = 'alive';
+let filterMode = FILTER_OPTIONS.has(localStorage.getItem('workerlab-filter'))
+  ? /** @type {'working'|'alive'|'all'} */ (localStorage.getItem('workerlab-filter'))
+  : 'alive';
+/** Poll interval ms (persisted). */
+let pollMs = (() => {
+  const n = Number(localStorage.getItem('workerlab-poll-ms'));
+  return POLL_OPTIONS.has(n) ? n : 2000;
+})();
+/** @type {ReturnType<typeof setInterval>|null} */
+let pollTimer = null;
 /** @type {object[]} */
 let lastAgents = [];
 /** @type {object[]} */
@@ -1225,7 +1241,7 @@ function render({ force = false } = {}) {
   }
 }
 
-// Theme
+// Theme + settings panel
 const savedTheme = localStorage.getItem('workerlab-theme') || 'dark';
 document.documentElement.dataset.theme = savedTheme;
 const syncThemeButton = () => {
@@ -1239,6 +1255,49 @@ themeButton?.addEventListener('click', () => {
   localStorage.setItem('workerlab-theme', next);
   syncThemeButton();
 });
+
+function setSettingsOpen(open) {
+  if (!settingsPanel || !settingsBtn) return;
+  settingsPanel.hidden = !open;
+  settingsBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+settingsBtn?.addEventListener('click', (ev) => {
+  ev.stopPropagation();
+  setSettingsOpen(!!settingsPanel?.hidden);
+});
+document.addEventListener('click', (ev) => {
+  if (!settingsWrap || settingsPanel?.hidden) return;
+  if (settingsWrap.contains(/** @type {Node} */ (ev.target))) return;
+  setSettingsOpen(false);
+});
+document.addEventListener('keydown', (ev) => {
+  if (ev.key === 'Escape' && settingsPanel && !settingsPanel.hidden) {
+    setSettingsOpen(false);
+    settingsBtn?.focus();
+  }
+});
+
+// Settings: poll interval + default filter
+if (pollIntervalSelect) {
+  pollIntervalSelect.value = String(pollMs);
+  pollIntervalSelect.addEventListener('change', () => {
+    const n = Number(pollIntervalSelect.value);
+    if (!POLL_OPTIONS.has(n)) return;
+    pollMs = n;
+    localStorage.setItem('workerlab-poll-ms', String(pollMs));
+    startPoll();
+  });
+}
+if (defaultFilterSelect) {
+  defaultFilterSelect.value = filterMode;
+  defaultFilterSelect.addEventListener('change', () => {
+    const v = defaultFilterSelect.value;
+    if (!FILTER_OPTIONS.has(v)) return;
+    filterMode = /** @type {'working'|'alive'|'all'} */ (v);
+    localStorage.setItem('workerlab-filter', filterMode);
+    render({ force: true });
+  });
+}
 
 // Main tabs — one screen, no page scroll
 const mainTabs = document.querySelector('#mainTabs');
@@ -1287,7 +1346,11 @@ document.addEventListener('keydown', (ev) => {
 filterBar?.addEventListener('click', (ev) => {
   const btn = ev.target.closest('button[data-filter]');
   if (!btn) return;
-  filterMode = btn.dataset.filter;
+  const next = btn.dataset.filter;
+  if (!FILTER_OPTIONS.has(next)) return;
+  filterMode = /** @type {'working'|'alive'|'all'} */ (next);
+  localStorage.setItem('workerlab-filter', filterMode);
+  if (defaultFilterSelect) defaultFilterSelect.value = filterMode;
   render({ force: true });
 });
 
@@ -1368,5 +1431,10 @@ setInterval(() => {
     // leave times to next data poll to avoid thrash
   }
 }, 1000);
-setInterval(refresh, 2000);
+
+function startPoll() {
+  if (pollTimer) clearInterval(pollTimer);
+  pollTimer = setInterval(refresh, pollMs);
+}
+startPoll();
 refresh();

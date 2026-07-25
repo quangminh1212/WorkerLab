@@ -107,12 +107,46 @@ body{
   display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--text-secondary);
   font-weight:500;white-space:nowrap;max-width:180px;overflow:hidden;text-overflow:ellipsis;
 }
-#themeToggle{
+.icon-btn{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:34px;height:34px;padding:0;border-radius:var(--radius-md);
+  border:1px solid var(--border-default);background:var(--bg-tertiary);
+  color:var(--text-primary);cursor:pointer;flex-shrink:0;
+}
+.icon-btn:hover{border-color:var(--border-strong);background:var(--bg-selected)}
+.icon-btn[aria-expanded="true"]{
+  border-color:var(--primary);background:color-mix(in srgb,var(--primary) 14%,var(--bg-tertiary));
+  color:var(--primary);
+}
+.settings-wrap{position:relative}
+.settings-panel{
+  position:absolute;top:calc(100% + 6px);right:0;z-index:40;
+  min-width:260px;padding:10px 12px 12px;
+  background:var(--bg-secondary);border:1px solid var(--border-default);
+  border-radius:var(--radius-lg);box-shadow:var(--shadow);
+}
+.settings-panel[hidden]{display:none!important}
+.settings-head{
+  font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;
+  color:var(--text-secondary);margin:0 0 10px;padding-bottom:8px;
+  border-bottom:1px solid var(--border-default);
+}
+.settings-row{
+  display:grid;grid-template-columns:1fr auto;align-items:center;gap:12px;
+  min-height:36px;padding:4px 0;
+}
+.settings-row + .settings-row{border-top:1px solid var(--border-subtle)}
+.settings-row label{font-size:13px;font-weight:500;color:var(--text-primary)}
+#themeToggle,.settings-row select{
   border:1px solid var(--border-default);background:var(--bg-tertiary);
   color:var(--text-primary);border-radius:var(--radius-md);
   padding:6px 10px;cursor:pointer;font:12px inherit;font-weight:500;
+  min-width:108px;max-width:140px;
 }
-#themeToggle:hover{border-color:var(--border-strong);background:var(--bg-selected)}
+#themeToggle:hover,.settings-row select:hover{
+  border-color:var(--border-strong);background:var(--bg-selected);
+}
+.settings-row select{appearance:auto}
 #clock{
   font:12px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--text-secondary);
   padding:6px 10px;background:var(--bg-tertiary);border:1px solid var(--border-default);
