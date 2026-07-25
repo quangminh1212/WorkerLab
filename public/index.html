@@ -6,7 +6,7 @@
   <meta name="color-scheme" content="dark light">
   <title>WorkerLab — Theo dõi agent</title>
   <!-- System font stack only — CSP style-src 'self' (no third-party fonts) -->
-  <link rel="stylesheet" href="/style.css?v=mods13">
+  <link rel="stylesheet" href="/style.css?v=mods14">
 </head>
 <body>
 <div class="app">
@@ -159,7 +159,10 @@
             <svg id="net" class="net-svg" viewBox="0 0 1100 560" preserveAspectRatio="xMinYMin meet" role="img" data-i18n-aria="net_svg_aria" aria-label="Sơ đồ"></svg>
           </div>
         </div>
-        <aside id="netDetail" class="net-detail" hidden aria-live="polite"></aside>
+        <div id="netDetailHost" class="net-detail-host" hidden>
+          <button type="button" class="net-detail-backdrop" id="netDetailBackdrop" aria-label="Đóng"></button>
+          <aside id="netDetail" class="net-detail" role="dialog" aria-modal="true" aria-live="polite"></aside>
+        </div>
       </div>
       <i class="mod-resize" aria-hidden="true" title="Đổi kích thước"></i>
     </section>
@@ -202,6 +205,6 @@
     <footer><span class="badge"></span><time></time></footer>
   </article>
 </template>
-<script type="module" src="/app.js?v=mods13"></script>
+<script type="module" src="/app.js?v=mods14"></script>
 </body>
 </html>

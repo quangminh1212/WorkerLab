@@ -369,13 +369,48 @@ function soloAgentView(network, soloId) {
   };
 }
 
+/** @type {'normal'|'expanded'|'collapsed'} */
+let netDetailSize = 'normal';
+
+function netDetailHost() {
+  return document.getElementById('netDetailHost');
+}
+
+function applyNetDetailSize() {
+  if (!netDetail) return;
+  netDetail.classList.toggle('is-expanded', netDetailSize === 'expanded');
+  netDetail.classList.toggle('is-collapsed', netDetailSize === 'collapsed');
+  const btn = netDetail.querySelector('.net-detail-size');
+  if (btn) {
+    const next = netDetailSize === 'normal' ? 'expand' : netDetailSize === 'expanded' ? 'collapse' : 'restore';
+    btn.textContent = next === 'expand' ? '⛶' : next === 'collapse' ? '▬' : '❐';
+    btn.title = next === 'expand'
+      ? (t('detail_expand') || 'Phóng to')
+      : next === 'collapse'
+        ? (t('detail_collapse') || 'Thu gọn')
+        : (t('detail_restore') || 'Khôi phục');
+  }
+}
+
+function cycleNetDetailSize() {
+  netDetailSize = netDetailSize === 'normal'
+    ? 'expanded'
+    : netDetailSize === 'expanded'
+      ? 'collapsed'
+      : 'normal';
+  applyNetDetailSize();
+}
+
 function renderNetDetail(node, network) {
   if (!netDetail) return;
+  const host = netDetailHost();
   if (!node) {
+    if (host) host.hidden = true;
     netDetail.hidden = true;
     netDetail.replaceChildren();
     return;
   }
+  if (host) host.hidden = false;
   netDetail.hidden = false;
   const kind = kindLabels[node.kind] || node.kind || 'Node';
   const phase = node.phase ? (phaseLabels[node.phase] || node.phase) : '';
@@ -386,16 +421,25 @@ function renderNetDetail(node, network) {
       ? [t('detail_owner') || 'Agent', node.ownerLabel || node.ownerAgent]
       : null,
     phase ? [t('detail_status'), phase] : null,
-    node.status ? [t('detail_info'), String(node.status).slice(0, 160)] : null,
-    node.title ? [t('detail_title'), String(node.title).slice(0, 100)] : null,
+    node.status ? [t('detail_info'), String(node.status).slice(0, 280)] : null,
+    node.title ? [t('detail_title'), String(node.title).slice(0, 160)] : null,
     node.detail && !(node.items && node.items.length)
-      ? [t('detail_path'), String(node.detail).slice(0, 200)]
+      ? [t('detail_path'), String(node.detail).slice(0, 320)]
       : null,
-    node.sessionId ? [t('detail_session'), String(node.sessionId).slice(0, 36)] : null,
+    node.sessionId ? [t('detail_session'), String(node.sessionId)] : null,
   ].filter(Boolean);
 
   const head = el('div', 'net-detail-head');
-  head.append(el('strong', '', kind));
+  head.append(el('strong', '', `${kind}${node.label ? ` · ${node.label}` : ''}`));
+  const actions = el('div', 'net-detail-actions');
+  const sizeBtn = el('button', 'net-detail-size', '⛶');
+  sizeBtn.type = 'button';
+  sizeBtn.title = t('detail_expand') || 'Phóng to';
+  sizeBtn.addEventListener('click', (ev) => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    cycleNetDetailSize();
+  });
   const close = el('button', 'net-detail-close', '×');
   close.type = 'button';
   close.title = t('detail_clear');
@@ -405,8 +449,10 @@ function renderNetDetail(node, network) {
     ev.stopPropagation();
     clearNetDetail();
   });
-  head.append(close);
+  actions.append(sizeBtn, close);
+  head.append(actions);
 
+  const scroll = el('div', 'net-detail-scroll');
   const body = el('dl', 'net-detail-body');
   for (const [k, v] of bits) {
     body.append(el('dt', '', k), el('dd', '', v));
@@ -419,13 +465,13 @@ function renderNetDetail(node, network) {
     const invH = el('div', 'net-detail-links-h', t('detail_inventory') || 'Danh sách');
     inv.append(invH);
     const wrap = el('div', 'net-detail-inv-list');
-    for (const it of items.slice(0, 80)) {
+    for (const it of items.slice(0, 120)) {
       const chip = el('span', `ctx-chip kind-${node.kind || 'other'}`, it.label || it.id || '—');
       if (it.scope) chip.title = String(it.scope);
       wrap.append(chip);
     }
-    if (items.length > 80) {
-      wrap.append(el('span', 'ctx-chip muted', `+${items.length - 80}`));
+    if (items.length > 120) {
+      wrap.append(el('span', 'ctx-chip muted', `+${items.length - 120}`));
     }
     inv.append(wrap);
   }
@@ -444,7 +490,7 @@ function renderNetDetail(node, network) {
   const links = el('div', 'net-detail-links');
   if (nbs.length) {
     links.append(el('div', 'net-detail-links-h', t('detail_links')));
-    for (const x of nbs.slice(0, 12)) {
+    for (const x of nbs.slice(0, 16)) {
       const chip = el('button', `net-link-chip kind-${x.n.kind || 'tool'}${x.active ? ' hot' : ''}`, '');
       chip.type = 'button';
       chip.textContent = `${x.dir} ${x.n.label || x.n.id}`;
@@ -457,7 +503,20 @@ function renderNetDetail(node, network) {
     }
   }
 
-  netDetail.replaceChildren(head, body, inv, links);
+  scroll.append(body, inv, links);
+  netDetail.replaceChildren(head, scroll);
+  applyNetDetailSize();
+}
+
+function initNetDetailHost() {
+  const host = netDetailHost();
+  const backdrop = document.getElementById('netDetailBackdrop');
+  backdrop?.addEventListener('click', (ev) => {
+    ev.preventDefault();
+    clearNetDetail();
+  });
+  // Prevent map clicks from bubbling through dialog
+  netDetail?.addEventListener('click', (ev) => ev.stopPropagation());
 }
 
 function setNetFocus(id) {
@@ -1288,7 +1347,11 @@ function clearNetDetail() {
   if (netDetail) {
     netDetail.hidden = true;
     netDetail.replaceChildren();
+    netDetail.classList.remove('is-expanded', 'is-collapsed');
   }
+  const host = netDetailHost();
+  if (host) host.hidden = true;
+  netDetailSize = 'normal';
   fpNet = '';
   if (lastNetwork) renderNetwork(lastNetwork);
 }
@@ -2050,6 +2113,7 @@ function setTab(name) {
 }
 renderNetLegend();
 initNetZoomControls();
+initNetDetailHost();
 applyNetZoom();
 // netFilters removed — map uses same Live filter
 // Click node → focus; click empty SVG → clear
