@@ -24,9 +24,11 @@ class SelfProbe:
 def probe_self() -> SelfProbe:
     root = repo_root()
     detail: list[str] = []
-    package_ok = (root / "workerlab" / "cli.py").is_file() and (
-        root / "workerlab" / "state.py"
-    ).is_file()
+    package_ok = (
+        (root / "workerlab" / "cli.py").is_file()
+        and (root / "workerlab" / "state.py").is_file()
+        and (root / "workerlab" / "live.py").is_file()
+    )
     state_module_ok = set(VALID_STATUSES) >= {
         "queued",
         "running",
@@ -37,7 +39,7 @@ def probe_self() -> SelfProbe:
     if package_ok:
         detail.append(f"package: {root / 'workerlab'}")
     else:
-        detail.append("package: MISSING workerlab/cli.py or state.py")
+        detail.append("package: MISSING workerlab/cli.py, state.py, or live.py")
     if state_module_ok:
         detail.append(f"statuses: {', '.join(VALID_STATUSES)}")
     else:
@@ -69,7 +71,7 @@ def repo_layout_summary() -> str:
     root = repo_root()
     return (
         f"WorkerLab root: {root}\n"
-        f"  workerlab/   thin CLI + file-backed job queue\n"
+        f"  workerlab/   live agent monitor + file-backed jobs\n"
         f"  skills/      Hermes skill attach\n"
         f"  sources/     reference catalog (external projects, not vendored)\n"
     )

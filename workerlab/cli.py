@@ -1,4 +1,4 @@
-"""WorkerLab CLI — durable file-backed jobs + Hermes attach."""
+"""WorkerLab CLI — live agent monitor + durable file-backed jobs."""
 
 from __future__ import annotations
 
@@ -8,6 +8,12 @@ import sys
 from pathlib import Path
 
 from workerlab import __version__
+from workerlab.live import (
+    collect_all,
+    format_agents_table,
+    format_live_report,
+    watch_loop,
+)
 from workerlab.sources import check_catalog, format_catalog
 from workerlab.state import (
     claim_next,
@@ -45,8 +51,51 @@ def _cmd_smoke(_: argparse.Namespace) -> int:
     if not (probe.package_ok and probe.state_module_ok):
         print("smoke=fail")
         return 1
+    # live monitor self-check (must not crash)
+    try:
+        snaps = collect_all(include_idle_installed=True)
+        print(f"live: agents_views={len(snaps)}")
+        for s in snaps:
+            if s.agent in ("grok", "hermes") and (s.alive or s.session_id):
+                print(
+                    f"  capture {s.agent}: alive={s.alive} phase={s.phase} "
+                    f"tools={len(s.recent_tools or s.current_tools)}"
+                )
+    except Exception as e:
+        print(f"live: FAIL {e}")
+        print("smoke=fail")
+        return 1
     print("smoke=pass")
     return 0
+
+
+def _cmd_agents(args: argparse.Namespace) -> int:
+    snaps = collect_all(include_idle_installed=True)
+    if args.json:
+        print(json.dumps([s.to_dict() for s in snaps], ensure_ascii=False, indent=2))
+        return 0
+    print(format_agents_table(snaps), end="")
+    return 0
+
+
+def _cmd_live(args: argparse.Namespace) -> int:
+    snaps = collect_all(only_alive=args.alive)
+    if args.agent:
+        want = {a.strip().lower() for a in args.agent.split(",") if a.strip()}
+        snaps = [s for s in snaps if s.agent in want]
+    print(
+        format_live_report(snaps, only_alive=args.alive, json_mode=args.json),
+        end="" if args.json else None,
+    )
+    return 0
+
+
+def _cmd_watch(args: argparse.Namespace) -> int:
+    return watch_loop(
+        interval=args.interval,
+        only_alive=not args.all,
+        count=args.count,
+    )
 
 
 def _cmd_sources(_: argparse.Namespace) -> int:
@@ -150,13 +199,60 @@ def _cmd_version(_: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="workerlab",
-        description="WorkerLab — durable file-backed jobs for Hermes",
+        description=(
+            "WorkerLab — live coding-agent activity monitor "
+            "(thinking / tools / phase) + file-backed jobs"
+        ),
     )
     p.add_argument("--version", action="store_true", help="print version")
     sub = p.add_subparsers(dest="cmd")
 
-    sp = sub.add_parser("smoke", help="sanity check + self probe")
+    sp = sub.add_parser("smoke", help="sanity check + self probe + live probe")
     sp.set_defaults(func=_cmd_smoke)
+
+    sp = sub.add_parser(
+        "agents",
+        help="inventory of coding agents on this machine",
+    )
+    sp.add_argument("--json", action="store_true", help="JSON output")
+    sp.set_defaults(func=_cmd_agents)
+
+    sp = sub.add_parser(
+        "live",
+        help="snapshot: who is thinking / doing / calling tools",
+    )
+    sp.add_argument(
+        "--alive",
+        action="store_true",
+        help="only sessions that look active",
+    )
+    sp.add_argument(
+        "--agent",
+        default=None,
+        help="filter by agent id(s), comma-separated (grok,hermes,codex,...)",
+    )
+    sp.add_argument("--json", action="store_true", help="JSON output")
+    sp.set_defaults(func=_cmd_live)
+
+    sp = sub.add_parser("watch", help="refreshing live view (Ctrl+C to stop)")
+    sp.add_argument(
+        "--interval",
+        type=float,
+        default=2.0,
+        help="refresh seconds (default 2)",
+    )
+    sp.add_argument(
+        "--all",
+        action="store_true",
+        help="include idle installed agents",
+    )
+    sp.add_argument(
+        "--count",
+        type=int,
+        default=None,
+        help="stop after N refreshes (default: forever)",
+    )
+    sp.set_defaults(func=_cmd_watch)
 
     sp = sub.add_parser("sources", help="list reference source catalog")
     sp.set_defaults(func=_cmd_sources)

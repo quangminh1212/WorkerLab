@@ -1,3 +1,3 @@
-"""WorkerLab — OpenWorker-backed durable worker jobs for Hermes / local agents."""
+"""WorkerLab — live coding-agent monitor + durable worker jobs."""
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"

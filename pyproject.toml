@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "workerlab"
-version = "0.2.0"
-description = "WorkerLab — durable file-backed jobs for Hermes"
+version = "0.3.0"
+description = "WorkerLab — live coding-agent activity monitor + file-backed jobs"
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
@@ -13,7 +13,7 @@ authors = [{ name = "WorkerLab" }]
 dependencies = [
   "PyYAML>=6.0",
 ]
-keywords = ["hermes", "worker", "jobs", "queue", "ai-agents"]
+keywords = ["hermes", "grok", "agent-monitor", "tools", "worker", "jobs", "queue", "ai-agents"]
 classifiers = [
   "Development Status :: 3 - Alpha",
   "Environment :: Console",
