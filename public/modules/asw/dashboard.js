@@ -176,10 +176,41 @@ function netLabel(node, agents = []) {
     .replace(/^run_terminal_command$/, 'terminal')
     .replace(/^search_replace$/, 'search_replace')
     .replace(/^run_terminal$/, 'terminal');
-  // Side labels: keep short so they stay inside column gutter
-  const max = (kind === 'mcp' || kind === 'skill' || kind === 'plugin' || kind === 'rule') ? 14 : 12;
+  // Side labels: keep short so they stay inside reserved right gutter
+  const max = (kind === 'mcp' || kind === 'skill' || kind === 'plugin' || kind === 'rule') ? 16 : 14;
   if (t.length > max) t = `${t.slice(0, max - 1)}…`;
   return t;
+}
+
+/** Available width inside net shell (minus padding). */
+function netShellWidth() {
+  const shell = netSvg?.closest?.('.net-shell') || netSvg?.parentElement;
+  if (!shell) return 1100;
+  const style = typeof getComputedStyle === 'function' ? getComputedStyle(shell) : null;
+  const pl = style ? parseFloat(style.paddingLeft) || 0 : 0;
+  const pr = style ? parseFloat(style.paddingRight) || 0 : 0;
+  // clientWidth includes padding; content box is what SVG can fill
+  const w = Math.floor((shell.clientWidth || 0) - pl - pr);
+  return Math.max(640, w || 1100);
+}
+
+let netShellRo = null;
+let netShellLastW = 0;
+/** Reflow map when shell width changes (responsive). */
+function ensureNetResizeObserver() {
+  const shell = netSvg?.closest?.('.net-shell') || netSvg?.parentElement;
+  if (!shell || typeof ResizeObserver !== 'function') return;
+  if (netShellRo) return;
+  netShellLastW = Math.round(shell.clientWidth || 0);
+  netShellRo = new ResizeObserver((entries) => {
+    const entry = entries[0];
+    const w = Math.round(entry?.contentRect?.width || shell.clientWidth || 0);
+    if (!w || Math.abs(w - netShellLastW) < 12) return;
+    netShellLastW = w;
+    fpNet = '';
+    if (lastNetwork && activeTab === 'net') renderNetwork(lastNetwork);
+  });
+  netShellRo.observe(shell);
 }
 
 /** Filter network graph by agent liveness / phase. Keeps shared neighbors of kept agents. */
@@ -405,20 +436,22 @@ function edgePath(x1, y1, x2, y2, midShift = 0) {
  * - Exclusive satellites align to owner agent Y (lane offsets)
  * - Shared resources at average owner Y, then column collision resolve
  */
-function layoutNetwork(network) {
+function layoutNetwork(network, availW) {
   const nodes = [...(network?.nodes || [])];
   const edges = network?.edges || [];
   if (!nodes.length) return { placed: [], edges: [], map: new Map(), cols: null };
 
-  // 6 columns — tighter pitch (~180–200px); side labels still fit in gutters
-  const COL = {
-    agent: 68,
-    model: 248,
-    workspace: 428,
-    process: 608,
-    tool: 808,
-    mcp: 1028,
-  };
+  // Fit 6 columns to shell width — pad left (agent caption) + pad right (MCP side labels)
+  const MAP_W = Math.max(640, Math.floor(availW || netShellWidth()));
+  const padL = MAP_W < 780 ? 48 : 56;
+  const padR = MAP_W < 780 ? 100 : 124;
+  const colKeys = ['agent', 'model', 'workspace', 'process', 'tool', 'mcp'];
+  const span = Math.max(1, MAP_W - padL - padR);
+  const step = span / (colKeys.length - 1);
+  const COL = {};
+  for (let i = 0; i < colKeys.length; i += 1) {
+    COL[colKeys[i]] = Math.round(padL + step * i);
+  }
   const colX = (kind) => {
     if (kind === 'agent') return COL.agent;
     if (kind === 'model') return COL.model;
@@ -455,9 +488,8 @@ function layoutNetwork(network) {
   });
 
   const placed = new Map();
-  // Compact canvas (+ right margin for MCP side labels); height grows with content
-  const MAP_W = 1260;
-  const padT = 72;
+  // Height grows with content; width already set from shell
+  const padT = 56;
   const restGap = 32;
   // Soft floor — expands after placement based on max Y
   let padB = 560;
@@ -627,14 +659,14 @@ function layoutNetwork(network) {
   }
 
   for (const p of placed.values()) {
-    // leave right room for side labels (~110px past disc center)
-    p.x = Math.min(MAP_W - 120, Math.max(56, p.x));
+    // keep nodes inside padded column track
+    p.x = Math.min(MAP_W - padR, Math.max(padL, p.x));
     p.y = Math.max(padT, p.y);
     if (p.y > padB) padB = p.y;
   }
 
   // Extra bottom room for agent captions / last side-label
-  const MAP_H = Math.max(600, Math.ceil(padB + 88));
+  const MAP_H = Math.max(420, Math.ceil(padB + 72));
 
   const live = new Set(nodes.map((n) => n.id));
   for (const id of [...netPos.keys()]) {
@@ -648,6 +680,7 @@ function layoutNetwork(network) {
     cols: COL,
     mapH: MAP_H,
     mapW: MAP_W,
+    colStep: step,
     hasIdleBand: liveAgents.length > 0 && idleAgents.length > 0,
   };
 }
@@ -662,7 +695,7 @@ function networkSignature(network) {
   return stableJson({ nodes, edges });
 }
 
-function ensureNetChrome(cols, mapH = 520) {
+function ensureNetChrome(cols, mapH = 520, colStep = 180) {
   let chrome = netSvg.querySelector('g.net-chrome');
   if (!chrome) {
     chrome = svgEl('g', { class: 'net-chrome' });
@@ -691,23 +724,23 @@ function ensureNetChrome(cols, mapH = 520) {
   }
 
   const bandH = Math.max(280, mapH - 24);
+  // Band width tracks column pitch so lanes stay separate without overflow
+  const half = Math.max(44, Math.min(86, Math.round(colStep * 0.4)));
   const bands = [
       { key: 'agent', label: t('col_agent'), x: cols.agent },
       { key: 'model', label: t('col_model'), x: cols.model },
       { key: 'workspace', label: t('col_workspace'), x: cols.workspace },
       { key: 'process', label: t('col_process'), x: cols.process },
       { key: 'tool', label: t('col_tool'), x: cols.tool },
-      { key: 'mcp', label: t('col_mcp') || 'MCP / REF', x: cols.mcp || 1028 },
+      { key: 'mcp', label: t('col_mcp') || 'MCP / REF', x: cols.mcp },
     ];
   for (const b of bands) {
-    // Narrower bands match tighter column pitch
-    const half = b.key === 'mcp' || b.key === 'tool' ? 88 : 72;
     chrome.append(svgEl('rect', {
       x: b.x - half,
       y: 12,
       width: half * 2,
       height: bandH,
-      rx: 14,
+      rx: 12,
       class: 'net-col-band band-' + b.key,
     }));
     const label = svgEl('text', {
@@ -743,6 +776,7 @@ function upsertEdgePath(layer, key, d, cls) {
 
 function renderNetwork(network) {
   if (!netSvg) return;
+  ensureNetResizeObserver();
   const filtered = filterNetwork(network, filterMode);
   // Drop focus if node vanished after filter
   if (netFocusId && !(filtered.nodes || []).some((n) => n.id === netFocusId)) {
@@ -752,7 +786,8 @@ function renderNetwork(network) {
   const soloId = resolveSoloAgentId(filtered, netFocusId);
   const view = soloAgentView(filtered, soloId) || filtered;
   const focusKey = `${soloId || ''}|${netFocusId || ''}`;
-  const sig = `layout-v19-clear|${filterMode}|${focusKey}|${networkSignature(view)}`;
+  const shellW = netShellWidth();
+  const sig = `layout-v20-fit|${shellW}|${filterMode}|${focusKey}|${networkSignature(view)}`;
   // force rebuild if legacy giant nested <svg> icons still present
   const hasLegacyGiant = Boolean(netSvg.querySelector('g.node-icon-g > svg'));
   if (sig === fpNet && !hasLegacyGiant && netSvg.querySelector('g.node-icon-g .node-icon-stroke') && netSvg.querySelector('path.net-edge, line.net-edge')) return;
@@ -764,30 +799,34 @@ function renderNetwork(network) {
     }
   }
 
-  const laid = layoutNetwork(view);
+  const laid = layoutNetwork(view, shellW);
   const placed = laid.placed;
   const edges = laid.edges;
   const map = laid.map;
   const mapH = laid.mapH || 520;
-  const mapW = laid.mapW || 1040;
+  const mapW = laid.mapW || shellW;
   const COL = laid.cols || {
-    agent: 68,
-    model: 248,
-    workspace: 428,
-    process: 608,
-    tool: 808,
-    mcp: 1028,
+    agent: 56,
+    model: 200,
+    workspace: 344,
+    process: 488,
+    tool: 632,
+    mcp: 776,
   };
+  const colStep = laid.colStep || ((mapW - 180) / 5);
   const neighbors = netNeighborIds(view, soloId);
   const focusing = Boolean(soloId);
   // Detail panel only when user selected a node (X / Esc / empty click clears)
   const detailId = netFocusId || null;
 
-  // Wide/tall content canvas — shell scrolls when needed
+  // Fit shell width — no horizontal clip; vertical scroll if tall
   netSvg.setAttribute('viewBox', `0 0 ${mapW} ${mapH}`);
-  netSvg.setAttribute('preserveAspectRatio', 'xMinYMin meet');
-  netSvg.setAttribute('width', String(mapW));
-  netSvg.setAttribute('height', String(mapH));
+  netSvg.setAttribute('preserveAspectRatio', 'xMidYMin meet');
+  netSvg.setAttribute('width', '100%');
+  netSvg.removeAttribute('height');
+  netSvg.style.width = '100%';
+  netSvg.style.height = 'auto';
+  netSvg.style.maxWidth = '100%';
 
   let edgeLayer = netSvg.querySelector('g.net-edges');
   let nodeLayer = netSvg.querySelector('g.net-nodes');
@@ -814,7 +853,7 @@ function renderNetwork(network) {
   if (hub) hub.remove();
   for (const line of [...netSvg.querySelectorAll('g.net-edges line')]) line.remove();
 
-  ensureNetChrome(COL, mapH);
+  ensureNetChrome(COL, mapH, colStep);
 
   if (!edgeLayer) {
     edgeLayer = svgEl('g', { class: 'net-edges' });

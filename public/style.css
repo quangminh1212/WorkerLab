@@ -457,24 +457,24 @@ html[data-theme="light"] .live-dot:not(.off){box-shadow:0 0 0 2px rgba(0,0,0,.06
 .more-block .history,.more-block .context-board{
   height:auto;max-height:none;overflow:visible;padding:0;border:0;box-shadow:none;background:transparent;
 }
-/* Network graph — wide canvas, scroll when content exceeds panel */
+/* Network graph — fit shell width; vertical scroll only if tall */
 #panel-net.panel{overflow:hidden;min-height:0}
 #panel-net .panel-toolbar{flex-shrink:0}
 #panel-net .panel-body.net-shell{
-  overflow:auto;min-height:0;flex:1;
+  overflow-x:hidden;overflow-y:auto;min-height:0;flex:1;
   display:block;
   scrollbar-gutter:stable;
 }
 .net-shell{
-  padding:6px 8px 8px;overflow:auto;
+  padding:8px 12px 12px;overflow-x:hidden;overflow-y:auto;
   position:relative;background:var(--bg-secondary);
   border:0;border-radius:10px;
+  min-width:0;
 }
 .net-svg{
   display:block;position:relative;z-index:1;
-  min-width:100%;
-  width:auto;height:auto;
-  max-width:none;max-height:none;
+  width:100%;height:auto;max-width:100%;
+  min-width:0;overflow:visible;
 }
 /* Column bands — whisper tint per lane (minimal) */
 .net-col-band{fill:color-mix(in srgb,var(--bg-tertiary) 70%,transparent);stroke:none;opacity:.5}
