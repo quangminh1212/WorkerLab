@@ -239,18 +239,20 @@ body{
 .net-node.kind-mcp .node-disc,
 .net-node.kind-browser .node-disc{fill:color-mix(in srgb,var(--accent) 12%,var(--bg-secondary));stroke:var(--accent)}
 .node-pulse{fill:none;stroke:var(--primary);stroke-width:1.2;opacity:.4;animation:glow 2s ease-in-out infinite}
-.node-icon{
-  font-size:16px;font-family:"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",system-ui,sans-serif;
-  fill:var(--text-primary);user-select:none;pointer-events:none;
-}
-.net-node.kind-agent .node-icon{font-size:20px}
-.net-node.kind-model .node-icon{fill:var(--info);font-size:15px}
-.net-node.kind-workspace .node-icon{font-size:15px}
-.net-node.kind-process .node-icon{fill:var(--success);font-size:14px}
-.net-node.kind-terminal .node-icon{fill:var(--tool-terminal);font-size:13px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:700}
-.net-node.kind-file .node-icon{fill:var(--tool-file)}
-.net-node.kind-web .node-icon{fill:var(--tool-web)}
-.net-node.kind-mcp .node-icon{fill:var(--tool-mcp)}
+/* monochrome SVG icons (currentColor = one solid tint per kind) */
+.node-icon-g{pointer-events:none;color:var(--text-primary)}
+.node-icon-path{fill:currentColor}
+.net-node.kind-agent .node-icon-g{color:var(--primary)}
+.net-node.kind-model .node-icon-g{color:var(--info)}
+.net-node.kind-workspace .node-icon-g{color:var(--warning)}
+.net-node.kind-process .node-icon-g{color:var(--success)}
+.net-node.kind-terminal .node-icon-g{color:var(--tool-terminal)}
+.net-node.kind-file .node-icon-g{color:var(--tool-file)}
+.net-node.kind-web .node-icon-g{color:var(--tool-web)}
+.net-node.kind-mcp .node-icon-g{color:var(--tool-mcp)}
+.net-node.kind-browser .node-icon-g{color:var(--tool-browser)}
+.net-node.kind-tool .node-icon-g,.net-node.kind-other .node-icon-g{color:var(--accent)}
+.net-node.cool .node-icon-g{opacity:.85}
 .node-label{
   fill:var(--text-primary);font-size:11px;font-weight:600;font-family:inherit;
   paint-order:stroke fill;stroke:var(--bg-secondary);stroke-width:4px;stroke-linejoin:round;
@@ -263,12 +265,31 @@ body{
 .net-node.cool .node-label{fill:var(--text-secondary)}
 .net-legend{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end}
 .net-legend .lg{font-size:12px;color:var(--text-secondary);display:inline-flex;align-items:center;gap:6px;font-weight:500}
-.net-legend .lg::before{content:'';font-size:13px;line-height:1;width:auto;height:auto;border-radius:0;background:transparent}
-.net-legend .lg.agent::before{content:'⚡'}
-.net-legend .lg.model::before{content:'◈';color:var(--info)}
-.net-legend .lg.workspace::before{content:'📁'}
-.net-legend .lg.tool::before{content:'⬡';color:var(--accent)}
-.net-legend .lg.process::before{content:'⚙';color:var(--success)}
+.net-legend .lg::before{
+  content:'';width:14px;height:14px;border-radius:3px;flex-shrink:0;
+  background:currentColor;opacity:.85;
+  -webkit-mask:center/contain no-repeat;mask:center/contain no-repeat;
+}
+/* simple mono mask glyphs via CSS shapes */
+.net-legend .lg.agent::before{
+  background:var(--primary);border-radius:50%;
+  box-shadow:inset 0 -5px 0 0 color-mix(in srgb,var(--bg-secondary) 40%,transparent);
+  width:12px;height:12px;
+}
+.net-legend .lg.model::before{
+  background:var(--info);clip-path:polygon(50% 0,100% 40%,80% 100%,20% 100%,0 40%);
+}
+.net-legend .lg.workspace::before{
+  background:var(--warning);border-radius:2px 2px 2px 2px;
+  clip-path:polygon(0 20%,35% 20%,45% 0,100% 0,100% 100%,0 100%);
+}
+.net-legend .lg.tool::before{
+  background:var(--accent);clip-path:polygon(30% 0,70% 0,100% 50%,70% 100%,30% 100%,0 50%);
+}
+.net-legend .lg.process::before{
+  background:var(--success);border-radius:50%;
+  box-shadow:inset 0 0 0 3px var(--bg-secondary);
+}
 
 .meta-row{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
 .meta-chip{

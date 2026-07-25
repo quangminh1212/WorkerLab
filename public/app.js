@@ -279,29 +279,62 @@ function netLabel(node) {
   return t;
 }
 
-/** Icon glyph for network node kind / agent brand. */
-function netIcon(node) {
+/**
+ * Monochrome SVG paths (viewBox 0 0 24 24) — single fill, no emoji color.
+ * Material-style line icons for quick scan.
+ */
+const NET_ICON_PATHS = {
+  agent: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm0 2c-4 0-8 2-8 4v2h16v-2c0-2-4-4-8-4z',
+  model: 'M12 3 3 7.5 12 12l9-4.5L12 3zm-9 9.5L12 17l9-4.5M3 16.5 12 21l9-4.5',
+  workspace: 'M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-2z',
+  process: 'M19.14 12.94a7.1 7.1 0 0 0 .05-1l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.2 7.2 0 0 0-1.73-1L14.5 2.5a.5.5 0 0 0-.5-.5h-4a.5.5 0 0 0-.5.5l-.2 2.54a7.2 7.2 0 0 0-1.73 1l-2.39-.96a.5.5 0 0 0-.6.22L2.66 9.72a.5.5 0 0 0 .12.64L4.8 11.94a7.1 7.1 0 0 0 0 1.12L2.78 14.64a.5.5 0 0 0-.12.64l1.92 3.32c.14.24.43.34.68.22l2.39-.96c.54.42 1.12.76 1.73 1l.2 2.54c.02.28.24.5.5.5h4c.26 0 .48-.22.5-.5l.2-2.54c.61-.24 1.19-.58 1.73-1l2.39.96c.25.12.54.02.68-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z',
+  terminal: 'M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zm2 3.5 3 2.5-3 2.5v-1.6l1.5-1-1.5-1V8.5zM11 14h6v1.5h-6V14z',
+  file: 'M6 2h8l6 6v14H6V2zm8 1.5V9h5.5L14 3.5zM8 13h8v1.5H8V13zm0 3.5h8V18H8v-1.5z',
+  web: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 1.5a8.5 8.5 0 0 1 0 17 8.5 8.5 0 0 1 0-17zM3.5 12h17M12 3.5c2.5 2.8 3.8 5.7 3.8 8.5S14.5 17.7 12 20.5C9.5 17.7 8.2 14.8 8.2 12S9.5 6.3 12 3.5z',
+  mcp: 'M12 2 9.5 9H2l6 4.5L5.5 21 12 16.5 18.5 21 16 13.5 22 9h-7.5L12 2z',
+  browser: 'M3 5h18v14H3V5zm1.5 1.5v2h15v-2h-15zm0 3.5V18h15V10h-15z',
+  tool: 'M21.7 18.3l-6.2-6.2a6 6 0 1 0-3.4 3.4l6.2 6.2a1 1 0 0 0 1.4 0l2-2a1 1 0 0 0 0-1.4zM7.5 10.5a3 3 0 1 1 0-6 3 3 0 0 1 0 6z',
+  other: 'M12 2a10 10 0 1 0 .01 20.01A10 10 0 0 0 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z',
+};
+
+/** Resolve icon key from node kind / tool name. */
+function netIconKey(node) {
   const kind = node.kind || 'tool';
-  const label = String(node.label || node.id || '').toLowerCase();
-  if (kind === 'agent') {
-    if (label.includes('grok')) return '⚡';
-    if (label.includes('hermes')) return '✦';
-    if (label.includes('codex')) return '⌘';
-    if (label.includes('claude')) return '◈';
-    if (label.includes('cursor')) return '▣';
-    if (label.includes('copilot')) return '✦';
-    return '🤖';
+  if (NET_ICON_PATHS[kind]) return kind;
+  const meta = toolMeta(node.label || kind);
+  if (meta.className === 'terminal') return 'terminal';
+  if (meta.className === 'file') return 'file';
+  if (meta.className === 'web') return 'web';
+  if (meta.className === 'mcp') return 'mcp';
+  if (meta.className === 'browser') return 'browser';
+  return 'tool';
+}
+
+/** Ensure monochrome SVG icon inside node group (replaces emoji text). */
+function syncNodeIcon(g, node, isAgent) {
+  const key = netIconKey(node);
+  let wrap = g.querySelector('g.node-icon-g');
+  if (!wrap) {
+    // drop legacy emoji text icons
+    g.querySelector('text.node-icon')?.remove();
+    wrap = svgEl('g', { class: 'node-icon-g' });
+    const disc = g.querySelector('circle.node-disc');
+    if (disc?.nextSibling) g.insertBefore(wrap, disc.nextSibling);
+    else g.append(wrap);
   }
-  if (kind === 'model') return '◈';
-  if (kind === 'workspace') return '📁';
-  if (kind === 'process') return '⚙';
-  if (kind === 'terminal') return '>_';
-  if (kind === 'file') return '▤';
-  if (kind === 'web') return '◉';
-  if (kind === 'mcp') return '◆';
-  if (kind === 'browser') return '◎';
-  if (kind === 'tool') return toolMeta(node.label).icon;
-  return toolMeta(node.label || kind).icon;
+  const scale = isAgent ? 0.88 : 0.7;
+  wrap.setAttribute('transform', `translate(${(-12 * scale).toFixed(2)},${(-12 * scale).toFixed(2)}) scale(${scale})`);
+  let path = wrap.querySelector('path.node-icon-path');
+  if (!path) {
+    path = svgEl('path', {
+      class: 'node-icon-path',
+      fill: 'currentColor',
+    });
+    wrap.append(path);
+  }
+  const d = NET_ICON_PATHS[key] || NET_ICON_PATHS.other;
+  if (path.getAttribute('d') !== d) path.setAttribute('d', d);
+  wrap.dataset.icon = key;
 }
 
 /**
@@ -466,9 +499,9 @@ function networkSignature(network) {
 
 function renderNetwork(network) {
   if (!netSvg) return;
-  // v3: icons + flowing dashed edges for active links
-  const sig = `icons-v3-flow|${networkSignature(network)}`;
-  if (sig === fpNet && netSvg.querySelector('text.node-icon') && netSvg.querySelector('.net-edge')) return;
+  // v4: monochrome SVG icons + flowing dashed edges
+  const sig = `icons-v4-mono|${networkSignature(network)}`;
+  if (sig === fpNet && netSvg.querySelector('g.node-icon-g path') && netSvg.querySelector('.net-edge')) return;
   fpNet = sig;
 
   const { placed, edges, map } = layoutNetwork(network);
@@ -623,15 +656,8 @@ function renderNetwork(network) {
     if (!g) {
       g = svgEl('g', { class: cls, transform: `translate(${n.x},${n.y})` });
       g.dataset.id = n.id;
-      // soft badge behind icon
       g.append(svgEl('circle', { r, class: 'node-disc' }));
-      const icon = svgEl('text', {
-        y: isAgent ? 6 : 5,
-        'text-anchor': 'middle',
-        class: 'node-icon',
-        'dominant-baseline': 'middle',
-      });
-      g.append(icon);
+      g.append(svgEl('g', { class: 'node-icon-g' }));
       const label = svgEl('text', {
         y: r + 14,
         'text-anchor': 'middle',
@@ -651,19 +677,7 @@ function renderNetwork(network) {
     } else {
       g.setAttribute('transform', `translate(${n.x},${n.y})`);
       if (g.getAttribute('class') !== cls) g.setAttribute('class', cls);
-      // ensure icon exists when upgrading from old DOM
-      if (!g.querySelector('text.node-icon')) {
-        const icon = svgEl('text', {
-          y: isAgent ? 6 : 5,
-          'text-anchor': 'middle',
-          class: 'node-icon',
-          'dominant-baseline': 'middle',
-        });
-        const disc = g.querySelector('circle.node-disc');
-        if (disc && disc.nextSibling) g.insertBefore(icon, disc.nextSibling);
-        else g.append(icon);
-      }
-      // agent phase line under label
+      g.querySelector('text.node-icon')?.remove();
       if (isAgent && !g.querySelector('text.node-sub')) {
         const sub = svgEl('text', {
           y: r + 26,
@@ -689,7 +703,7 @@ function renderNetwork(network) {
     const disc = g.querySelector('circle.node-disc');
     if (disc) disc.setAttribute('r', String(r));
 
-    setText(g.querySelector('text.node-icon'), netIcon(n));
+    syncNodeIcon(g, n, isAgent);
     setText(g.querySelector('text.node-label'), netLabel(n));
     if (isAgent) {
       setText(g.querySelector('text.node-sub'), (phaseLabels[n.phase] || n.phase || '').slice(0, 12));
