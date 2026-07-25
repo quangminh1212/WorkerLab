@@ -7,6 +7,7 @@ from workerlab.live import (
     collect_all,
     format_live_report,
     format_snapshot,
+    normalize_phase,
     probe_grok,
     probe_hermes,
 )
@@ -18,6 +19,17 @@ from workerlab.upstream import probe_self
 def test_version():
     assert __version__
     assert __version__.startswith("0.")
+    assert tuple(int(x) for x in __version__.split(".")[:2]) >= (0, 4)
+
+
+def test_normalize_phase():
+    assert normalize_phase("responding") == "responding"
+    assert normalize_phase("tool") == "tool_running"
+    assert normalize_phase("REASONING") == "thinking"
+    assert normalize_phase("nope") == "unknown"
+    assert normalize_phase(None) == "unknown"
+    s = AgentSnapshot(agent="x", label="X", phase="response")
+    assert s.phase == "responding"
 
 
 def test_cli_smoke():

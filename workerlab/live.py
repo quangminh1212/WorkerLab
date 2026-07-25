@@ -136,6 +136,45 @@ AGENT_PROBES: list[dict[str, Any]] = [
 ]
 
 
+# Canonical activity phases (dashboard + CLI share this vocabulary).
+VALID_PHASES = frozenset(
+    {
+        "thinking",
+        "tool_running",
+        "waiting_model",
+        "running",
+        "responding",
+        "idle",
+        "unknown",
+    }
+)
+
+# Grok unified.jsonl sometimes emits alternate names.
+_PHASE_ALIASES = {
+    "tool": "tool_running",
+    "tools": "tool_running",
+    "tool_call": "tool_running",
+    "tool_calls": "tool_running",
+    "inference": "thinking",
+    "reason": "thinking",
+    "reasoning": "thinking",
+    "wait": "waiting_model",
+    "waiting": "waiting_model",
+    "response": "responding",
+    "done": "idle",
+    "complete": "idle",
+    "completed": "idle",
+}
+
+
+def normalize_phase(phase: str | None) -> str:
+    if not phase:
+        return "unknown"
+    p = str(phase).strip().lower().replace("-", "_").replace(" ", "_")
+    p = _PHASE_ALIASES.get(p, p)
+    return p if p in VALID_PHASES else "unknown"
+
+
 @dataclass
 class AgentSnapshot:
     agent: str
@@ -145,7 +184,8 @@ class AgentSnapshot:
     session_id: str | None = None
     cwd: str | None = None
     model: str | None = None
-    phase: str = "unknown"  # thinking|tool_running|waiting_model|idle|running|unknown
+    # thinking|tool_running|waiting_model|running|responding|idle|unknown
+    phase: str = "unknown"
     thinking: str | None = None
     current_tools: list[str] = field(default_factory=list)
     recent_tools: list[str] = field(default_factory=list)
@@ -156,7 +196,11 @@ class AgentSnapshot:
     detail: str | None = None
     installed: bool = False
 
+    def __post_init__(self) -> None:
+        self.phase = normalize_phase(self.phase)
+
     def to_dict(self) -> dict[str, Any]:
+        self.phase = normalize_phase(self.phase)
         return asdict(self)
 
 
@@ -557,8 +601,10 @@ def probe_grok(procs: list[dict[str, Any]] | None = None) -> list[AgentSnapshot]
         last_action = None
         phase = "running" if alive else "idle"
         chat_parsed = None
+        activity_ts: float | None = None
         for sdir in _grok_session_dirs(sid):
-            summary = _read_json(sdir / "summary.json") or {}
+            summary_path = sdir / "summary.json"
+            summary = _read_json(summary_path) or {}
             if isinstance(summary, dict):
                 title = summary.get("generated_title") or summary.get("session_summary") or title
                 model = summary.get("current_model_id") or model
@@ -566,8 +612,17 @@ def probe_grok(procs: list[dict[str, Any]] | None = None) -> list[AgentSnapshot]
                     info = summary.get("info") or {}
                     if isinstance(info, dict):
                         cwd = info.get("cwd") or cwd
+            try:
+                if summary_path.is_file():
+                    activity_ts = max(activity_ts or 0.0, summary_path.stat().st_mtime)
+            except OSError:
+                pass
             chat = sdir / "chat_history.jsonl"
             if chat.is_file():
+                try:
+                    activity_ts = max(activity_ts or 0.0, chat.stat().st_mtime)
+                except OSError:
+                    pass
                 chat_parsed = _parse_grok_chat(chat)
                 break
         uni = _parse_grok_unified(sid)
@@ -578,7 +633,8 @@ def probe_grok(procs: list[dict[str, Any]] | None = None) -> list[AgentSnapshot]
             last_action = chat_parsed.get("last_action")
             phase = chat_parsed.get("phase") or phase
         if uni.get("phase"):
-            phase = uni["phase"]
+            phase = normalize_phase(uni["phase"])
+        phase = normalize_phase(phase)
         if uni.get("recent_tools"):
             # merge
             for t in uni["recent_tools"]:
@@ -588,6 +644,15 @@ def probe_grok(procs: list[dict[str, Any]] | None = None) -> list[AgentSnapshot]
             current_tools = [uni["last_tool"]]
         if not alive and not chat_parsed:
             phase = "idle"
+        # Prefer chat/summary mtime over opened_at (opened_at is session start).
+        if activity_ts:
+            updated = _from_epoch(activity_ts) or _iso_now()
+        else:
+            updated = s.get("opened_at") or _iso_now()
+        # Live process with active phase: treat as fresh even if files lag slightly.
+        if alive and phase in ("thinking", "tool_running", "waiting_model", "running", "responding"):
+            if not activity_ts or (time.time() - float(activity_ts)) > 120:
+                updated = _iso_now()
         snaps.append(
             AgentSnapshot(
                 agent="grok",
@@ -604,7 +669,7 @@ def probe_grok(procs: list[dict[str, Any]] | None = None) -> list[AgentSnapshot]
                 last_action=last_action,
                 title=_clip(str(title), 120) if title else None,
                 source="~/.grok/active_sessions+chat+unified",
-                updated_at=s.get("opened_at") or _iso_now(),
+                updated_at=updated,
                 installed=installed,
             )
         )
@@ -679,8 +744,11 @@ def _sqlite_ro(path: Path) -> sqlite3.Connection | None:
         return None
 
 
-# Sessions with last activity older than this are not "alive" (Hermes often leaves ended_at NULL).
-_HERMES_ALIVE_MAX_AGE_S = 3 * 3600
+# Sessions with last activity older than this are not "alive"
+# (Hermes often leaves ended_at NULL — keep inventory rows a bit longer).
+_HERMES_ALIVE_MAX_AGE_S = 20 * 60
+# Still list older open sessions as idle inventory (not alive).
+_HERMES_LIST_MAX_AGE_S = 6 * 3600
 
 
 def _hermes_from_db(limit: int = 8) -> list[AgentSnapshot]:
@@ -713,7 +781,11 @@ def _hermes_from_db(limit: int = 8) -> list[AgentSnapshot]:
             last_ts = row["last_msg_ts"] or row["started_at"]
             age = (now - float(last_ts)) if last_ts else 1e18
             recent = age <= _HERMES_ALIVE_MAX_AGE_S
+            listable = age <= _HERMES_LIST_MAX_AGE_S
             open_sess = row["ended_at"] is None
+            # Drop long-dead closed sessions; keep recent-open inventory.
+            if not listable and not (open_sess and age <= _HERMES_LIST_MAX_AGE_S * 2):
+                continue
             if not recent and not open_sess:
                 continue
             # Skip very old abandoned "open" sessions when we already have recent ones
