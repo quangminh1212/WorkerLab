@@ -438,31 +438,53 @@ function setNetFocus(id) {
 }
 
 /**
- * Clean orthogonal edge (simple H→V→H). No y-offset mesh — that caused the
- * "hatched band" of overlapping horizontals.
+ * PCB / circuit-trace path: orthogonal with rounded elbows (like schematic wires).
+ * Single shared bus X for fan-out keeps traces tidy.
  */
 function edgePath(x1, y1, x2, y2, midX) {
   const f = (n) => n.toFixed(1);
   const mx = Number.isFinite(midX) ? midX : (x1 + x2) / 2;
-  // Same row → single clean horizontal
+
+  // Same row → clean bus wire
   if (Math.abs(y1 - y2) < 1) {
     return `M ${f(x1)} ${f(y1)} L ${f(x2)} ${f(y2)}`;
   }
   if (Math.abs(x1 - x2) < 1) {
     return `M ${f(x1)} ${f(y1)} L ${f(x2)} ${f(y2)}`;
   }
-  return `M ${f(x1)} ${f(y1)} L ${f(mx)} ${f(y1)} L ${f(mx)} ${f(y2)} L ${f(x2)} ${f(y2)}`;
+
+  // Corner radius scales with segment length (schematic look)
+  const dx1 = Math.abs(mx - x1);
+  const dy = Math.abs(y2 - y1);
+  const dx2 = Math.abs(x2 - mx);
+  const r = Math.min(8, dx1 * 0.45, dy * 0.45, dx2 * 0.45, 10);
+  if (r < 2) {
+    return `M ${f(x1)} ${f(y1)} L ${f(mx)} ${f(y1)} L ${f(mx)} ${f(y2)} L ${f(x2)} ${f(y2)}`;
+  }
+
+  const sx = Math.sign(mx - x1) || 1;
+  const sy = Math.sign(y2 - y1) || 1;
+  const sx2 = Math.sign(x2 - mx) || 1;
+
+  // H → rounded → V → rounded → H
+  return (
+    `M ${f(x1)} ${f(y1)}`
+    + ` L ${f(mx - sx * r)} ${f(y1)}`
+    + ` Q ${f(mx)} ${f(y1)} ${f(mx)} ${f(y1 + sy * r)}`
+    + ` L ${f(mx)} ${f(y2 - sy * r)}`
+    + ` Q ${f(mx)} ${f(y2)} ${f(mx + sx2 * r)} ${f(y2)}`
+    + ` L ${f(x2)} ${f(y2)}`
+  );
 }
 
 /**
- * One vertical rail per fan-out edge, spaced evenly in the gap between columns.
- * Grouped by (from → target-column) so spine links stay simple.
+ * Circuit bus lanes: one shared vertical rail per (source → target-column) channel.
+ * Looks like a PCB bus, not a bundle of parallel tracks.
  */
 function assignEdgeLanes(edges, map, soloId, edgeKeyFn) {
   /** @type {Map<string, number>} midX by edge key */
   const lanes = new Map();
 
-  // Group by source + rounded target X (column channel)
   const channels = new Map();
   for (const e of edges) {
     if (soloId && e.from !== soloId && e.to !== soloId) continue;
@@ -475,34 +497,30 @@ function assignEdgeLanes(edges, map, soloId, edgeKeyFn) {
   }
 
   for (const group of channels.values()) {
-    group.sort((a, b) => {
-      const ya = map.get(a.to)?.y ?? 0;
-      const yb = map.get(b.to)?.y ?? 0;
-      return ya - yb || String(a.to).localeCompare(String(b.to));
-    });
-    const n = group.length;
-    group.forEach((e, i) => {
-      const a = map.get(e.from);
+    // One bus X for the whole channel (all members share it)
+    const sample = group[0];
+    const a = map.get(sample.from);
+    const b0 = map.get(sample.to);
+    const rA = a.kind === 'agent' ? 24 : 20;
+    const rB = b0.kind === 'agent' ? 24 : 20;
+    const x1 = a.x + rA;
+    // Use rightmost target column x for span (all same col in channel)
+    let x2 = b0.x - rB;
+    for (const e of group) {
       const b = map.get(e.to);
-      const rA = a.kind === 'agent' ? 24 : 20;
-      const rB = b.kind === 'agent' ? 24 : 20;
-      const x1 = a.x + rA;
-      const x2 = b.x - rB;
-      const lo = Math.min(x1, x2) + 20;
-      const hi = Math.max(x1, x2) - 20;
-      const usable = Math.max(0, hi - lo);
-      let midX;
-      if (n <= 1 || usable < 12 || Math.abs((a.y ?? 0) - (b.y ?? 0)) < 1) {
-        // Same row or single link: elbow in the middle of the gap
-        midX = (x1 + x2) / 2;
-      } else {
-        // Spread rails in the *right half* of the gap (near targets) — cleaner spine
-        const pad = usable * 0.12;
-        const band = usable - 2 * pad;
-        midX = lo + pad + (band * (i + 0.5)) / n;
-      }
-      lanes.set(edgeKeyFn(e), midX);
-    });
+      if (!b) continue;
+      const rb = b.kind === 'agent' ? 24 : 20;
+      x2 = b.x - rb;
+    }
+    const lo = Math.min(x1, x2);
+    const hi = Math.max(x1, x2);
+    const usable = Math.max(0, hi - lo);
+    // Bus sits ~65% toward the target column (classic schematic drop-line)
+    const busX = lo + usable * 0.62;
+
+    for (const e of group) {
+      lanes.set(edgeKeyFn(e), busX);
+    }
   }
   return lanes;
 }
@@ -899,7 +917,7 @@ function renderNetwork(network) {
   const focusKey = `${soloId || ''}|${netFocusId || ''}`;
   // Layout width = scroll viewport; zoom only scales CSS width (scroll when >100%)
   const shellW = netShellWidth();
-  const sig = `layout-v24-agent-mid|${shellW}|${netZoom}|${filterMode}|${focusKey}|${networkSignature(view)}`;
+  const sig = `layout-v25-pcb|${shellW}|${netZoom}|${filterMode}|${focusKey}|${networkSignature(view)}`;
   // force rebuild if legacy giant nested <svg> icons still present
   const hasLegacyGiant = Boolean(netSvg.querySelector('g.node-icon-g > svg'));
   if (sig === fpNet && !hasLegacyGiant && netSvg.querySelector('g.node-icon-g .node-icon-stroke') && netSvg.querySelector('path.net-edge, line.net-edge')) return;
@@ -993,7 +1011,8 @@ function renderNetwork(network) {
     // only solo agent's edges (view already filtered; keep guard)
     if (soloId && e.from !== soloId && e.to !== soloId) continue;
     const key = edgeKey(e);
-    const kind = e.kind || 'tool';
+    // Wire color follows destination node (circuit net → component)
+    const wireKind = b.kind || e.kind || 'tool';
     const active = Boolean(e.active);
     // Attach to disc rim (not center) so lines don't run through icons
     const rA = a.kind === 'agent' ? 22 : 18;
@@ -1006,13 +1025,13 @@ function renderNetwork(network) {
 
     if (active) {
       liveEdgeKeys.add(key + ':base');
-      upsertEdgePath(edgeLayer, key + ':base', d, 'net-edge active-base kind-' + kind);
-      upsertEdgePath(edgeLayer, key, d, 'net-edge active kind-' + kind);
+      upsertEdgePath(edgeLayer, key + ':base', d, 'net-edge circuit active-base kind-' + wireKind);
+      upsertEdgePath(edgeLayer, key, d, 'net-edge circuit active kind-' + wireKind);
     } else {
       for (const eln of [...edgeLayer.querySelectorAll('[data-key]')]) {
         if (eln.dataset.key === key + ':base' || eln.dataset.key === key + ':packet') eln.remove();
       }
-      upsertEdgePath(edgeLayer, key, d, 'net-edge dim kind-' + kind);
+      upsertEdgePath(edgeLayer, key, d, 'net-edge circuit dim kind-' + wireKind);
     }
   }
 

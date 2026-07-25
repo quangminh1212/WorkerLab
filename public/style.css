@@ -602,60 +602,59 @@ html[data-theme="light"] .live-dot:not(.off){box-shadow:0 0 0 2px rgba(0,0,0,.06
 .net-col-label{display:none}
 .net-hub{display:none}
 .net-empty{fill:var(--text-secondary);font-size:15px;font-weight:500}
-.net-edge{
-  stroke-linejoin:round;
-  stroke:var(--border-default);stroke-width:1.2;opacity:.14;
-  stroke-linecap:round;fill:none;
+/* Circuit / schematic wires — solid traces, color = destination node */
+.net-edge.circuit{
+  stroke-linejoin:round;stroke-linecap:round;fill:none;
   pointer-events:none;
+  stroke-dasharray:none;
 }
-/* Idle links: very quiet solid (no dash mesh) */
-.net-edge.dim{
-  stroke:color-mix(in srgb,var(--text-tertiary) 55%,var(--border-default));
-  opacity:.22;stroke-dasharray:none;stroke-width:1.15;
+.net-edge.circuit.dim{
+  stroke-width:1.35;opacity:.42;
 }
-.net-edge.active-base{
-  stroke:var(--primary);stroke-width:3;opacity:.12;
-  stroke-linecap:round;stroke-linejoin:round;fill:none;
-  pointer-events:none;
+.net-edge.circuit.active-base{
+  stroke-width:3.2;opacity:.14;
 }
-/* Live path: solid-ish, higher contrast, light dash only */
-.net-edge.active{
-  stroke:var(--primary);stroke-width:2;opacity:.9;
-  stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:10 5;
-  animation:edge-flow .9s linear infinite;
-  pointer-events:none;
+.net-edge.circuit.active{
+  stroke-width:1.85;opacity:.95;
+  /* subtle “current” flow without messy multi-line dash */
+  stroke-dasharray:14 6;
+  animation:edge-flow 1.1s linear infinite;
 }
-/* Active edges follow destination/kind hue */
-.net-edge.active.kind-model,
-.net-edge.active-base.kind-model{stroke:var(--map-model)}
-.net-edge.active.kind-workspace,
-.net-edge.active-base.kind-workspace{stroke:var(--map-workspace)}
-.net-edge.active.kind-process,
-.net-edge.active-base.kind-process{stroke:var(--map-process)}
-.net-edge.active.kind-terminal,
-.net-edge.active-base.kind-terminal{stroke:var(--map-terminal)}
-.net-edge.active.kind-file,
-.net-edge.active-base.kind-file{stroke:var(--map-file)}
-.net-edge.active.kind-web,
-.net-edge.active-base.kind-web{stroke:var(--map-web)}
-.net-edge.active.kind-mcp,
-.net-edge.active-base.kind-mcp{stroke:var(--map-mcp)}
+/* Wire hue matches destination kind */
+.net-edge.kind-agent{stroke:var(--map-agent)}
+.net-edge.kind-model{stroke:var(--map-model)}
+.net-edge.kind-workspace{stroke:var(--map-workspace)}
+.net-edge.kind-process{stroke:var(--map-process)}
+.net-edge.kind-tool,
+.net-edge.kind-terminal{stroke:var(--map-tool)}
+.net-edge.kind-file{stroke:var(--map-file)}
+.net-edge.kind-web{stroke:var(--map-web)}
+.net-edge.kind-mcp{stroke:var(--map-mcp)}
+.net-edge.kind-skill{stroke:var(--map-skill)}
+.net-edge.kind-plugin{stroke:var(--map-plugin)}
+.net-edge.kind-rule{stroke:var(--map-rule)}
+.net-edge.kind-browser{stroke:var(--map-browser)}
+.net-edge.active-base.kind-agent,
+.net-edge.active.kind-agent{stroke:var(--map-agent)}
+.net-edge.active-base.kind-model,
+.net-edge.active.kind-model{stroke:var(--map-model)}
+.net-edge.active-base.kind-workspace,
+.net-edge.active.kind-workspace{stroke:var(--map-workspace)}
+.net-edge.active-base.kind-process,
+.net-edge.active.kind-process{stroke:var(--map-process)}
+.net-edge.active-base.kind-tool,
 .net-edge.active.kind-tool,
-.net-edge.active-base.kind-tool{stroke:var(--map-tool)}
-.net-edge.active.kind-skill,
-.net-edge.active-base.kind-skill{stroke:var(--map-skill)}
-.net-edge.active.kind-plugin,
-.net-edge.active-base.kind-plugin{stroke:var(--map-plugin)}
-.net-edge.active.kind-rule,
-.net-edge.active-base.kind-rule{stroke:var(--map-rule)}
-.net-edge.active.kind-browser,
-.net-edge.active-base.kind-browser{stroke:var(--map-browser)}
-.net-edge.active.kind-agent,
-.net-edge.active-base.kind-agent{stroke:var(--map-agent)}
-.net-edge.active-base{opacity:.1}
+.net-edge.active-base.kind-terminal,
+.net-edge.active.kind-terminal{stroke:var(--map-tool)}
+.net-edge.active-base.kind-file,
+.net-edge.active.kind-file{stroke:var(--map-file)}
+.net-edge.active-base.kind-mcp,
+.net-edge.active.kind-mcp{stroke:var(--map-mcp)}
+.net-edge.active-base.kind-skill,
+.net-edge.active.kind-skill{stroke:var(--map-skill)}
 @keyframes edge-flow{
   from{stroke-dashoffset:0}
-  to{stroke-dashoffset:-32}
+  to{stroke-dashoffset:-40}
 }
 /* flying packet dots removed — dashed flow on .net-edge.active is enough */
 .net-node .node-disc{
