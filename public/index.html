@@ -6,7 +6,7 @@
   <meta name="color-scheme" content="dark light">
   <title>WorkerLab — Theo dõi agent</title>
   <!-- System font stack only — CSP style-src 'self' (no third-party fonts) -->
-  <link rel="stylesheet" href="/style.css?v=mods19">
+  <link rel="stylesheet" href="/style.css?v=mods20">
 </head>
 <body>
 <div class="app">
@@ -144,14 +144,14 @@
       <header class="mod-head">
         <span class="mod-drag" data-i18n-title="mod_drag" title="Kéo đổi vị trí" aria-hidden="true">⋮⋮</span>
         <h2 data-i18n="net_h2">Sơ đồ</h2>
+        <button type="button" class="mod-max" data-i18n-title="mod_max" data-i18n-aria="mod_max" title="Mở full màn" aria-label="Mở full màn">⛶</button>
+      </header>
+      <div class="mod-body net-shell">
         <div class="net-zoom-ctrl" role="group" data-i18n-aria="net_zoom_aria" aria-label="Phóng to / thu nhỏ">
           <button type="button" id="netZoomOut" class="net-zoom-btn" title="Thu nhỏ" aria-label="Thu nhỏ">−</button>
           <button type="button" id="netZoomReset" class="net-zoom-btn net-zoom-label" title="Đặt lại 100%">100%</button>
           <button type="button" id="netZoomIn" class="net-zoom-btn" title="Phóng to" aria-label="Phóng to">+</button>
         </div>
-        <button type="button" class="mod-max" data-i18n-title="mod_max" data-i18n-aria="mod_max" title="Mở full màn" aria-label="Mở full màn">⛶</button>
-      </header>
-      <div class="mod-body net-shell">
         <!-- Scroll viewport; stage (legend + svg) scales together with zoom -->
         <div class="net-scroll" id="netScroll">
           <div class="net-zoom-stage" id="netZoomStage">
@@ -205,6 +205,6 @@
     <footer><span class="badge"></span><time></time></footer>
   </article>
 </template>
-<script type="module" src="/app.js?v=mods19"></script>
+<script type="module" src="/app.js?v=mods20"></script>
 </body>
 </html>

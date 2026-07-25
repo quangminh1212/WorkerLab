@@ -451,6 +451,8 @@ html[data-theme="light"] .live-dot:not(.off){box-shadow:0 0 0 2px color-mix(in s
   background:color-mix(in srgb,var(--bg-tertiary) 55%,var(--bg-secondary));
   user-select:none;
 }
+/* Screen mode: tab bar already names the page — drop redundant module chrome */
+.module-board.mode-screen .mod-head{display:none}
 .module-board.mode-layout .mod-head{cursor:grab}
 .module-board.mode-layout .mod-head:active{cursor:grabbing}
 .mod-drag{
@@ -472,15 +474,19 @@ html[data-theme="light"] .live-dot:not(.off){box-shadow:0 0 0 2px color-mix(in s
   letter-spacing:-0.01em;flex:1;min-width:0;
 }
 .mod-head .tab-count,.mod-head .panel-meta{flex-shrink:0}
-/* Zoom controls in map module header */
-.net-zoom-ctrl{
+/* Zoom controls — floating over map (header hidden in screen mode) */
+.net-shell .net-zoom-ctrl{
+  position:absolute;top:8px;right:10px;z-index:6;
   display:inline-flex;align-items:center;gap:2px;
-  margin-left:auto;flex-shrink:0;
-  padding:2px;border-radius:8px;background:var(--bg-tertiary);
+  margin:0;flex-shrink:0;
+  padding:2px;border-radius:var(--radius-md);
+  background:color-mix(in srgb,var(--bg-elevated) 92%,transparent);
+  border:1px solid var(--border-default);
+  box-shadow:var(--shadow-sm);
 }
 .net-zoom-btn{
   border:0;background:transparent;color:var(--text-secondary);
-  min-width:28px;height:26px;padding:0 6px;border-radius:6px;
+  min-width:28px;height:26px;padding:0 6px;border-radius:var(--radius-sm);
   font:12px ui-monospace,Menlo,Consolas,monospace;font-weight:600;cursor:pointer;
 }
 .net-zoom-btn:hover{background:var(--bg-selected);color:var(--text-primary)}
@@ -489,6 +495,10 @@ html[data-theme="light"] .live-dot:not(.off){box-shadow:0 0 0 2px color-mix(in s
   min-height:0;flex:1;overflow:auto;
   padding:8px 10px 10px;
   -webkit-overflow-scrolling:touch;
+}
+.module-board.mode-screen .mod-body{
+  padding:6px 4px 8px;
+  max-height:none;
 }
 .module-board.mode-screen #mod-flow .mod-body,
 .module-board.mode-screen #mod-board .mod-body,
