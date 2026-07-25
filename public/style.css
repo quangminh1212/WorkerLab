@@ -369,6 +369,66 @@ html[data-theme="light"][data-palette="aurora"]{ --statusbar-bg:#af00db; }
   background:var(--primary);color:#fff;
 }
 
+/* VS Code-style hover notes (faster / clearer than native title) */
+.has-tip[data-tip]{position:relative}
+.activitybar button.has-tip[data-tip]::after,
+.titlebar .has-tip[data-tip]::after,
+.net-zoom-ctrl .has-tip[data-tip]::after,
+.sidebar .has-tip[data-tip]::after{
+  content:attr(data-tip);
+  position:absolute;
+  z-index:200;
+  padding:4px 8px;
+  border-radius:2px;
+  background:#252526;
+  color:#cccccc;
+  border:1px solid #454545;
+  box-shadow:0 2px 8px rgba(0,0,0,.36);
+  font:12px/1.35 "Segoe UI",system-ui,sans-serif;
+  font-weight:400;
+  white-space:nowrap;
+  pointer-events:none;
+  opacity:0;
+  visibility:hidden;
+  transition:opacity .08s ease,visibility .08s ease;
+}
+html[data-theme="light"] .activitybar button.has-tip[data-tip]::after,
+html[data-theme="light"] .titlebar .has-tip[data-tip]::after,
+html[data-theme="light"] .net-zoom-ctrl .has-tip[data-tip]::after,
+html[data-theme="light"] .sidebar .has-tip[data-tip]::after{
+  background:#f3f3f3;color:#333;border-color:#cecece;
+}
+/* Activity bar: tip to the right of icon */
+.activitybar button.has-tip[data-tip]::after{
+  left:calc(100% + 10px);top:50%;transform:translateY(-50%);
+}
+/* Titlebar settings: tip below */
+.titlebar .has-tip[data-tip]::after{
+  right:0;top:calc(100% + 6px);left:auto;transform:none;
+}
+/* Zoom / generic: tip above */
+.net-zoom-ctrl .has-tip[data-tip]::after{
+  left:50%;bottom:calc(100% + 6px);top:auto;
+  transform:translateX(-50%);
+}
+.activitybar button.has-tip[data-tip]:hover::after,
+.activitybar button.has-tip[data-tip]:focus-visible::after,
+.titlebar .has-tip[data-tip]:hover::after,
+.titlebar .has-tip[data-tip]:focus-visible::after,
+.net-zoom-ctrl .has-tip[data-tip]:hover::after,
+.net-zoom-ctrl .has-tip[data-tip]:focus-visible::after,
+.sidebar .has-tip[data-tip]:hover::after,
+.sidebar .has-tip[data-tip]:focus-visible::after{
+  opacity:1;visibility:visible;
+}
+/* Mobile activity bar at bottom — tip above icons */
+@media (max-width:768px){
+  .activitybar button.has-tip[data-tip]::after{
+    left:50%;right:auto;top:auto;bottom:calc(100% + 8px);
+    transform:translateX(-50%);
+  }
+}
+
 /* Side bar */
 .sidebar{
   display:flex;flex-direction:column;gap:0;

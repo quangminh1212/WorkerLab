@@ -45,7 +45,16 @@ const MESSAGES = {
     tab_history: 'Lịch sử',
     tab_board: 'Phiên',
     tab_context: 'Tham chiếu',
+    tab_flow_tip: 'Live — luồng agent đang chạy (phím 1)',
+    tab_board_tip: 'Phiên — thẻ session / workflow (phím 2)',
+    tab_net_tip: 'Sơ đồ — mạng agent · model · tool (phím 3)',
+    tab_history_tip: 'Lịch sử — timeline gọi tool (phím 4)',
+    tab_context_tip: 'Tham chiếu — MCP · skill · rule · plugin (phím 5)',
     tab_key: 'Phím',
+    settings_tip: 'Cài đặt theme, poll, ngôn ngữ',
+    zoom_out_tip: 'Thu nhỏ sơ đồ',
+    zoom_in_tip: 'Phóng to sơ đồ',
+    zoom_reset_tip: 'Đặt lại zoom 100%',
     mod_hint: 'Tab = 1 màn · Bố cục = kéo/resize module',
     mod_drag: 'Kéo đổi vị trí',
     mod_layout: 'Bố cục',
@@ -249,7 +258,16 @@ const MESSAGES = {
     tab_history: 'History',
     tab_board: 'Sessions',
     tab_context: 'References',
+    tab_flow_tip: 'Live — running agent stream (key 1)',
+    tab_board_tip: 'Sessions — session / workflow cards (key 2)',
+    tab_net_tip: 'Map — agent · model · tool network (key 3)',
+    tab_history_tip: 'History — tool call timeline (key 4)',
+    tab_context_tip: 'References — MCP · skill · rule · plugin (key 5)',
     tab_key: 'Key',
+    settings_tip: 'Settings: theme, poll, language',
+    zoom_out_tip: 'Zoom map out',
+    zoom_in_tip: 'Zoom map in',
+    zoom_reset_tip: 'Reset zoom to 100%',
     mod_hint: 'Tab = 1 screen · Layout = drag/resize modules',
     mod_drag: 'Drag to move',
     mod_layout: 'Layout',
@@ -463,7 +481,7 @@ export function setLang(next) {
   return true;
 }
 
-/** Apply data-i18n / data-i18n-title / data-i18n-aria / data-i18n-placeholder on DOM */
+/** Apply data-i18n / data-i18n-title / data-i18n-tip / data-i18n-aria on DOM */
 export function applyDomI18n(root = document) {
   root.querySelectorAll('[data-i18n]').forEach((node) => {
     const key = node.getAttribute('data-i18n');
@@ -474,14 +492,23 @@ export function applyDomI18n(root = document) {
     } else if (node.children.length === 0) {
       node.textContent = val;
     } else {
-      const span = node.querySelector('[data-i18n-text]');
+      // Prefer dedicated text node so icons/counts are preserved (activity bar)
+      const span = node.querySelector('[data-i18n-text], .tab-label');
       if (span) span.textContent = val;
-      else node.textContent = val;
+      else if (!node.querySelector('svg, img, .ab-icon, .tab-count')) node.textContent = val;
     }
   });
   root.querySelectorAll('[data-i18n-title]').forEach((node) => {
     const key = node.getAttribute('data-i18n-title');
     if (key) node.setAttribute('title', t(key));
+  });
+  // Hover tip (CSS attr) — also mirror to title for a11y fallback
+  root.querySelectorAll('[data-i18n-tip]').forEach((node) => {
+    const key = node.getAttribute('data-i18n-tip');
+    if (!key) return;
+    const val = t(key);
+    node.setAttribute('data-tip', val);
+    if (!node.getAttribute('data-i18n-title')) node.setAttribute('title', val);
   });
   root.querySelectorAll('[data-i18n-aria]').forEach((node) => {
     const key = node.getAttribute('data-i18n-aria');
