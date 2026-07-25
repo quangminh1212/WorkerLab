@@ -267,35 +267,58 @@ function hashAngle(id) {
 function netLabel(node) {
   const raw = String(node.label || node.id || '');
   const kind = node.kind || '';
-  if (kind === 'agent') return raw.length > 14 ? `${raw.slice(0, 13)}…` : raw;
-  if (kind === 'process') return raw.length > 12 ? raw.slice(0, 12) : raw;
-  if (kind === 'model') return raw.length > 16 ? `${raw.slice(0, 15)}…` : raw;
+  if (kind === 'agent') return raw.length > 16 ? `${raw.slice(0, 15)}…` : raw;
+  if (kind === 'process') return raw.length > 14 ? raw.slice(0, 13) : raw;
+  if (kind === 'model') return raw.length > 18 ? `${raw.slice(0, 17)}…` : raw;
   // tools: drop common prefixes noise
   let t = raw
     .replace(/^run_terminal_command$/, 'terminal')
     .replace(/^search_replace$/, 'search_replace')
     .replace(/^run_terminal$/, 'terminal');
-  if (t.length > 16) t = `${t.slice(0, 15)}…`;
+  if (t.length > 14) t = `${t.slice(0, 13)}…`;
   return t;
 }
 
+/** Smooth cubic edge path between two points (horizontal flow left→right). */
+function edgePath(x1, y1, x2, y2) {
+  const dx = Math.abs(x2 - x1);
+  const c = Math.max(36, Math.min(120, dx * 0.42));
+  const midY = (y1 + y2) / 2;
+  // slight vertical bias keeps parallel edges from stacking
+  const bias = Math.sign(y2 - y1 || 1) * Math.min(18, Math.abs(y2 - y1) * 0.08);
+  return `M ${x1.toFixed(1)} ${y1.toFixed(1)} C ${(x1 + c).toFixed(1)} ${(y1 + bias).toFixed(1)}, ${(x2 - c).toFixed(1)} ${(y2 - bias).toFixed(1)}, ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+}
+
 /**
- * Monochrome SVG paths (viewBox 0 0 24 24) — single fill, no emoji color.
- * Material-style line icons for quick scan.
+ * Shared monochrome icon set (viewBox 0 0 24 24).
+ * Same paths for map nodes AND legend — always in sync.
  */
 const NET_ICON_PATHS = {
+  // person
   agent: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm0 2c-4 0-8 2-8 4v2h16v-2c0-2-4-4-8-4z',
-  model: 'M12 3 3 7.5 12 12l9-4.5L12 3zm-9 9.5L12 17l9-4.5M3 16.5 12 21l9-4.5',
+  // diamond
+  model: 'M12 2.5 21 12l-9 9.5L3 12 12 2.5z',
+  // folder
   workspace: 'M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-2z',
-  process: 'M19.14 12.94a7.1 7.1 0 0 0 .05-1l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.2 7.2 0 0 0-1.73-1L14.5 2.5a.5.5 0 0 0-.5-.5h-4a.5.5 0 0 0-.5.5l-.2 2.54a7.2 7.2 0 0 0-1.73 1l-2.39-.96a.5.5 0 0 0-.6.22L2.66 9.72a.5.5 0 0 0 .12.64L4.8 11.94a7.1 7.1 0 0 0 0 1.12L2.78 14.64a.5.5 0 0 0-.12.64l1.92 3.32c.14.24.43.34.68.22l2.39-.96c.54.42 1.12.76 1.73 1l.2 2.54c.02.28.24.5.5.5h4c.26 0 .48-.22.5-.5l.2-2.54c.61-.24 1.19-.58 1.73-1l2.39.96c.25.12.54.02.68-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z',
+  // gear (simplified)
+  process: 'M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.06-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.07 7.07 0 0 0-1.73-1l-.2-2.54A.5.5 0 0 0 14 2h-4a.5.5 0 0 0-.5.42l-.2 2.54c-.63.25-1.21.59-1.73 1l-2.39-.96a.5.5 0 0 0-.6.22L2.66 8.84a.5.5 0 0 0 .12.64l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.13.23.4.33.64.22l2.39-.96c.52.41 1.1.75 1.73 1l.2 2.54c.03.28.25.5.5.5h4c.25 0 .47-.22.5-.5l.2-2.54c.63-.25 1.21-.59 1.73-1l2.39.96c.24.11.51.01.64-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z',
+  // hexagon = tool family
+  tool: 'M12 2.2 20 7v10l-8 4.8L4 17V7l8-4.8z',
   terminal: 'M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zm2 3.5 3 2.5-3 2.5v-1.6l1.5-1-1.5-1V8.5zM11 14h6v1.5h-6V14z',
   file: 'M6 2h8l6 6v14H6V2zm8 1.5V9h5.5L14 3.5zM8 13h8v1.5H8V13zm0 3.5h8V18H8v-1.5z',
   web: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 1.5a8.5 8.5 0 0 1 0 17 8.5 8.5 0 0 1 0-17zM3.5 12h17M12 3.5c2.5 2.8 3.8 5.7 3.8 8.5S14.5 17.7 12 20.5C9.5 17.7 8.2 14.8 8.2 12S9.5 6.3 12 3.5z',
-  mcp: 'M12 2 9.5 9H2l6 4.5L5.5 21 12 16.5 18.5 21 16 13.5 22 9h-7.5L12 2z',
+  mcp: 'M12 2.2 20 7v10l-8 4.8L4 17V7l8-4.8z',
   browser: 'M3 5h18v14H3V5zm1.5 1.5v2h15v-2h-15zm0 3.5V18h15V10h-15z',
-  tool: 'M21.7 18.3l-6.2-6.2a6 6 0 1 0-3.4 3.4l6.2 6.2a1 1 0 0 0 1.4 0l2-2a1 1 0 0 0 0-1.4zM7.5 10.5a3 3 0 1 1 0-6 3 3 0 0 1 0 6z',
-  other: 'M12 2a10 10 0 1 0 .01 20.01A10 10 0 0 0 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z',
+  other: 'M12 2.2 20 7v10l-8 4.8L4 17V7l8-4.8z',
 };
+
+const NET_LEGEND_ITEMS = [
+  { kind: 'agent', label: 'Agent' },
+  { kind: 'model', label: 'Model' },
+  { kind: 'workspace', label: 'Thư mục' },
+  { kind: 'tool', label: 'Tool' },
+  { kind: 'process', label: 'Process' },
+];
 
 /** Resolve icon key from node kind / tool name. */
 function netIconKey(node) {
@@ -310,51 +333,79 @@ function netIconKey(node) {
   return 'tool';
 }
 
-/** Ensure monochrome SVG icon inside node group (replaces emoji text). */
+/** Build SVG icon group (shared for nodes + legend). */
+function makeIconSvg(kind, { size = 16, className = 'lg-svg' } = {}) {
+  const key = NET_ICON_PATHS[kind] ? kind : 'tool';
+  const svg = svgEl('svg', {
+    class: className,
+    viewBox: '0 0 24 24',
+    width: String(size),
+    height: String(size),
+    'aria-hidden': 'true',
+  });
+  const path = svgEl('path', {
+    class: 'node-icon-path',
+    d: NET_ICON_PATHS[key] || NET_ICON_PATHS.tool,
+    fill: 'currentColor',
+  });
+  svg.append(path);
+  return svg;
+}
+
+/** Ensure monochrome SVG icon inside node group — same paths as legend. */
 function syncNodeIcon(g, node, isAgent) {
   const key = netIconKey(node);
   let wrap = g.querySelector('g.node-icon-g');
   if (!wrap) {
-    // drop legacy emoji text icons
     g.querySelector('text.node-icon')?.remove();
     wrap = svgEl('g', { class: 'node-icon-g' });
     const disc = g.querySelector('circle.node-disc');
     if (disc?.nextSibling) g.insertBefore(wrap, disc.nextSibling);
     else g.append(wrap);
   }
-  const scale = isAgent ? 0.88 : 0.7;
+  // Center 24×24 icon in node (scale so glyph fits badge)
+  const scale = isAgent ? 0.78 : 0.64;
   wrap.setAttribute('transform', `translate(${(-12 * scale).toFixed(2)},${(-12 * scale).toFixed(2)}) scale(${scale})`);
   let path = wrap.querySelector('path.node-icon-path');
   if (!path) {
-    path = svgEl('path', {
-      class: 'node-icon-path',
-      fill: 'currentColor',
-    });
+    path = svgEl('path', { class: 'node-icon-path', fill: 'currentColor' });
     wrap.append(path);
   }
-  const d = NET_ICON_PATHS[key] || NET_ICON_PATHS.other;
+  const d = NET_ICON_PATHS[key] || NET_ICON_PATHS.tool;
   if (path.getAttribute('d') !== d) path.setAttribute('d', d);
   wrap.dataset.icon = key;
 }
 
+/** Legend uses identical SVG paths + kind colors as map nodes. */
+function renderNetLegend() {
+  const host = document.querySelector('.net-legend');
+  if (!host) return;
+  host.replaceChildren(...NET_LEGEND_ITEMS.map(({ kind, label }) => {
+    const item = el('span', `lg kind-${kind}`);
+    const badge = el('i', `lg-badge kind-${kind}`);
+    badge.append(makeIconSvg(kind, { size: 14, className: 'lg-svg' }));
+    item.append(badge, el('span', 'lg-text', label));
+    return item;
+  }));
+}
+
 /**
- * Scientific layered layout (left → right):
- *   Agent | Model | Workspace | Process+Tools
- * - Agents sorted: working → live → name, evenly spaced on Y
- * - Exclusive satellites share agent row Y (small lane offsets if many)
- * - Shared resources sit at average Y of linked agents
- * - Vertical collision resolve within each column
+ * Layered layout (left → right):
+ *   Agent | Model | Workspace | Process | Tools
+ * - Live/working agents fill the main band; idle agents sit in a compact rest row
+ * - Exclusive satellites align to owner agent Y (lane offsets)
+ * - Shared resources at average owner Y, then column collision resolve
  */
 function layoutNetwork(network) {
   const nodes = [...(network?.nodes || [])];
   const edges = network?.edges || [];
-  if (!nodes.length) return { placed: [], edges: [], map: new Map() };
+  if (!nodes.length) return { placed: [], edges: [], map: new Map(), cols: null };
 
   const COL = {
-    agent: 150,
-    model: 360,
-    workspace: 560,
-    process: 780,
+    agent: 120,
+    model: 320,
+    workspace: 520,
+    process: 720,
     tool: 900,
   };
   const colX = (kind) => {
@@ -362,7 +413,7 @@ function layoutNetwork(network) {
     if (kind === 'model') return COL.model;
     if (kind === 'workspace') return COL.workspace;
     if (kind === 'process') return COL.process;
-    return COL.tool; // terminal/file/web/mcp/browser/tool
+    return COL.tool;
   };
 
   const kindRank = {
@@ -370,7 +421,6 @@ function layoutNetwork(network) {
     terminal: 4, file: 5, web: 6, mcp: 7, browser: 8, tool: 9,
   };
 
-  // owners: outer → agents
   const owners = new Map();
   for (const e of edges) {
     if (!owners.has(e.to)) owners.set(e.to, []);
@@ -380,39 +430,53 @@ function layoutNetwork(network) {
   let agents = nodes.filter((n) => n.kind === 'agent');
   const others = nodes.filter((n) => n.kind !== 'agent');
 
-  // Sort agents: active work first, then alive, then label
+  const agentScore = (a) => {
+    if (ACTIVE_PHASES.has(a.phase)) return 0;
+    if (a.alive || a.processAlive) return 1;
+    return 2;
+  };
   agents = agents.slice().sort((a, b) => {
-    const aw = ACTIVE_PHASES.has(a.phase) ? 0 : 1;
-    const bw = ACTIVE_PHASES.has(b.phase) ? 0 : 1;
-    if (aw !== bw) return aw - bw;
-    const al = a.alive || a.processAlive ? 0 : 1;
-    const bl = b.alive || b.processAlive ? 0 : 1;
-    if (al !== bl) return al - bl;
+    const d = agentScore(a) - agentScore(b);
+    if (d) return d;
     return String(a.label || a.id).localeCompare(String(b.label || b.id));
   });
 
   const placed = new Map();
-  const padT = 70;
-  const padB = 500;
-  const usableH = padB - padT;
+  const padT = 78;
+  const padB = 530;
+  const restGap = 18;
+  const liveAgents = agents.filter((a) => agentScore(a) < 2);
+  const idleAgents = agents.filter((a) => agentScore(a) === 2);
 
-  // Agents: vertical stack, evenly spaced
-  if (agents.length === 1) {
-    placed.set(agents[0].id, { ...agents[0], x: COL.agent, y: (padT + padB) / 2 });
-  } else if (agents.length > 1) {
-    const gap = usableH / (agents.length - 1);
-    agents.forEach((node, i) => {
-      placed.set(node.id, { ...node, x: COL.agent, y: padT + i * gap });
+  // Live band (top), idle band (bottom compact)
+  const placeStack = (list, y0, y1) => {
+    if (!list.length) return;
+    if (list.length === 1) {
+      placed.set(list[0].id, { ...list[0], x: COL.agent, y: (y0 + y1) / 2 });
+      return;
+    }
+    const gap = (y1 - y0) / (list.length - 1);
+    list.forEach((node, i) => {
+      placed.set(node.id, { ...node, x: COL.agent, y: y0 + i * gap });
     });
+  };
+
+  if (liveAgents.length && idleAgents.length) {
+    const split = padT + (padB - padT) * 0.68;
+    placeStack(liveAgents, padT + 8, split - restGap);
+    placeStack(idleAgents, split + restGap + 8, padB - 6);
+  } else if (liveAgents.length) {
+    placeStack(liveAgents, padT + 12, padB - 12);
+  } else {
+    placeStack(idleAgents, padT + 24, padB - 24);
   }
 
-  // group exclusive satellites by owner agent
   const byOwner = new Map(agents.map((a) => [a.id, []]));
   const shared = [];
   for (const n of others) {
     const oids = owners.get(n.id) || [];
     if (oids.length <= 1) {
-      const oid = oids[0] || agents[0]?.id;
+      const oid = oids[0] || liveAgents[0]?.id || agents[0]?.id;
       if (!byOwner.has(oid)) byOwner.set(oid, []);
       byOwner.get(oid).push(n);
     } else {
@@ -422,14 +486,13 @@ function layoutNetwork(network) {
 
   const laneOffset = (index, total) => {
     if (total <= 1) return 0;
-    const step = 36;
+    const step = total > 3 ? 32 : 38;
     return (index - (total - 1) / 2) * step;
   };
 
   for (const [agentId, list] of byOwner) {
     const agent = placed.get(agentId);
     if (!agent) continue;
-    // group by column kind
     const buckets = new Map();
     for (const n of list) {
       const k = n.kind === 'model' || n.kind === 'workspace' || n.kind === 'process'
@@ -451,12 +514,10 @@ function layoutNetwork(network) {
     }
   }
 
-  // Shared nodes: average Y of owners, own column X
   shared.sort((a, b) =>
     (kindRank[a.kind] ?? 9) - (kindRank[b.kind] ?? 9)
     || String(a.id).localeCompare(String(b.id)),
   );
-  // track occupancy per column for shared stacking
   const sharedColUsed = new Map();
   for (const node of shared) {
     const oids = owners.get(node.id) || [];
@@ -472,10 +533,9 @@ function layoutNetwork(network) {
     let y = c ? sy / c : (padT + padB) / 2;
     const colKey = `${Math.round(x)}`;
     const used = sharedColUsed.get(colKey) || [];
-    // nudge if too close to another shared in same column
     let guard = 0;
-    while (guard < 12 && used.some((uy) => Math.abs(uy - y) < 40)) {
-      y += 42;
+    while (guard < 16 && used.some((uy) => Math.abs(uy - y) < 44)) {
+      y += 46;
       guard += 1;
     }
     used.push(y);
@@ -483,7 +543,7 @@ function layoutNetwork(network) {
     placed.set(node.id, { ...node, x, y });
   }
 
-  // Vertical collision resolve per column (keep X fixed)
+  // Vertical collision resolve per column
   const byCol = new Map();
   for (const p of placed.values()) {
     const key = Math.round(p.x);
@@ -492,19 +552,17 @@ function layoutNetwork(network) {
   }
   for (const list of byCol.values()) {
     list.sort((a, b) => a.y - b.y || String(a.id).localeCompare(String(b.id)));
-    const minGap = 56;
+    const minGap = list.some((n) => n.kind === 'agent') ? 72 : 58;
     for (let i = 1; i < list.length; i += 1) {
       const prev = list[i - 1];
       const cur = list[i];
       if (cur.y - prev.y < minGap) cur.y = prev.y + minGap;
     }
-    // if overflow bottom, shift whole column up
     const last = list[list.length - 1];
     if (last && last.y > padB) {
       const shift = last.y - padB;
       for (const p of list) p.y -= shift;
     }
-    // if overflow top
     const first = list[0];
     if (first && first.y < padT) {
       const shift = padT - first.y;
@@ -512,10 +570,9 @@ function layoutNetwork(network) {
     }
   }
 
-  // Clamp
   for (const p of placed.values()) {
-    p.x = Math.min(960, Math.max(40, p.x));
-    p.y = Math.min(520, Math.max(40, p.y));
+    p.x = Math.min(960, Math.max(48, p.x));
+    p.y = Math.min(548, Math.max(48, p.y));
   }
 
   const live = new Set(nodes.map((n) => n.id));
@@ -523,7 +580,13 @@ function layoutNetwork(network) {
     if (!live.has(id)) netPos.delete(id);
   }
 
-  return { placed: [...placed.values()], edges, map: placed };
+  return {
+    placed: [...placed.values()],
+    edges,
+    map: placed,
+    cols: COL,
+    hasIdleBand: liveAgents.length > 0 && idleAgents.length > 0,
+  };
 }
 
 function networkSignature(network) {
@@ -538,8 +601,8 @@ function networkSignature(network) {
 
 function renderNetwork(network) {
   if (!netSvg) return;
-  // v5: mono icons + layered column layout + flow edges
-  const sig = `layout-v5-cols|${networkSignature(network)}`;
+  // v6: unified mono icons (nodes = legend) + column layout + flow edges
+  const sig = `layout-v6-iconsync|${networkSignature(network)}`;
   if (sig === fpNet && netSvg.querySelector('g.node-icon-g path') && netSvg.querySelector('.net-edge')) return;
   fpNet = sig;
 
@@ -1204,6 +1267,7 @@ function setTab(name) {
     renderNetwork(lastNetwork);
   }
 }
+renderNetLegend();
 setTab(activeTab);
 mainTabs?.addEventListener('click', (ev) => {
   const btn = ev.target.closest('button[data-tab]');
