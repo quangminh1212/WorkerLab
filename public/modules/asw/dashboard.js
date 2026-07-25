@@ -33,6 +33,8 @@ let lastContext = state.lastContext;
 const netPos = state.netPos;
 let netFilterMode = state.netFilterMode;
 let netFocusId = state.netFocusId;
+/** Sticky solo agent for map edges — survives detail panel close (×). */
+let netSoloId = null;
 let activeTab = state.activeTab;
 let refreshBusy = state.refreshBusy;
 let fpStats = state.fpStats;
@@ -316,20 +318,43 @@ function netNeighborIds(network, focusId) {
   return out;
 }
 
+/** Resolve agent id that owns a node (agent itself or edge parent). */
+function agentIdFromNode(network, nodeId) {
+  if (!network || !nodeId) return null;
+  const nodes = network.nodes || [];
+  const n = nodes.find((x) => x.id === nodeId);
+  if (!n) return null;
+  if (n.kind === 'agent') return n.id;
+  const byId = new Map(nodes.filter((a) => a.kind === 'agent').map((a) => [a.id, a]));
+  for (const e of network.edges || []) {
+    if (e.to === nodeId && byId.has(e.from)) return e.from;
+    if (e.from === nodeId && byId.has(e.to)) return e.to;
+  }
+  if (n.ownerAgent) {
+    const match = nodes.find(
+      (a) => a.kind === 'agent' && String(a.agentId || '').toLowerCase() === String(n.ownerAgent).toLowerCase(),
+    );
+    if (match) return match.id;
+  }
+  return null;
+}
+
 /**
  * Pick the single agent whose edges/satellites are drawn.
- * Prefer requested agent (or owner of a satellite), else working → alive → any.
+ * Prefer sticky solo → requested (focus) → working → alive → any.
  */
 function resolveSoloAgentId(network, requestedId) {
   const agents = (network?.nodes || []).filter((n) => n.kind === 'agent');
   if (!agents.length) return null;
   const byId = new Map(agents.map((a) => [a.id, a]));
+
+  // Sticky pin first (kept after closing detail panel)
+  if (netSoloId && byId.has(netSoloId)) return netSoloId;
+
   if (requestedId && byId.has(requestedId)) return requestedId;
   if (requestedId) {
-    for (const e of network.edges || []) {
-      if (e.to === requestedId && byId.has(e.from)) return e.from;
-      if (e.from === requestedId && byId.has(e.to)) return e.to;
-    }
+    const owner = agentIdFromNode(network, requestedId);
+    if (owner && byId.has(owner)) return owner;
   }
   const score = (a) => {
     if (ACTIVE_PHASES.has(a.phase) && (a.alive || a.processAlive)) return 0;
@@ -520,7 +545,18 @@ function initNetDetailHost() {
 }
 
 function setNetFocus(id) {
-  netFocusId = id || null;
+  if (!id) {
+    // Close detail only — do NOT clear sticky solo agent
+    netFocusId = null;
+  } else {
+    netFocusId = id;
+    // Pin solo agent to the selected node (or its owner)
+    const owner = agentIdFromNode(lastNetwork, id);
+    if (owner) netSoloId = owner;
+    else if ((lastNetwork?.nodes || []).some((n) => n.id === id && n.kind === 'agent')) {
+      netSoloId = id;
+    }
+  }
   // force re-paint highlight without waiting for data change
   fpNet = '';
   if (lastNetwork) renderNetwork(lastNetwork);
@@ -1034,17 +1070,21 @@ function renderNetwork(network) {
   if (!netSvg) return;
   ensureNetResizeObserver();
   const filtered = filterNetwork(network, filterMode);
-  // Drop focus if node vanished after filter
+  // Drop focus / solo pin if node vanished after filter
   if (netFocusId && !(filtered.nodes || []).some((n) => n.id === netFocusId)) {
     netFocusId = null;
   }
-  // One agent at a time: only that agent's edges + satellites
-  const soloId = resolveSoloAgentId(filtered, netFocusId);
+  if (netSoloId && !(filtered.nodes || []).some((n) => n.id === netSoloId && n.kind === 'agent')) {
+    netSoloId = null;
+  }
+  // One agent at a time: sticky solo (or focus owner) — × does not reset solo
+  const soloId = resolveSoloAgentId(filtered, netFocusId || netSoloId);
+  if (soloId && !netSoloId) netSoloId = soloId;
   const view = soloAgentView(filtered, soloId) || filtered;
-  const focusKey = `${soloId || ''}|${netFocusId || ''}`;
+  const focusKey = `${soloId || ''}|${netFocusId || ''}|${netSoloId || ''}`;
   // Layout width = scroll viewport; zoom only scales CSS width (scroll when >100%)
   const shellW = netShellWidth();
-  const sig = `layout-v27-own|${shellW}|${netZoom}|${filterMode}|${focusKey}|${networkSignature(view)}`;
+  const sig = `layout-v28-solo|${shellW}|${netZoom}|${filterMode}|${focusKey}|${networkSignature(view)}`;
   // force rebuild if legacy giant nested <svg> icons still present
   const hasLegacyGiant = Boolean(netSvg.querySelector('g.node-icon-g > svg'));
   if (sig === fpNet && !hasLegacyGiant && netSvg.querySelector('g.node-icon-g .node-icon-stroke') && netSvg.querySelector('path.net-edge, line.net-edge')) return;
@@ -1334,14 +1374,14 @@ function renderNetwork(network) {
     );
   }
 
-  // Hide panel when no explicit selection (close × sets netFocusId = null)
+  // Detail only when explicitly selected (× clears detailId, keeps soloId)
   const focusNode = detailId
     ? map.get(detailId) || (view.nodes || []).find((n) => n.id === detailId) || null
     : null;
   renderNetDetail(focusNode, view);
 }
 
-/** Close map detail panel; keep solo-agent edges (auto pick). */
+/** Close map detail panel only — keep sticky solo agent (map stays on that node/agent). */
 function clearNetDetail() {
   netFocusId = null;
   if (netDetail) {
