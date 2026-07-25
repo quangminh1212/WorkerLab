@@ -99,11 +99,12 @@ function renderStats(summary) {
     working: 0,
     toolsRecent: 0,
   };
+  // type classes must NOT collide with .tools / .agent article selectors
   const cards = [
-    [t('stat_agents'), s.agentsDetected, 'agents', t('stat_agents_tip')],
-    [t('stat_sessions'), s.sessionsOpen, 'alive', t('stat_sessions_tip')],
-    [t('stat_working'), s.working, 'work', t('stat_working_tip')],
-    [t('stat_tools'), s.toolsRecent, 'tools', t('stat_tools_tip')],
+    [t('stat_agents'), s.agentsDetected, 's-agents', t('stat_agents_tip')],
+    [t('stat_sessions'), s.sessionsOpen, 's-alive', t('stat_sessions_tip')],
+    [t('stat_working'), s.working, 's-work', t('stat_working_tip')],
+    [t('stat_tools'), s.toolsRecent, 's-tools', t('stat_tools_tip')],
   ];
   const sig = stableJson(cards.map(([l, v, ty]) => [l, v, ty]));
   if (sig === fpStats && stats.children.length === cards.length) {
