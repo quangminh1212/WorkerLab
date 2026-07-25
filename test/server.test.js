@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { homedir } from 'node:os';
 import {
   ACTIVE_PHASES,
   isRunning,
@@ -13,6 +15,8 @@ import {
   assertLoopbackHost,
   sanitizeForApi,
   handleRequest,
+  isLocalFileAllowed,
+  readLocalFilePreview,
 } from '../server.js';
 
 function responseCapture() {
@@ -72,12 +76,53 @@ test('dashboard assets exist and wire API routes', async () => {
   assert.match(dash, /renderContext|lastContext/);
   assert.match(dash, /setTab|workerlab-tab|fpNet|refreshBusy/);
   assert.match(dash, /\.\.\/bsw\/|\.\.\/services\//);
+  assert.match(dash, /api\/local-file|mountFilePreview|filePathForNode/);
   assert.match(css, /data-theme="light"/);
   assert.match(css, /net-edge/);
   assert.match(css, /\.history-row|history-section|\.history\b/);
   assert.match(css, /\.context-board|ctx-chip|\.app\b|100dvh|overflow:\s*hidden/);
+  assert.match(css, /net-detail-pre/);
   // no enter-fade on poll (flicker)
   assert.match(css, /No enter-fade|animation:\s*none/);
+});
+
+test('local-file preview allowlist blocks system paths and allows .grok rules', async () => {
+  assert.equal(isLocalFileAllowed('C:\\Windows\\System32\\drivers\\etc\\hosts'), false);
+
+  const blocked = responseCapture();
+  await handleRequest(
+    { method: 'GET', url: '/api/local-file?path=C%3A%5CWindows%5Cwin.ini', headers: {} },
+    blocked.res,
+  );
+  const denied = await blocked.done;
+  assert.equal(denied.status, 403);
+
+  const agentsPath = join(homedir(), '.grok', 'AGENTS.md');
+  try {
+    const preview = await readLocalFilePreview(agentsPath);
+    assert.ok(preview.text && preview.text.length > 0);
+    assert.equal(preview.name, 'AGENTS.md');
+    assert.equal(typeof preview.bytes, 'number');
+
+    const ok = responseCapture();
+    await handleRequest(
+      { method: 'GET', url: `/api/local-file?path=${encodeURIComponent(agentsPath)}`, headers: {} },
+      ok.res,
+    );
+    const served = await ok.done;
+    assert.equal(served.status, 200);
+    const body = JSON.parse(served.body);
+    assert.ok(body.text && body.text.length > 0);
+    // sanitize must not wipe preview body (uses "text", not "content")
+    assert.notEqual(body.text, '[redacted]');
+  } catch (err) {
+    if (err?.status === 404) {
+      // machine without ~/.grok/AGENTS.md — allowlist path still accepted as under root
+      assert.equal(isLocalFileAllowed(agentsPath), true);
+      return;
+    }
+    throw err;
+  }
 });
 
 test('ACTIVE_PHASES covers dashboard vocabulary', () => {
@@ -222,7 +267,7 @@ test('enrichNetworkWithContext adds enabled MCP and skill aggregates', () => {
       skillsUser: [{ id: 'a' }],
       skillsBundled: [{ id: 'b' }],
       plugins: [],
-      rulesGlobal: [{ id: 'AGENTS.md', label: 'AGENTS.md' }],
+      rulesGlobal: [{ id: 'AGENTS.md', label: 'AGENTS.md', path: 'C:\\\\Users\\\\me\\\\.grok\\\\AGENTS.md' }],
       rulesProject: [],
     },
     hermes: { label: 'Hermes', skills: [{ id: 'h1' }] },
@@ -241,6 +286,7 @@ test('enrichNetworkWithContext adds enabled MCP and skill aggregates', () => {
   assert.ok(rich.nodes.some((n) => n.kind === 'skill' && (n.ownerAgent === 'grok' || /skill/i.test(n.id))));
   assert.ok(rich.edges.some((e) => e.kind === 'skill'));
   assert.ok(rich.nodes.some((n) => n.kind === 'rule'));
+  assert.ok(rich.nodes.some((n) => n.kind === 'rule' && n.filePath));
   assert.ok(rich.edges.some((e) => e.kind === 'rule' || e.kind === 'mcp'));
   assert.ok(rich.edges.some((e) => e.kind === 'mcp'));
   // Hermes skills linked to hermes, not mixed as anonymous "Skills xN"

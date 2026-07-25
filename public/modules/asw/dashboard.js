@@ -530,14 +530,98 @@ function inventoryForNode(node) {
   return [];
 }
 
-function appendChipList(parent, title, items, kindClass) {
+/** Resolve filesystem path for rule/plugin/skill nodes (or single inventory item). */
+function filePathForNode(node, items = []) {
+  if (node?.filePath) return String(node.filePath);
+  if (items.length === 1 && items[0]?.path) return String(items[0].path);
+  if (node?.kind === 'plugin' && typeof node.detail === 'string' && /[\\/]/.test(node.detail)) {
+    return node.detail;
+  }
+  // detail often ends with "… · C:\path\file.md · …"
+  if (node?.kind === 'rule' && typeof node.detail === 'string') {
+    const m = node.detail.match(/([A-Za-z]:\\[^\s·]+|\/[^\s·]+\.(?:md|txt|json|ya?ml))/);
+    if (m) return m[1];
+  }
+  return null;
+}
+
+let filePreviewSeq = 0;
+
+/**
+ * Mount async file body under detail panel. Uses /api/local-file (allowlisted).
+ * @param {HTMLElement} parent
+ * @param {string|null} filePath
+ * @param {{ auto?: boolean, title?: string }} [opts]
+ */
+function mountFilePreview(parent, filePath, opts = {}) {
+  if (!filePath) return null;
+  const sec = el('div', 'net-detail-file');
+  const head = el('div', 'net-detail-links-h', opts.title || t('detail_file_content') || 'Nội dung file');
+  sec.append(head);
+  const meta = el('div', 'net-detail-file-meta mono', filePath);
+  sec.append(meta);
+  const pre = el('pre', 'net-detail-pre', opts.auto === false
+    ? (t('detail_file_click') || 'Chọn mục để xem nội dung')
+    : (t('detail_file_loading') || 'Đang tải…'));
+  sec.append(pre);
+  parent.append(sec);
+
+  const load = (path) => {
+    if (!path) return;
+    const seq = ++filePreviewSeq;
+    meta.textContent = path;
+    pre.textContent = t('detail_file_loading') || 'Đang tải…';
+    pre.classList.remove('is-error');
+    fetch(`/api/local-file?path=${encodeURIComponent(path)}`)
+      .then(async (r) => {
+        const data = await r.json().catch(() => ({}));
+        if (seq !== filePreviewSeq) return;
+        if (!r.ok) {
+          pre.classList.add('is-error');
+          pre.textContent = data.error || `HTTP ${r.status}`;
+          return;
+        }
+        pre.textContent = data.text ?? '';
+        if (data.truncated) {
+          const note = el('div', 'net-detail-file-note',
+            `${t('detail_file_truncated') || 'Đã cắt'} · ${data.bytes} bytes`);
+          // replace prior note
+          sec.querySelectorAll('.net-detail-file-note').forEach((n) => n.remove());
+          sec.append(note);
+        } else {
+          sec.querySelectorAll('.net-detail-file-note').forEach((n) => n.remove());
+        }
+      })
+      .catch(() => {
+        if (seq !== filePreviewSeq) return;
+        pre.classList.add('is-error');
+        pre.textContent = t('detail_file_error') || 'Không đọc được file';
+      });
+  };
+
+  if (opts.auto !== false) load(filePath);
+  return { sec, pre, meta, load };
+}
+
+function appendChipList(parent, title, items, kindClass, onItemClick) {
   if (!items?.length) return;
   const sec = el('div', 'net-detail-inventory');
   sec.append(el('div', 'net-detail-links-h', `${title} · ${items.length}`));
   const wrap = el('div', 'net-detail-inv-list');
   for (const it of items) {
     const label = typeof it === 'string' ? it : (it.label || it.id || '—');
-    const chip = el('span', `ctx-chip kind-${kindClass || 'other'}`, label);
+    const hasPath = typeof it === 'object' && it.path;
+    const chip = hasPath && onItemClick
+      ? el('button', `ctx-chip kind-${kindClass || 'other'} is-file`, label)
+      : el('span', `ctx-chip kind-${kindClass || 'other'}`, label);
+    if (chip.tagName === 'BUTTON') {
+      chip.type = 'button';
+      chip.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        onItemClick(it);
+      });
+    }
     const tip = [it.scope, it.path, it.id && it.id !== label ? it.id : null].filter(Boolean).join(' · ');
     if (tip) chip.title = tip;
     wrap.append(chip);
@@ -640,7 +724,33 @@ function renderNetDetail(node, network) {
 
   // Inventory: skills / rules / plugins / mcp lists
   const items = inventoryForNode(node);
-  appendChipList(scroll, t('detail_inventory') || 'Danh sách', items, node.kind || 'other');
+  const primaryFile = filePathForNode(node, items);
+  // Auto-load file content for rule / single-file plugin nodes
+  const autoFile = (node.kind === 'rule' || node.kind === 'plugin') ? primaryFile : null;
+  const multiFile = items.filter((it) => it && it.path).length > 1;
+  let fileHost = null;
+  if (autoFile || multiFile || (node.kind === 'skill' && items.some((it) => it.path))) {
+    fileHost = mountFilePreview(
+      scroll,
+      autoFile,
+      {
+        auto: Boolean(autoFile),
+        title: multiFile && !autoFile
+          ? (t('detail_file_pick') || 'Nội dung (chọn mục)')
+          : (t('detail_file_content') || 'Nội dung file'),
+      },
+    );
+  }
+
+  appendChipList(
+    scroll,
+    t('detail_inventory') || 'Danh sách',
+    items,
+    node.kind || 'other',
+    fileHost
+      ? (it) => { if (it?.path) fileHost.load(String(it.path)); }
+      : null,
+  );
 
   // Agent tool lists
   const cur = Array.isArray(node.currentTools) ? node.currentTools : [];

@@ -5,10 +5,11 @@
  */
 import { createServer } from 'node:http';
 import { execFile } from 'node:child_process';
-import { readFile } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import { promisify } from 'node:util';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, resolve, relative, isAbsolute, extname, basename } from 'node:path';
+import { homedir } from 'node:os';
 
 const exec = promisify(execFile);
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -216,6 +217,145 @@ function sendJson(res, status, body) {
   res.end(payload);
 }
 
+/** Max preview size for local rule/skill files shown in map detail. */
+export const MAX_LOCAL_FILE_BYTES = 96 * 1024;
+const LOCAL_FILE_EXTS = new Set([
+  '.md', '.markdown', '.txt', '.json', '.yaml', '.yml', '.toml', '.ini', '.cfg', '.rhai',
+]);
+const DIR_FALLBACK_NAMES = ['SKILL.md', 'skill.md', 'README.md', 'readme.md', 'AGENTS.md', 'rule.md'];
+
+function pathUnderRoot(fileAbs, rootAbs) {
+  const rel = relative(rootAbs, fileAbs);
+  return Boolean(rel) && !rel.startsWith('..') && !isAbsolute(rel);
+}
+
+/** Fixed roots for local agent config (loopback dashboard only). */
+export function localFileRoots() {
+  const home = homedir();
+  const roots = [
+    join(home, '.grok'),
+    join(home, '.agent'),
+    join(home, 'AppData', 'Local', 'hermes'),
+    process.env.HERMES_HOME,
+    process.env.GROK_HOME,
+    process.env.WORKERLAB_FILE_ROOT,
+  ].filter(Boolean);
+  return [...new Set(roots.map((p) => resolve(p)))];
+}
+
+function collectPathsFromContext(ctx, out = new Set()) {
+  if (!ctx || typeof ctx !== 'object') return out;
+  if (Array.isArray(ctx)) {
+    for (const item of ctx) collectPathsFromContext(item, out);
+    return out;
+  }
+  if (typeof ctx.path === 'string' && ctx.path) out.add(resolve(ctx.path));
+  for (const v of Object.values(ctx)) {
+    if (v && typeof v === 'object') collectPathsFromContext(v, out);
+  }
+  return out;
+}
+
+export function isLocalFileAllowed(absPath, contextPaths = null) {
+  const abs = resolve(absPath);
+  for (const root of localFileRoots()) {
+    if (abs === root || pathUnderRoot(abs, root)) return true;
+  }
+  if (contextPaths) {
+    for (const p of contextPaths) {
+      if (abs === p || pathUnderRoot(abs, p) || pathUnderRoot(p, abs)) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Read a local text config file (or skill dir → SKILL.md) for map detail preview.
+ * @param {string} rawPath
+ * @param {{ context?: object|null }} [opts]
+ * @returns {Promise<{ name: string, path: string, bytes: number, truncated: boolean, text: string }>}
+ */
+export async function readLocalFilePreview(rawPath, { context = null } = {}) {
+  if (!rawPath || typeof rawPath !== 'string') {
+    const err = new Error('path required');
+    err.status = 400;
+    throw err;
+  }
+  if (rawPath.includes('\0') || rawPath.length > 1024) {
+    const err = new Error('Invalid path');
+    err.status = 400;
+    throw err;
+  }
+  let abs = resolve(rawPath);
+  const ctxPaths = context ? collectPathsFromContext(context) : null;
+  if (!isLocalFileAllowed(abs, ctxPaths)) {
+    const err = new Error('Path not allowed');
+    err.status = 403;
+    throw err;
+  }
+
+  let st;
+  try {
+    st = await stat(abs);
+  } catch {
+    const err = new Error('File not found');
+    err.status = 404;
+    throw err;
+  }
+
+  if (st.isDirectory()) {
+    let found = null;
+    for (const name of DIR_FALLBACK_NAMES) {
+      const cand = join(abs, name);
+      try {
+        const cs = await stat(cand);
+        if (cs.isFile()) {
+          found = { abs: cand, st: cs };
+          break;
+        }
+      } catch {
+        /* try next */
+      }
+    }
+    if (!found) {
+      const err = new Error('No readable file in directory');
+      err.status = 404;
+      throw err;
+    }
+    abs = found.abs;
+    st = found.st;
+    if (!isLocalFileAllowed(abs, ctxPaths)) {
+      const err = new Error('Path not allowed');
+      err.status = 403;
+      throw err;
+    }
+  }
+
+  const ext = extname(abs).toLowerCase();
+  if (!LOCAL_FILE_EXTS.has(ext)) {
+    const err = new Error('Unsupported file type');
+    err.status = 415;
+    throw err;
+  }
+
+  const buf = await readFile(abs);
+  const truncated = buf.length > MAX_LOCAL_FILE_BYTES;
+  const slice = truncated ? buf.subarray(0, MAX_LOCAL_FILE_BYTES) : buf;
+  if (slice.includes(0)) {
+    const err = new Error('Binary file');
+    err.status = 415;
+    throw err;
+  }
+  // Use key "text" (not "content") — sanitizeForApi redacts content
+  return {
+    name: basename(abs),
+    path: abs,
+    bytes: st.size,
+    truncated,
+    text: slice.toString('utf8').replace(/^\uFEFF/, ''),
+  };
+}
+
 async function serveStatic(res, name) {
   if (!isStaticAllowed(name)) {
     sendJson(res, 404, { error: 'Not found' });
@@ -325,6 +465,24 @@ export async function handleRequest(req, res) {
         /* optional */
       }
       return sendJson(res, 200, network);
+    }
+
+    // Local rule/skill file preview for map detail (loopback + allowlist only)
+    if (req.method === 'GET' && path === '/api/local-file') {
+      const filePath = url.searchParams.get('path') || '';
+      let context = null;
+      try {
+        context = await getContext({ force: false });
+      } catch {
+        /* roots still apply without context */
+      }
+      try {
+        const preview = await readLocalFilePreview(filePath, { context });
+        return sendJson(res, 200, preview);
+      } catch (err) {
+        const status = Number(err?.status) || 500;
+        return sendJson(res, status, { error: err?.message || 'Read failed' });
+      }
     }
 
     if (req.method !== 'GET' && req.method !== 'HEAD') {

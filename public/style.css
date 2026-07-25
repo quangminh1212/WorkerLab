@@ -927,6 +927,29 @@ html:not([data-theme="light"]) .net-filters button.active{
   display:flex;flex-wrap:wrap;gap:6px;max-height:min(320px,42vh);overflow:auto;padding:4px 0;
 }
 .net-detail-inv-list .ctx-chip{font-size:12px;max-width:100%}
+.net-detail-inv-list .ctx-chip.is-file{
+  cursor:pointer;border:1px solid var(--border-default);
+  background:var(--bg-tertiary);font:inherit;color:inherit;
+}
+.net-detail-inv-list .ctx-chip.is-file:hover{
+  background:var(--bg-selected);border-color:var(--border-strong);
+}
+.net-detail-file{margin-top:14px}
+.net-detail-file-meta{
+  font-size:11px;color:var(--text-tertiary);margin:4px 0 8px;
+  word-break:break-all;
+}
+.net-detail-pre{
+  margin:0;padding:12px 14px;border-radius:10px;
+  background:var(--bg-tertiary);border:1px solid var(--border-subtle);
+  color:var(--text-primary);font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  white-space:pre-wrap;word-break:break-word;overflow:auto;
+  max-height:min(42vh,420px);
+}
+.net-detail-pre.is-error{color:var(--danger, #f07178)}
+.net-detail-file-note{
+  margin-top:6px;font-size:11px;color:var(--text-tertiary);
+}
 .net-link-chip{
   border:1px solid var(--border-default);background:var(--bg-tertiary);color:var(--text-primary);
   border-radius:999px;padding:3px 9px;font:11px ui-monospace,SFMono-Regular,Menlo,monospace;

@@ -405,6 +405,7 @@ export function enrichNetworkWithContext(network, context) {
           detail: [ownerLabel, s.scope, s.path, extraDetail].filter(Boolean).join(' · '),
           ownerAgent: agentKey,
           ownerLabel,
+          filePath: s.path || null,
           items: [{ id: s.id || raw, label: raw, scope: s.scope || null, path: s.path || null }],
           count: 1,
           active: false,
@@ -452,6 +453,7 @@ export function enrichNetworkWithContext(network, context) {
           detail: p.source || p.label || 'plugin',
           ownerAgent: hermesAnchor ? 'hermes' : 'grok',
           ownerLabel: (hermesAnchor || grokAnchor).label,
+          filePath: p.path || (typeof p.source === 'string' && /[\\/]/.test(p.source) ? p.source : null),
           active: false,
         });
         link((hermesAnchor || grokAnchor).id, id, 'plugin', false);
