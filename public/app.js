@@ -615,36 +615,119 @@ function networkSignature(network) {
   return stableJson({ nodes, edges });
 }
 
+function ensureNetChrome(cols) {
+  let chrome = netSvg.querySelector('g.net-chrome');
+  if (!chrome) {
+    chrome = svgEl('g', { class: 'net-chrome' });
+    netSvg.insertBefore(chrome, netSvg.firstChild);
+  }
+  while (chrome.firstChild) chrome.removeChild(chrome.firstChild);
+
+  const defs = netSvg.querySelector('defs.net-defs') || svgEl('defs', { class: 'net-defs' });
+  if (!defs.parentNode) netSvg.insertBefore(defs, netSvg.firstChild);
+  if (!defs.querySelector('#net-soft-shadow')) {
+    const f = svgEl('filter', {
+      id: 'net-soft-shadow',
+      x: '-40%',
+      y: '-40%',
+      width: '180%',
+      height: '180%',
+    });
+    f.append(svgEl('feDropShadow', {
+      dx: '0',
+      dy: '1.5',
+      stdDeviation: '2.2',
+      'flood-color': '#000',
+      'flood-opacity': '0.35',
+    }));
+    defs.append(f);
+  }
+
+  const bands = [
+    { key: 'agent', label: 'AGENT', x: cols.agent },
+    { key: 'model', label: 'MODEL', x: cols.model },
+    { key: 'workspace', label: 'FOLDER', x: cols.workspace },
+    { key: 'process', label: 'PROCESS', x: cols.process },
+    { key: 'tool', label: 'TOOL', x: cols.tool },
+  ];
+  for (const b of bands) {
+    chrome.append(svgEl('rect', {
+      x: b.x - 52,
+      y: 18,
+      width: 104,
+      height: 540,
+      rx: 18,
+      class: 'net-col-band band-' + b.key,
+    }));
+    const label = svgEl('text', {
+      x: b.x,
+      y: 40,
+      'text-anchor': 'middle',
+      class: 'net-col-label lab-' + b.key,
+    });
+    label.textContent = b.label;
+    chrome.append(label);
+  }
+  return chrome;
+}
+
+function upsertEdgePath(layer, key, d, cls) {
+  let el = null;
+  for (const node of layer.querySelectorAll('path[data-key]')) {
+    if (node.dataset.key === key) {
+      el = node;
+      break;
+    }
+  }
+  if (!el) {
+    el = svgEl('path', { d: d, class: cls, fill: 'none' });
+    el.dataset.key = key;
+    layer.append(el);
+  } else {
+    el.setAttribute('d', d);
+    if (el.getAttribute('class') !== cls) el.setAttribute('class', cls);
+  }
+  return el;
+}
+
 function renderNetwork(network) {
   if (!netSvg) return;
-  // v6: unified mono icons (nodes = legend) + column layout + flow edges
-  const sig = `layout-v6-iconsync|${networkSignature(network)}`;
-  if (sig === fpNet && netSvg.querySelector('g.node-icon-g path') && netSvg.querySelector('.net-edge')) return;
+  const sig = 'layout-v7-curve|' + networkSignature(network);
+  if (sig === fpNet && netSvg.querySelector('g.node-icon-g path') && netSvg.querySelector('path.net-edge')) return;
   fpNet = sig;
 
-  const { placed, edges, map } = layoutNetwork(network);
+  const laid = layoutNetwork(network);
+  const placed = laid.placed;
+  const edges = laid.edges;
+  const map = laid.map;
+  const COL = laid.cols || {
+    agent: 120,
+    model: 320,
+    workspace: 520,
+    process: 720,
+    tool: 900,
+  };
 
-  // Patch in place when structure matches
   let edgeLayer = netSvg.querySelector('g.net-edges');
   let nodeLayer = netSvg.querySelector('g.net-nodes');
-  let hub = netSvg.querySelector('circle.net-hub');
   let empty = netSvg.querySelector('text.net-empty');
 
   if (!placed.length) {
     if (!empty) {
       while (netSvg.firstChild) netSvg.removeChild(netSvg.firstChild);
-      empty = svgEl('text', { x: 500, y: 280, 'text-anchor': 'middle', class: 'net-empty' });
-      empty.textContent = 'Chưa có agent để vẽ sơ đồ · mở phiên Grok/Hermes';
+      empty = svgEl('text', { x: 500, y: 300, 'text-anchor': 'middle', class: 'net-empty' });
+      empty.textContent = 'Chua co agent - mo phien Grok/Hermes';
       netSvg.append(empty);
     }
     return;
   }
   if (empty) empty.remove();
+  const hub = netSvg.querySelector('circle.net-hub');
+  if (hub) hub.remove();
+  for (const line of [...netSvg.querySelectorAll('g.net-edges line')]) line.remove();
 
-  if (!hub) {
-    hub = svgEl('circle', { cx: 500, cy: 280, r: 8, class: 'net-hub' });
-    netSvg.append(hub);
-  }
+  ensureNetChrome(COL);
+
   if (!edgeLayer) {
     edgeLayer = svgEl('g', { class: 'net-edges' });
     netSvg.append(edgeLayer);
@@ -654,102 +737,68 @@ function renderNetwork(network) {
     netSvg.append(nodeLayer);
   }
 
-  // Edges: dim solid | active dashed + glow + packet animation
-  const edgeKey = (e) => `${e.from}=>${e.to}`;
+  const edgeKey = function (e) {
+    return e.from + '=>' + e.to;
+  };
   const liveEdgeKeys = new Set();
+  const sortedEdges = edges.slice().sort(function (a, b) {
+    return Number(Boolean(a.active)) - Number(Boolean(b.active));
+  });
 
-  for (const e of edges) {
+  for (const e of sortedEdges) {
     const a = map.get(e.from);
     const b = map.get(e.to);
     if (!a || !b) continue;
     const key = edgeKey(e);
     const kind = e.kind || 'tool';
     const active = Boolean(e.active);
+    const d = edgePath(a.x, a.y, b.x, b.y);
     liveEdgeKeys.add(key);
-    if (active) {
-      liveEdgeKeys.add(`${key}:base`);
-      liveEdgeKeys.add(`${key}:packet`);
-    }
 
     if (active) {
-      let base = null;
-      let line = null;
-      for (const eln of edgeLayer.querySelectorAll('line[data-key]')) {
-        if (eln.dataset.key === `${key}:base`) base = eln;
-        if (eln.dataset.key === key) line = eln;
-      }
-      const baseCls = `net-edge active-base kind-${kind}`;
-      if (!base) {
-        base = svgEl('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, class: baseCls });
-        base.dataset.key = `${key}:base`;
-        edgeLayer.append(base);
-      } else {
-        base.setAttribute('x1', a.x);
-        base.setAttribute('y1', a.y);
-        base.setAttribute('x2', b.x);
-        base.setAttribute('y2', b.y);
-        if (base.getAttribute('class') !== baseCls) base.setAttribute('class', baseCls);
-      }
-      const cls = `net-edge active kind-${kind}`;
-      if (!line) {
-        line = svgEl('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, class: cls });
-        line.dataset.key = key;
-        edgeLayer.append(line);
-      } else {
-        line.setAttribute('x1', a.x);
-        line.setAttribute('y1', a.y);
-        line.setAttribute('x2', b.x);
-        line.setAttribute('y2', b.y);
-        if (line.getAttribute('class') !== cls) line.setAttribute('class', cls);
-      }
+      liveEdgeKeys.add(key + ':base');
+      liveEdgeKeys.add(key + ':packet');
+      upsertEdgePath(edgeLayer, key + ':base', d, 'net-edge active-base kind-' + kind);
+      upsertEdgePath(edgeLayer, key, d, 'net-edge active kind-' + kind);
 
       let packet = null;
       for (const eln of edgeLayer.querySelectorAll('circle[data-key]')) {
-        if (eln.dataset.key === `${key}:packet`) { packet = eln; break; }
+        if (eln.dataset.key === key + ':packet') {
+          packet = eln;
+          break;
+        }
       }
       if (!packet) {
-        packet = svgEl('circle', { r: 3.5, class: `net-packet kind-${kind}` });
-        packet.dataset.key = `${key}:packet`;
+        packet = svgEl('circle', { r: 3.8, class: 'net-packet kind-' + kind });
+        packet.dataset.key = key + ':packet';
         edgeLayer.append(packet);
-      } else if (packet.getAttribute('class') !== `net-packet kind-${kind}`) {
-        packet.setAttribute('class', `net-packet kind-${kind}`);
+      } else if (packet.getAttribute('class') !== 'net-packet kind-' + kind) {
+        packet.setAttribute('class', 'net-packet kind-' + kind);
       }
-      const pathD = `M ${a.x} ${a.y} L ${b.x} ${b.y}`;
-      if (packet.dataset.path !== pathD) {
-        packet.dataset.path = pathD;
+      if (packet.dataset.path !== d) {
+        packet.dataset.path = d;
         while (packet.firstChild) packet.removeChild(packet.firstChild);
         packet.setAttribute('cx', a.x);
         packet.setAttribute('cy', a.y);
         const anim = svgEl('animateMotion', {
-          dur: '1.1s',
+          dur: '1.25s',
           repeatCount: 'indefinite',
-          path: pathD,
+          path: d,
         });
         packet.append(anim);
         if (typeof anim.beginElement === 'function') {
-          try { anim.beginElement(); } catch { /* ignore */ }
+          try {
+            anim.beginElement();
+          } catch (err) {
+            /* ignore */
+          }
         }
       }
     } else {
       for (const eln of [...edgeLayer.querySelectorAll('[data-key]')]) {
-        if (eln.dataset.key === `${key}:base` || eln.dataset.key === `${key}:packet`) eln.remove();
+        if (eln.dataset.key === key + ':base' || eln.dataset.key === key + ':packet') eln.remove();
       }
-      let line = null;
-      for (const eln of edgeLayer.querySelectorAll('line[data-key]')) {
-        if (eln.dataset.key === key) { line = eln; break; }
-      }
-      const cls = `net-edge dim kind-${kind}`;
-      if (!line) {
-        line = svgEl('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, class: cls });
-        line.dataset.key = key;
-        edgeLayer.append(line);
-      } else {
-        line.setAttribute('x1', a.x);
-        line.setAttribute('y1', a.y);
-        line.setAttribute('x2', b.x);
-        line.setAttribute('y2', b.y);
-        if (line.getAttribute('class') !== cls) line.setAttribute('class', cls);
-      }
+      upsertEdgePath(edgeLayer, key, d, 'net-edge dim kind-' + kind);
     }
   }
 
@@ -757,74 +806,72 @@ function renderNetwork(network) {
     if (!liveEdgeKeys.has(eln.dataset.key)) eln.remove();
   }
 
-  // Nodes
   const existingNodes = new Map();
   for (const g of [...nodeLayer.querySelectorAll('g.net-node')]) {
     existingNodes.set(g.dataset.id, g);
   }
-  for (const [id, g] of existingNodes) {
-    if (!map.has(id)) g.remove();
+  for (const pair of existingNodes) {
+    if (!map.has(pair[0])) pair[1].remove();
   }
+
   for (const n of placed) {
     const isAgent = n.kind === 'agent';
-    const r = isAgent ? 24 : 18;
-    const hot = n.alive || n.active || n.processAlive;
-    const cls = `net-node kind-${n.kind || 'tool'} ${hot ? 'hot' : 'cool'} phase-${n.phase || ''}`;
+    const r = isAgent ? 26 : 19;
+    const hot = n.alive || n.active || n.processAlive || ACTIVE_PHASES.has(n.phase);
+    const idle = isAgent && !hot && (n.phase === 'idle' || !n.alive);
+    const clsParts = ['net-node', 'kind-' + (n.kind || 'tool'), hot ? 'hot' : 'cool'];
+    if (idle) clsParts.push('idle');
+    if (n.phase) clsParts.push('phase-' + n.phase);
+    const cls = clsParts.join(' ');
     let g = existingNodes.get(n.id);
     if (!g) {
-      g = svgEl('g', { class: cls, transform: `translate(${n.x},${n.y})` });
-      g.dataset.id = n.id;
-      g.append(svgEl('circle', { r, class: 'node-disc' }));
-      g.append(svgEl('g', { class: 'node-icon-g' }));
-      const label = svgEl('text', {
-        y: r + 14,
-        'text-anchor': 'middle',
-        class: 'node-label',
+      g = svgEl('g', {
+        class: cls,
+        transform: 'translate(' + n.x + ',' + n.y + ')',
       });
-      g.append(label);
+      g.dataset.id = n.id;
+      g.setAttribute('filter', 'url(#net-soft-shadow)');
+      g.append(svgEl('circle', { r: r, class: 'node-disc' }));
+      g.append(svgEl('g', { class: 'node-icon-g' }));
+      g.append(svgEl('text', { y: r + 15, 'text-anchor': 'middle', class: 'node-label' }));
       if (isAgent) {
-        const sub = svgEl('text', {
-          y: r + 26,
-          'text-anchor': 'middle',
-          class: 'node-sub',
-        });
-        g.append(sub);
+        g.append(svgEl('text', { y: r + 28, 'text-anchor': 'middle', class: 'node-sub' }));
       }
       g.append(svgEl('title'));
       nodeLayer.append(g);
     } else {
-      g.setAttribute('transform', `translate(${n.x},${n.y})`);
+      g.setAttribute('transform', 'translate(' + n.x + ',' + n.y + ')');
       if (g.getAttribute('class') !== cls) g.setAttribute('class', cls);
-      g.querySelector('text.node-icon')?.remove();
+      if (!g.getAttribute('filter')) g.setAttribute('filter', 'url(#net-soft-shadow)');
+      const legacy = g.querySelector('text.node-icon');
+      if (legacy) legacy.remove();
       if (isAgent && !g.querySelector('text.node-sub')) {
-        const sub = svgEl('text', {
-          y: r + 26,
-          'text-anchor': 'middle',
-          class: 'node-sub',
-        });
-        g.append(sub);
+        g.append(svgEl('text', { y: r + 28, 'text-anchor': 'middle', class: 'node-sub' }));
       }
     }
 
-    // pulse ring for live agents only
     let pulse = g.querySelector('circle.node-pulse');
-    const wantPulse = isAgent && (n.alive || ACTIVE_PHASES.has(n.phase));
+    const wantPulse = isAgent && hot;
     if (wantPulse && !pulse) {
-      pulse = svgEl('circle', { r: r + 7, class: 'node-pulse' });
+      pulse = svgEl('circle', { r: r + 8, class: 'node-pulse' });
       g.insertBefore(pulse, g.querySelector('.node-disc') || g.firstChild);
     } else if (!wantPulse && pulse) {
       pulse.remove();
     } else if (pulse) {
-      pulse.setAttribute('r', String(r + 7));
+      pulse.setAttribute('r', String(r + 8));
     }
 
     const disc = g.querySelector('circle.node-disc');
     if (disc) disc.setAttribute('r', String(r));
+    const label = g.querySelector('text.node-label');
+    if (label) label.setAttribute('y', String(r + 15));
+    const sub = g.querySelector('text.node-sub');
+    if (sub) sub.setAttribute('y', String(r + 28));
 
     syncNodeIcon(g, n, isAgent);
-    setText(g.querySelector('text.node-label'), netLabel(n));
+    setText(label, netLabel(n));
     if (isAgent) {
-      setText(g.querySelector('text.node-sub'), (phaseLabels[n.phase] || n.phase || '').slice(0, 12));
+      setText(sub, (phaseLabels[n.phase] || n.phase || '').slice(0, 14));
     }
     setText(
       g.querySelector('title'),

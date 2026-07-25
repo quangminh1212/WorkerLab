@@ -213,38 +213,45 @@ body{
   box-shadow:var(--shadow);
 }
 
-/* Spider network */
-.net-shell{padding:8px;overflow:hidden;display:flex;align-items:center;justify-content:center;position:relative}
-.net-svg{width:100%;height:100%;min-height:0;max-height:100%;display:block}
-/* subtle column guides for scientific layout */
-.net-shell::before{
-  content:'';position:absolute;inset:12px 8% 28px;pointer-events:none;opacity:.06;
-  background:
-    linear-gradient(90deg,var(--primary) 0 1px,transparent 1px) 14% 0/1px 100% no-repeat,
-    linear-gradient(90deg,var(--info) 0 1px,transparent 1px) 36% 0/1px 100% no-repeat,
-    linear-gradient(90deg,var(--warning) 0 1px,transparent 1px) 56% 0/1px 100% no-repeat,
-    linear-gradient(90deg,var(--success) 0 1px,transparent 1px) 80% 0/1px 100% no-repeat;
-  z-index:0;
+/* Network graph — layered columns, curved active edges */
+.net-shell{
+  padding:6px 8px 10px;overflow:hidden;display:flex;align-items:stretch;justify-content:center;
+  position:relative;background:
+    radial-gradient(1200px 500px at 50% -10%, color-mix(in srgb,var(--primary) 8%,transparent), transparent 60%),
+    var(--bg-secondary);
+  border:1px solid var(--border-subtle);border-radius:var(--radius-lg);
 }
-.net-svg{position:relative;z-index:1}
-.net-hub{fill:var(--primary);opacity:0;pointer-events:none}
+.net-svg{width:100%;height:100%;min-height:0;max-height:100%;display:block;position:relative;z-index:1}
+.net-col-band{fill:color-mix(in srgb,var(--bg-tertiary) 55%,transparent);stroke:none;opacity:.55}
+.net-col-band.band-agent{fill:color-mix(in srgb,var(--primary) 7%,transparent)}
+.net-col-band.band-model{fill:color-mix(in srgb,var(--info) 7%,transparent)}
+.net-col-band.band-workspace{fill:color-mix(in srgb,var(--warning) 7%,transparent)}
+.net-col-band.band-process{fill:color-mix(in srgb,var(--success) 7%,transparent)}
+.net-col-band.band-tool{fill:color-mix(in srgb,var(--accent) 6%,transparent)}
+.net-col-label{
+  fill:var(--text-tertiary);font-size:10px;font-weight:700;letter-spacing:.08em;
+  font-family:inherit;opacity:.9;
+}
+.net-col-label.lab-agent{fill:var(--primary)}
+.net-col-label.lab-model{fill:var(--info)}
+.net-col-label.lab-workspace{fill:var(--warning)}
+.net-col-label.lab-process{fill:var(--success)}
+.net-col-label.lab-tool{fill:var(--accent)}
+.net-hub{display:none}
 .net-empty{fill:var(--text-secondary);font-size:15px;font-weight:500}
-/* inactive link */
 .net-edge{
-  stroke:var(--border-default);stroke-width:1.1;opacity:.22;
+  stroke:var(--border-default);stroke-width:1.15;opacity:.18;
   stroke-linecap:round;fill:none;
 }
-.net-edge.dim{stroke:var(--border-default);opacity:.16;stroke-dasharray:none}
-/* base glow under active link */
+.net-edge.dim{stroke:var(--border-strong);opacity:.14;stroke-dasharray:none}
 .net-edge.active-base{
-  stroke:var(--primary);stroke-width:3.2;opacity:.22;
-  stroke-linecap:round;fill:none;filter:blur(0.5px);
+  stroke:var(--primary);stroke-width:5;opacity:.18;
+  stroke-linecap:round;fill:none;
 }
-/* dashed “packet” line — animated dashoffset = đang truyền */
 .net-edge.active{
-  stroke:var(--primary);stroke-width:2.2;opacity:.95;
-  stroke-linecap:round;stroke-dasharray:10 8;
-  animation:edge-flow .75s linear infinite;
+  stroke:var(--primary);stroke-width:2.15;opacity:.98;
+  stroke-linecap:round;stroke-dasharray:9 7;
+  animation:edge-flow .7s linear infinite;
 }
 .net-edge.active.kind-model{stroke:var(--info)}
 .net-edge.active.kind-workspace{stroke:var(--warning)}
@@ -256,36 +263,44 @@ body{
 .net-edge.active-base.kind-model{stroke:var(--info)}
 .net-edge.active-base.kind-workspace{stroke:var(--warning)}
 .net-edge.active-base.kind-process{stroke:var(--success)}
+.net-edge.active-base.kind-terminal{stroke:var(--tool-terminal)}
+.net-edge.active-base.kind-file{stroke:var(--tool-file)}
 @keyframes edge-flow{
   from{stroke-dashoffset:0}
-  to{stroke-dashoffset:-36}
+  to{stroke-dashoffset:-32}
 }
-/* moving packet dot on active links */
 .net-packet{
-  fill:var(--primary);opacity:.95;
-  filter:drop-shadow(0 0 3px color-mix(in srgb,var(--primary) 70%,transparent));
+  fill:var(--primary);opacity:.98;
+  filter:drop-shadow(0 0 4px color-mix(in srgb,var(--primary) 75%,transparent));
 }
 .net-packet.kind-model{fill:var(--info)}
 .net-packet.kind-workspace{fill:var(--warning)}
 .net-packet.kind-process{fill:var(--success)}
 .net-packet.kind-terminal{fill:var(--tool-terminal)}
 .net-packet.kind-file{fill:var(--tool-file)}
-.net-node .node-disc{fill:var(--bg-secondary);stroke:var(--border-default);stroke-width:1.5}
-.net-node.hot .node-disc{stroke:var(--primary);stroke-width:2}
-.net-node.cool .node-disc{opacity:.95}
-.net-node.kind-agent .node-disc{fill:color-mix(in srgb,var(--primary) 20%,var(--bg-secondary));stroke:var(--primary)}
-.net-node.kind-model .node-disc{fill:color-mix(in srgb,var(--info) 14%,var(--bg-secondary));stroke:var(--info)}
-.net-node.kind-workspace .node-disc{fill:color-mix(in srgb,var(--warning) 14%,var(--bg-secondary));stroke:var(--warning)}
-.net-node.kind-process .node-disc{fill:color-mix(in srgb,var(--success) 14%,var(--bg-secondary));stroke:var(--success)}
+.net-node .node-disc{
+  fill:var(--bg-elevated);stroke:var(--border-default);stroke-width:1.6;
+}
+.net-node.hot .node-disc{stroke-width:2.2}
+.net-node.cool .node-disc{opacity:.92}
+.net-node.idle{opacity:.55}
+.net-node.idle .node-label{fill:var(--text-tertiary)}
+.net-node.kind-agent .node-disc{fill:color-mix(in srgb,var(--primary) 22%,var(--bg-secondary));stroke:var(--primary)}
+.net-node.kind-model .node-disc{fill:color-mix(in srgb,var(--info) 16%,var(--bg-secondary));stroke:var(--info)}
+.net-node.kind-workspace .node-disc{fill:color-mix(in srgb,var(--warning) 16%,var(--bg-secondary));stroke:var(--warning)}
+.net-node.kind-process .node-disc{fill:color-mix(in srgb,var(--success) 16%,var(--bg-secondary));stroke:var(--success)}
 .net-node.kind-tool .node-disc,
 .net-node.kind-file .node-disc,
 .net-node.kind-terminal .node-disc,
 .net-node.kind-web .node-disc,
 .net-node.kind-mcp .node-disc,
-.net-node.kind-browser .node-disc{fill:color-mix(in srgb,var(--accent) 12%,var(--bg-secondary));stroke:var(--accent)}
-.node-pulse{fill:none;stroke:var(--primary);stroke-width:1.2;opacity:.4;animation:glow 2s ease-in-out infinite}
-/* monochrome SVG icons — nodes + legend share paths & kind colors */
+.net-node.kind-browser .node-disc{fill:color-mix(in srgb,var(--accent) 14%,var(--bg-secondary));stroke:var(--accent)}
+.net-node.hot.kind-agent .node-disc{
+  filter:drop-shadow(0 0 8px color-mix(in srgb,var(--primary) 45%,transparent));
+}
+.node-pulse{fill:none;stroke:var(--primary);stroke-width:1.35;opacity:.45;animation:glow 2s ease-in-out infinite}
 .node-icon-g{pointer-events:none;color:var(--text-primary)}
+.node-icon-path{fill:currentColor}
 .node-icon-path,.lg-svg path{fill:currentColor}
 .net-node.kind-agent .node-icon-g,.lg.kind-agent,.lg-badge.kind-agent{color:var(--primary)}
 .net-node.kind-model .node-icon-g,.lg.kind-model,.lg-badge.kind-model{color:var(--info)}
@@ -298,21 +313,20 @@ body{
 .net-node.kind-browser .node-icon-g{color:var(--tool-browser)}
 .net-node.kind-tool .node-icon-g,.net-node.kind-other .node-icon-g,
 .lg.kind-tool,.lg-badge.kind-tool{color:var(--accent)}
-.net-node.cool .node-icon-g{opacity:.9}
+.net-node.cool .node-icon-g{opacity:.88}
 .node-label{
-  fill:var(--text-primary);font-size:11px;font-weight:600;font-family:inherit;
-  paint-order:stroke fill;stroke:var(--bg-secondary);stroke-width:4px;stroke-linejoin:round;
+  fill:var(--text-primary);font-size:11.5px;font-weight:650;font-family:inherit;
+  paint-order:stroke fill;stroke:var(--bg-secondary);stroke-width:4.5px;stroke-linejoin:round;
 }
 .node-sub{
-  fill:var(--primary);font-size:9px;font-weight:700;font-family:inherit;
-  paint-order:stroke fill;stroke:var(--bg-secondary);stroke-width:3px;stroke-linejoin:round;
+  fill:var(--primary);font-size:9.5px;font-weight:700;font-family:inherit;
+  paint-order:stroke fill;stroke:var(--bg-secondary);stroke-width:3.5px;stroke-linejoin:round;
 }
-.net-node.kind-agent .node-label{font-size:12px;font-weight:700}
+.net-node.kind-agent .node-label{font-size:12.5px;font-weight:750}
 .net-node.cool .node-label{fill:var(--text-secondary)}
-/* legend = mini node badge + same SVG icon */
 .net-legend{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end;align-items:center}
 .net-legend .lg{
-  font-size:12px;color:var(--text-secondary);display:inline-flex;align-items:center;gap:7px;font-weight:500;
+  font-size:12px;color:var(--text-secondary);display:inline-flex;align-items:center;gap:7px;font-weight:550;
 }
 .lg-badge{
   width:22px;height:22px;border-radius:50%;flex-shrink:0;
