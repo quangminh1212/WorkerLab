@@ -65,10 +65,14 @@ const MIME = {
   '.css': 'text/css; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
   '.ico': 'image/x-icon',
 };
 
-const STATIC_OK = new Set(['.html', '.css', '.js', '.svg', '.ico', '.map']);
+const STATIC_OK = new Set(['.html', '.css', '.js', '.svg', '.png', '.jpg', '.jpeg', '.webp', '.ico', '.map']);
 /** @param {string} name path relative to public/ */
 function isStaticAllowed(name) {
   if (!name || name.includes('..') || name.includes('\\') || name.startsWith('/')) return false;

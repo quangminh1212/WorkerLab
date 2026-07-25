@@ -255,14 +255,13 @@ html[data-theme="light"][data-palette="aurora"]{ --statusbar-bg:#af00db; }
   display:flex;align-items:center;gap:2px;flex-shrink:0;
   -webkit-app-region:no-drag;
 }
-.brand-mark{
-  flex-shrink:0;width:16px;height:16px;border-radius:3px;
-  display:grid;place-items:center;
-  font:700 10px/1 "Segoe UI",system-ui,sans-serif;letter-spacing:-0.04em;
-  color:var(--titlebar-fg);
-  background:color-mix(in srgb,var(--titlebar-fg) 12%,transparent);
-  border:1px solid color-mix(in srgb,var(--titlebar-fg) 18%,transparent);
+/* XLab Web logo (public/images/logos/logo.png) */
+.brand-logo{
+  flex-shrink:0;display:block;
+  height:20px;width:auto;max-width:72px;
+  object-fit:contain;object-position:left center;
 }
+.brand-mark{display:none}
 .titlebar-title,.app-header .brand h1,.app-header h1{
   margin:0;font-size:12px;font-weight:400;letter-spacing:0;line-height:1;
   color:var(--titlebar-fg);white-space:nowrap;
