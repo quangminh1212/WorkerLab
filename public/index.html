@@ -6,7 +6,7 @@
   <meta name="color-scheme" content="dark light">
   <title>WorkerLab — Theo dõi agent</title>
   <!-- System font stack only — CSP style-src 'self' (no third-party fonts) -->
-  <link rel="stylesheet" href="/style.css?v=mods23">
+  <link rel="stylesheet" href="/style.css?v=mods24">
 </head>
 <body>
 <div class="app">
@@ -121,6 +121,14 @@
         <div class="sidebar-section-label" data-i18n="sidebar_metrics">METRICS</div>
         <section class="stats" id="stats" aria-live="polite"></section>
       </div>
+      <!-- Node detail dock (click map node → here) -->
+      <div class="sidebar-detail-panel" id="sidebarDetailPanel">
+        <div class="sidebar-detail-bar">
+          <span class="sidebar-section-label" data-i18n="sidebar_details">DETAILS</span>
+        </div>
+        <div id="sidebarDetailEmpty" class="sidebar-detail-empty" data-i18n="sidebar_detail_empty">Chọn một node trên sơ đồ</div>
+        <aside id="netDetail" class="net-detail net-detail-sidebar" hidden aria-live="polite"></aside>
+      </div>
     </aside>
 
     <!-- Editor area -->
@@ -175,10 +183,6 @@
             <div class="net-legend" id="netLegend" role="list" data-i18n-aria="net_svg_aria" aria-label="Sơ đồ"></div>
             <svg id="net" class="net-svg" viewBox="0 0 1100 560" preserveAspectRatio="xMinYMin meet" role="img" data-i18n-aria="net_svg_aria" aria-label="Sơ đồ"></svg>
           </div>
-        </div>
-        <div id="netDetailHost" class="net-detail-host" hidden>
-          <button type="button" class="net-detail-backdrop" id="netDetailBackdrop" aria-label="Đóng"></button>
-          <aside id="netDetail" class="net-detail" role="dialog" aria-modal="true" aria-live="polite"></aside>
         </div>
       </div>
       <i class="mod-resize" aria-hidden="true" title="Đổi kích thước"></i>
@@ -239,6 +243,6 @@
     <footer><span class="badge"></span><time></time></footer>
   </article>
 </template>
-<script type="module" src="/app.js?v=mods23"></script>
+<script type="module" src="/app.js?v=mods24"></script>
 </body>
 </html>

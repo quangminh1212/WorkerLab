@@ -395,35 +395,18 @@ function soloAgentView(network, soloId) {
 }
 
 /** @type {'normal'|'expanded'|'collapsed'} */
-let netDetailSize = 'normal';
-
-function netDetailHost() {
-  return document.getElementById('netDetailHost');
+function sidebarDetailEmptyEl() {
+  return document.getElementById('sidebarDetailEmpty');
 }
 
-function applyNetDetailSize() {
-  if (!netDetail) return;
-  netDetail.classList.toggle('is-expanded', netDetailSize === 'expanded');
-  netDetail.classList.toggle('is-collapsed', netDetailSize === 'collapsed');
-  const btn = netDetail.querySelector('.net-detail-size');
-  if (btn) {
-    const next = netDetailSize === 'normal' ? 'expand' : netDetailSize === 'expanded' ? 'collapse' : 'restore';
-    btn.textContent = next === 'expand' ? '⛶' : next === 'collapse' ? '▬' : '❐';
-    btn.title = next === 'expand'
-      ? (t('detail_expand') || 'Phóng to')
-      : next === 'collapse'
-        ? (t('detail_collapse') || 'Thu gọn')
-        : (t('detail_restore') || 'Khôi phục');
-  }
-}
-
-function cycleNetDetailSize() {
-  netDetailSize = netDetailSize === 'normal'
-    ? 'expanded'
-    : netDetailSize === 'expanded'
-      ? 'collapsed'
-      : 'normal';
-  applyNetDetailSize();
+function setSidebarDetailOpen(open) {
+  const empty = sidebarDetailEmptyEl();
+  const panel = document.getElementById('sidebarDetailPanel');
+  const side = document.getElementById('sidebar');
+  if (empty) empty.hidden = Boolean(open);
+  if (panel) panel.classList.toggle('has-detail', Boolean(open));
+  if (side) side.classList.toggle('detail-open', Boolean(open));
+  if (netDetail) netDetail.hidden = !open;
 }
 
 function yesNoLabel(v) {
@@ -723,15 +706,12 @@ function appendChipList(parent, title, items, kindClass, onItemClick) {
 
 function renderNetDetail(node, network) {
   if (!netDetail) return;
-  const host = netDetailHost();
   if (!node) {
-    if (host) host.hidden = true;
-    netDetail.hidden = true;
     netDetail.replaceChildren();
+    setSidebarDetailOpen(false);
     return;
   }
-  if (host) host.hidden = false;
-  netDetail.hidden = false;
+  setSidebarDetailOpen(true);
 
   // Full payload: map node + live agents + context fallbacks
   node = enrichNodeFromContext(enrichNodeFromAgents(node));
@@ -784,14 +764,6 @@ function renderNetDetail(node, network) {
   const head = el('div', 'net-detail-head');
   head.append(el('strong', '', `${kind}${node.label ? ` · ${node.label}` : ''}`));
   const actions = el('div', 'net-detail-actions');
-  const sizeBtn = el('button', 'net-detail-size', '⛶');
-  sizeBtn.type = 'button';
-  sizeBtn.title = t('detail_expand') || 'Phóng to';
-  sizeBtn.addEventListener('click', (ev) => {
-    ev.preventDefault();
-    ev.stopPropagation();
-    cycleNetDetailSize();
-  });
   const close = el('button', 'net-detail-close', '×');
   close.type = 'button';
   close.title = t('detail_clear');
@@ -801,7 +773,7 @@ function renderNetDetail(node, network) {
     ev.stopPropagation();
     clearNetDetail();
   });
-  actions.append(sizeBtn, close);
+  actions.append(close);
   head.append(actions);
 
   const scroll = el('div', 'net-detail-scroll');
@@ -906,18 +878,13 @@ function renderNetDetail(node, network) {
   }
 
   netDetail.replaceChildren(head, scroll);
-  applyNetDetailSize();
+  // Scroll sidebar detail into view when a node is selected
+  document.getElementById('sidebarDetailPanel')?.scrollIntoView?.({ block: 'nearest' });
 }
 
 function initNetDetailHost() {
-  const host = netDetailHost();
-  const backdrop = document.getElementById('netDetailBackdrop');
-  backdrop?.addEventListener('click', (ev) => {
-    ev.preventDefault();
-    clearNetDetail();
-  });
-  // Prevent map clicks from bubbling through dialog
-  netDetail?.addEventListener('click', (ev) => ev.stopPropagation());
+  // Detail lives in sidebar — no modal backdrop
+  setSidebarDetailOpen(false);
 }
 
 function setNetFocus(id) {
@@ -1760,14 +1727,8 @@ function renderNetwork(network) {
 /** Close map detail panel only — keep sticky solo agent (map stays on that node/agent). */
 function clearNetDetail() {
   netFocusId = null;
-  if (netDetail) {
-    netDetail.hidden = true;
-    netDetail.replaceChildren();
-    netDetail.classList.remove('is-expanded', 'is-collapsed');
-  }
-  const host = netDetailHost();
-  if (host) host.hidden = true;
-  netDetailSize = 'normal';
+  if (netDetail) netDetail.replaceChildren();
+  setSidebarDetailOpen(false);
   fpNet = '';
   if (lastNetwork) renderNetwork(lastNetwork);
 }
