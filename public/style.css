@@ -496,17 +496,35 @@ html[data-theme="light"] .live-dot:not(.off){box-shadow:0 0 0 2px rgba(0,0,0,.06
   letter-spacing:-0.01em;flex:1;min-width:0;
 }
 .mod-head .tab-count,.mod-head .panel-meta{flex-shrink:0}
-.mod-head-net{gap:10px}
+/* Map header legend: stretch full width, one equal slot per kind (align with map columns) */
+.mod-head-net{
+  gap:8px;
+  width:100%;
+  align-items:center;
+}
+.mod-head-net .mod-drag,
+.mod-head-net .mod-max{flex-shrink:0}
 .mod-head-net .net-legend{
-  flex:1;min-width:0;
-  display:flex;flex-wrap:wrap;align-items:center;
-  gap:6px 12px;justify-content:flex-start;
+  flex:1;min-width:0;width:100%;
+  display:grid;
+  grid-template-columns:repeat(9,minmax(0,1fr));
+  align-items:center;
+  justify-items:center;
+  column-gap:4px;
+  row-gap:0;
   max-width:none;max-height:none;overflow:visible;
+  padding:0 2px;
 }
 .mod-head-net .net-legend .lg{
-  font-size:11.5px;font-weight:600;color:var(--text-secondary);gap:5px;
+  display:inline-flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:3px;min-width:0;width:100%;max-width:100%;
+  font-size:10.5px;font-weight:600;color:var(--text-secondary);
+  text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
 }
-.mod-head-net .net-legend .lg-badge{width:20px;height:20px}
+.mod-head-net .net-legend .lg-badge{width:22px;height:22px;flex-shrink:0}
+.mod-head-net .net-legend .lg-text{
+  max-width:100%;overflow:hidden;text-overflow:ellipsis;line-height:1.15;
+}
 .mod-body{
   min-height:0;flex:1;overflow:auto;
   padding:8px 10px 10px;
@@ -761,7 +779,7 @@ html:not([data-theme="light"]) .net-filters button.active{
   background:var(--primary);color:var(--on-primary);box-shadow:none;
 }
 .net-legend{
-  display:flex;flex-wrap:wrap;gap:8px 12px;justify-content:flex-start;align-items:center;
+  display:flex;flex-wrap:wrap;gap:8px 12px;justify-content:space-evenly;align-items:center;
   max-width:100%;max-height:none;overflow:visible;
 }
 .net-legend .lg{
@@ -1172,7 +1190,7 @@ article,.stat,.flow-row,.tool-node{animation:none}
   .stats{grid-column:1/-1;grid-row:2;justify-content:flex-start}
   .stat{padding:2px 14px}
   .stat:first-child{padding-left:0}
-  .net-legend{justify-content:flex-start;max-width:100%}
+  .mod-head-net .net-legend{grid-template-columns:repeat(9,minmax(0,1fr))}
 }
 
 /* Tablet landscape / small laptop */
@@ -1224,8 +1242,12 @@ article,.stat,.flow-row,.tool-node{animation:none}
   .board{grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));padding:8px;gap:8px}
   .context-groups{grid-template-columns:1fr;gap:8px}
   .ctx-items{max-height:160px}
-  .net-legend{gap:6px 10px}
-  .net-legend .lg{font-size:11px}
+  .mod-head-net .net-legend{
+    grid-template-columns:repeat(5,minmax(0,1fr));
+    row-gap:6px;
+  }
+  .mod-head-net .net-legend .lg{font-size:9.5px;gap:2px}
+  .mod-head-net .net-legend .lg-badge{width:18px;height:18px}
   .lg-badge{width:20px;height:20px}
   .net-detail{
     left:8px;right:8px;bottom:8px;width:auto;
