@@ -15,3 +15,11 @@ runs/*
 *.log
 .DS_Store
 Thumbs.db
+
+# nested lab runtime (never commit secrets / build junk)
+labs/**/.venv/
+labs/**/node_modules/
+labs/**/dist/
+labs/**/.env
+labs/**/__pycache__/
+

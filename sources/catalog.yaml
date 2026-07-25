@@ -1,0 +1,40 @@
+# OpenWorker / OpenWork upstream sources for WorkerLab
+# status: integrated = submodule or adapter code; referenced = docs only
+schema_version: "1"
+lab: workerlab
+entries:
+  - id: openwork
+    url: https://github.com/different-ai/openwork
+    license: MIT (+ Fair Source under /ee)
+    stars: 17143
+    status: integrated
+    role: Highest-star OpenWork desktop/workflow monorepo (labs/openwork @ dev)
+    evidence:
+      - labs/openwork
+      - labs/openwork/README.md
+      - labs/openwork/package.json
+  - id: openworker
+    url: https://github.com/andrewyng/openworker
+    license: MIT
+    stars: 3525
+    status: integrated
+    role: OpenWorker Python coworker engine — TurnEngine, automation TaskRun/Scheduler (labs/openworker)
+    evidence:
+      - labs/openworker
+      - labs/openworker/coworker/engine.py
+      - labs/openworker/coworker/automation/models.py
+      - workerlab/upstream.py
+  - id: aisuite
+    url: https://github.com/andrewyng/aisuite
+    license: MIT
+    status: referenced
+    role: Unified multi-provider chat + agents layer used by OpenWorker engine
+    evidence: []
+  - id: hermes-agent
+    url: https://github.com/NousResearch/hermes-agent
+    license: MIT
+    status: integrated
+    role: Host runtime — skill junction attach
+    evidence:
+      - scripts/install.ps1
+      - skills/workerlab/SKILL.md
