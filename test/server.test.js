@@ -21,8 +21,11 @@ test('dashboard assets exist and wire API routes', async () => {
   assert.match(js, /api\/summary/);
   assert.match(js, /api\/agents/);
   assert.match(js, /renderNetwork/);
+  assert.match(js, /fpNet|fingerprint|refreshBusy/);
   assert.match(css, /data-theme="light"/);
   assert.match(css, /net-edge/);
+  // no enter-fade on poll (flicker)
+  assert.match(css, /No enter-fade|animation:\s*none/);
 });
 
 test('ACTIVE_PHASES covers dashboard vocabulary', () => {

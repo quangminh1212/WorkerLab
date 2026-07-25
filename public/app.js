@@ -22,6 +22,16 @@ let lastSummary = null;
 /** @type {object|null} */
 let lastNetwork = null;
 
+/** Stable network layout positions so nodes don't jump every poll. */
+const netPos = new Map();
+/** Last fingerprints — skip full DOM rebuild when unchanged. */
+let fpStats = '';
+let fpNet = '';
+let fpFlow = '';
+let fpBoard = '';
+let fpFilter = '';
+let refreshBusy = false;
+
 const toolMeta = (name) => {
   const value = String(name || '').toLowerCase();
   if (value.includes('mcp') || value.includes('jarvislab') || value.includes('context7') || value.includes('deepwiki') || value.includes('use_tool')) {
@@ -93,6 +103,15 @@ const svgEl = (tag, attrs = {}) => {
   return node;
 };
 
+const setText = (node, text) => {
+  const next = text == null ? '' : String(text);
+  if (node && node.textContent !== next) node.textContent = next;
+};
+
+const setClass = (node, className) => {
+  if (node && node.className !== className) node.className = className;
+};
+
 function workflowFromAgent(a) {
   const toolsNow = a.current_tools || [];
   const toolsRecent = a.recent_tools || [];
@@ -126,6 +145,14 @@ function visibleItems() {
   return lastAgents.map(workflowFromAgent);
 }
 
+function stableJson(value) {
+  try {
+    return JSON.stringify(value);
+  } catch {
+    return String(value);
+  }
+}
+
 function renderStats(summary) {
   const s = summary || {
     agentsDetected: 0,
@@ -140,18 +167,45 @@ function renderStats(summary) {
     ['Đang xử lý', s.working, 'work'],
     ['Công cụ', s.toolsRecent, 'tools'],
   ];
-  stats.replaceChildren(...cards.map(([label, value, type]) => {
-    const card = el('div', `stat ${type}`);
-    card.append(el('span', '', label), el('b', '', String(value ?? 0)));
-    return card;
-  }));
+  const sig = stableJson(cards);
+  if (sig === fpStats && stats.children.length === cards.length) {
+    // in-place value update only
+    cards.forEach(([, value], i) => {
+      const b = stats.children[i]?.querySelector('b');
+      setText(b, String(value ?? 0));
+    });
+    return;
+  }
+  fpStats = sig;
+  // Build once or when structure changes — no fade animation in CSS
+  if (stats.children.length !== cards.length) {
+    stats.replaceChildren(...cards.map(([label, value, type]) => {
+      const card = el('div', `stat ${type}`);
+      card.append(el('span', '', label), el('b', '', String(value ?? 0)));
+      return card;
+    }));
+    return;
+  }
+  cards.forEach(([label, value, type], i) => {
+    const card = stats.children[i];
+    setClass(card, `stat ${type}`);
+    setText(card.querySelector('span'), label);
+    setText(card.querySelector('b'), String(value ?? 0));
+  });
 }
 
-/** Layout spider web: agents on inner ring, targets on outer ring. */
+/** Deterministic angle from id so layout is stable across polls. */
+function hashAngle(id) {
+  let h = 0;
+  const s = String(id);
+  for (let i = 0; i < s.length; i += 1) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+  return (h % 360) * (Math.PI / 180);
+}
+
 function layoutNetwork(network) {
-  const nodes = network?.nodes || [];
+  const nodes = [...(network?.nodes || [])].sort((a, b) => String(a.id).localeCompare(String(b.id)));
   const edges = network?.edges || [];
-  if (!nodes.length) return { placed: [], edges: [] };
+  if (!nodes.length) return { placed: [], edges: [], map: new Map() };
 
   const agents = nodes.filter((n) => n.kind === 'agent');
   const others = nodes.filter((n) => n.kind !== 'agent');
@@ -159,104 +213,189 @@ function layoutNetwork(network) {
   const cy = 280;
   const placed = new Map();
 
-  const placeRing = (list, radius, startAngle = -Math.PI / 2) => {
-    const n = Math.max(list.length, 1);
-    list.forEach((node, i) => {
-      const angle = startAngle + (i * 2 * Math.PI) / n;
-      placed.set(node.id, {
-        ...node,
-        x: cx + Math.cos(angle) * radius,
-        y: cy + Math.sin(angle) * radius,
-      });
-    });
+  const assign = (node, x, y) => {
+    // Keep previous position if node already known — only seed once
+    if (netPos.has(node.id)) {
+      const prev = netPos.get(node.id);
+      placed.set(node.id, { ...node, x: prev.x, y: prev.y });
+      return;
+    }
+    netPos.set(node.id, { x, y });
+    placed.set(node.id, { ...node, x, y });
   };
 
   if (agents.length === 1) {
-    placed.set(agents[0].id, { ...agents[0], x: cx, y: cy });
+    assign(agents[0], cx, cy);
   } else {
-    placeRing(agents, Math.min(140, 40 + agents.length * 18));
+    const radius = Math.min(140, 40 + agents.length * 18);
+    agents.forEach((node, i) => {
+      const angle = -Math.PI / 2 + (i * 2 * Math.PI) / Math.max(agents.length, 1);
+      assign(node, cx + Math.cos(angle) * radius, cy + Math.sin(angle) * radius);
+    });
   }
 
-  // Group outer nodes by kind for slightly different radii
   const byKind = {};
-  for (const n of others) {
-    (byKind[n.kind] ||= []).push(n);
-  }
+  for (const n of others) (byKind[n.kind] ||= []).push(n);
   const kindOrder = ['model', 'workspace', 'process', 'mcp', 'terminal', 'file', 'web', 'browser', 'tool'];
   let ring = 0;
   for (const kind of kindOrder) {
     const group = byKind[kind];
     if (!group?.length) continue;
-    const radius = 210 + ring * 42;
-    placeRing(group, Math.min(radius, 250), -Math.PI / 2 + ring * 0.35);
+    const radius = Math.min(210 + ring * 42, 250);
+    group.forEach((node, i) => {
+      // stable angle from id + small index offset within kind
+      const angle = hashAngle(node.id) + i * 0.05;
+      assign(node, cx + Math.cos(angle) * radius, cy + Math.sin(angle) * radius);
+    });
     ring += 1;
   }
-  // leftovers
-  const leftover = others.filter((n) => !placed.has(n.id));
-  if (leftover.length) placeRing(leftover, 250, 0);
+  for (const n of others) {
+    if (placed.has(n.id)) continue;
+    const angle = hashAngle(n.id);
+    assign(n, cx + Math.cos(angle) * 250, cy + Math.sin(angle) * 250);
+  }
+
+  // Drop positions for nodes that disappeared (avoid unbounded growth)
+  const live = new Set(nodes.map((n) => n.id));
+  for (const id of [...netPos.keys()]) {
+    if (!live.has(id)) netPos.delete(id);
+  }
 
   return { placed: [...placed.values()], edges, map: placed };
 }
 
+function networkSignature(network) {
+  const nodes = (network?.nodes || []).map((n) => [
+    n.id, n.kind, n.label, n.phase, n.alive, n.active, n.processAlive, n.status,
+  ]);
+  const edges = (network?.edges || []).map((e) => [e.from, e.to, e.active, e.kind]);
+  nodes.sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+  edges.sort((a, b) => `${a[0]}>${a[1]}`.localeCompare(`${b[0]}>${b[1]}`));
+  return stableJson({ nodes, edges });
+}
+
 function renderNetwork(network) {
   if (!netSvg) return;
-  while (netSvg.firstChild) netSvg.removeChild(netSvg.firstChild);
+  const sig = networkSignature(network);
+  if (sig === fpNet && netSvg.childNodes.length) return;
+  fpNet = sig;
 
   const { placed, edges, map } = layoutNetwork(network);
+
+  // Patch in place when structure matches
+  let edgeLayer = netSvg.querySelector('g.net-edges');
+  let nodeLayer = netSvg.querySelector('g.net-nodes');
+  let hub = netSvg.querySelector('circle.net-hub');
+  let empty = netSvg.querySelector('text.net-empty');
+
   if (!placed.length) {
-    const t = svgEl('text', {
-      x: 500, y: 280, 'text-anchor': 'middle', class: 'net-empty',
-    });
-    t.textContent = 'Chưa có agent/session để vẽ mạng.';
-    netSvg.append(t);
+    if (!empty) {
+      while (netSvg.firstChild) netSvg.removeChild(netSvg.firstChild);
+      empty = svgEl('text', { x: 500, y: 280, 'text-anchor': 'middle', class: 'net-empty' });
+      empty.textContent = 'Chưa có agent/session để vẽ mạng.';
+      netSvg.append(empty);
+    }
     return;
   }
+  if (empty) empty.remove();
 
-  // soft hub
-  netSvg.append(svgEl('circle', { cx: 500, cy: 280, r: 8, class: 'net-hub' }));
+  if (!hub) {
+    hub = svgEl('circle', { cx: 500, cy: 280, r: 8, class: 'net-hub' });
+    netSvg.append(hub);
+  }
+  if (!edgeLayer) {
+    edgeLayer = svgEl('g', { class: 'net-edges' });
+    netSvg.append(edgeLayer);
+  }
+  if (!nodeLayer) {
+    nodeLayer = svgEl('g', { class: 'net-nodes' });
+    netSvg.append(nodeLayer);
+  }
 
-  const edgeLayer = svgEl('g', { class: 'net-edges' });
+  // Edges: rebuild only edge group (cheap) but avoid wiping whole svg
+  const edgeKey = (e) => `${e.from}=>${e.to}`;
+  const edgeMap = new Map(edges.map((e) => [edgeKey(e), e]));
+  const existingEdges = new Map();
+  for (const line of [...edgeLayer.querySelectorAll('line')]) {
+    existingEdges.set(line.dataset.key, line);
+  }
+  for (const [key, line] of existingEdges) {
+    if (!edgeMap.has(key)) line.remove();
+  }
   for (const e of edges) {
     const a = map.get(e.from);
     const b = map.get(e.to);
     if (!a || !b) continue;
-    edgeLayer.append(svgEl('line', {
-      x1: a.x, y1: a.y, x2: b.x, y2: b.y,
-      class: `net-edge ${e.active ? 'active' : 'dim'} kind-${e.kind || 'tool'}`,
-    }));
+    const key = edgeKey(e);
+    let line = existingEdges.get(key);
+    const cls = `net-edge ${e.active ? 'active' : 'dim'} kind-${e.kind || 'tool'}`;
+    if (!line) {
+      line = svgEl('line', {
+        x1: a.x, y1: a.y, x2: b.x, y2: b.y,
+        class: cls,
+      });
+      line.dataset.key = key;
+      edgeLayer.append(line);
+    } else {
+      line.setAttribute('x1', a.x);
+      line.setAttribute('y1', a.y);
+      line.setAttribute('x2', b.x);
+      line.setAttribute('y2', b.y);
+      if (line.getAttribute('class') !== cls) line.setAttribute('class', cls);
+    }
   }
-  netSvg.append(edgeLayer);
 
-  const nodeLayer = svgEl('g', { class: 'net-nodes' });
-  for (const n of placed) {
-    const g = svgEl('g', {
-      class: `net-node kind-${n.kind} ${n.alive || n.active || n.processAlive ? 'hot' : 'cool'} phase-${n.phase || ''}`,
-      transform: `translate(${n.x},${n.y})`,
-    });
-    const r = n.kind === 'agent' ? 22 : 14;
-    g.append(svgEl('circle', { r, class: 'node-disc' }));
-    if (n.kind === 'agent' && (n.alive || ACTIVE_PHASES.has(n.phase))) {
-      g.append(svgEl('circle', { r: r + 6, class: 'node-pulse' }));
-    }
-    const label = svgEl('text', { y: r + 14, 'text-anchor': 'middle', class: 'node-label' });
-    label.textContent = (n.label || n.id).slice(0, 22);
-    g.append(label);
-    if (n.kind === 'agent') {
-      const sub = svgEl('text', { y: 4, 'text-anchor': 'middle', class: 'node-sub' });
-      sub.textContent = (phaseLabels[n.phase] || n.phase || '').slice(0, 14);
-      g.append(sub);
-    }
-    const title = svgEl('title');
-    title.textContent = [
-      kindLabels[n.kind] || n.kind,
-      n.label,
-      n.status || n.phase || '',
-      n.detail || n.title || '',
-    ].filter(Boolean).join(' · ');
-    g.append(title);
-    nodeLayer.append(g);
+  // Nodes
+  const existingNodes = new Map();
+  for (const g of [...nodeLayer.querySelectorAll('g.net-node')]) {
+    existingNodes.set(g.dataset.id, g);
   }
-  netSvg.append(nodeLayer);
+  for (const [id, g] of existingNodes) {
+    if (!map.has(id)) g.remove();
+  }
+  for (const n of placed) {
+    const r = n.kind === 'agent' ? 22 : 14;
+    const hot = n.alive || n.active || n.processAlive;
+    const cls = `net-node kind-${n.kind} ${hot ? 'hot' : 'cool'} phase-${n.phase || ''}`;
+    let g = existingNodes.get(n.id);
+    if (!g) {
+      g = svgEl('g', { class: cls, transform: `translate(${n.x},${n.y})` });
+      g.dataset.id = n.id;
+      g.append(svgEl('circle', { r, class: 'node-disc' }));
+      const label = svgEl('text', { y: r + 14, 'text-anchor': 'middle', class: 'node-label' });
+      g.append(label);
+      if (n.kind === 'agent') {
+        const sub = svgEl('text', { y: 4, 'text-anchor': 'middle', class: 'node-sub' });
+        g.append(sub);
+      }
+      g.append(svgEl('title'));
+      nodeLayer.append(g);
+    } else {
+      g.setAttribute('transform', `translate(${n.x},${n.y})`);
+      if (g.getAttribute('class') !== cls) g.setAttribute('class', cls);
+    }
+
+    // pulse ring for live agents only
+    let pulse = g.querySelector('circle.node-pulse');
+    const wantPulse = n.kind === 'agent' && (n.alive || ACTIVE_PHASES.has(n.phase));
+    if (wantPulse && !pulse) {
+      pulse = svgEl('circle', { r: r + 6, class: 'node-pulse' });
+      g.insertBefore(pulse, g.querySelector('.node-label'));
+    } else if (!wantPulse && pulse) {
+      pulse.remove();
+    }
+
+    setText(g.querySelector('text.node-label'), (n.label || n.id).slice(0, 22));
+    if (n.kind === 'agent') {
+      setText(g.querySelector('text.node-sub'), (phaseLabels[n.phase] || n.phase || '').slice(0, 14));
+    }
+    setText(
+      g.querySelector('title'),
+      [kindLabels[n.kind] || n.kind, n.label, n.status || n.phase || '', n.detail || n.title || '']
+        .filter(Boolean)
+        .join(' · '),
+    );
+  }
 }
 
 function connectionChips(item) {
@@ -273,111 +412,207 @@ function connectionChips(item) {
     }
     return fallback;
   }
-  // Prefer active / now connections first
   return [...conns].sort((a, b) => Number(b.active || b.now) - Number(a.active || a.now)).slice(0, 8);
 }
 
+function itemsSignature(items, withTime = false) {
+  return stableJson(items.map((item) => ({
+    id: item.id,
+    agent: item.agent,
+    title: item.title,
+    status: item.status,
+    statusText: item.statusText,
+    action: item.action,
+    model: item.model,
+    cwd: item.cwd,
+    alive: item.alive,
+    processAlive: item.processAlive,
+    tools: item.toolsNow || item.tools,
+    chips: connectionChips(item).map((c) => [c.kind, c.label, c.active, c.now]),
+    updatedAt: withTime ? item.updatedAt : undefined,
+  })));
+}
+
 function renderFlow(items) {
-  flow.replaceChildren();
+  const sig = `${filterMode}|${itemsSignature(items, false)}`;
+  if (sig === fpFlow && flow.children.length) {
+    // still ok — structure unchanged
+    return;
+  }
+  fpFlow = sig;
+
   if (!items.length) {
     const msg = filterMode === 'working'
       ? 'Không có agent đang xử lý (thinking/tool/responding).'
       : 'Không có phiên/process phù hợp bộ lọc.';
-    flow.append(el('div', 'empty', msg));
+    if (flow.children.length === 1 && flow.children[0].classList.contains('empty')) {
+      setText(flow.children[0], msg);
+      return;
+    }
+    flow.replaceChildren(el('div', 'empty', msg));
     return;
   }
-  for (const item of items) {
-    const row = el('div', 'flow-row');
-    const agent = el('div', 'flow-node agent-node');
-    const online = item.alive || item.processAlive;
-    agent.append(
-      el('i', online ? 'node-dot live' : 'node-dot'),
-      el('strong', '', item.agent),
-      el('small', '', item.alive ? 'SESSION' : item.processAlive ? 'PROCESS' : 'IDLE'),
-    );
-    const connector1 = el('div', 'connector');
-    connector1.append(el('i'));
-    const session = el('div', `flow-node session-node ${item.status}`);
-    const statusLine = item.statusText || phaseLabels[item.status] || item.status;
-    session.append(
-      el('span', 'phase-name', phaseLabels[item.status] || item.status),
-      el('strong', '', item.title),
-      el('small', '', statusLine),
-    );
-    const connector2 = el('div', 'connector');
-    connector2.append(el('i'));
-    const toolBox = el('div', 'flow-tools');
-    const chips = connectionChips(item);
-    if (!chips.length) {
-      toolBox.append(el('span', 'tool-node muted', 'Chưa có kết nối'));
-    } else {
-      toolBox.append(...chips.map((c, index) => {
-        const kind = c.kind || 'tool';
-        const meta = toolMeta(c.label);
-        const cls = ['tool-node', kind, c.active || c.now ? 'hot' : 'dim', meta.className];
-        const chip = el('span', cls.join(' '));
-        const type = kindLabels[kind] || meta.type;
-        chip.append(el('i', 'tool-icon', meta.icon), el('span', 'tool-copy'), el('em', '', type));
-        chip.querySelector('.tool-copy').textContent = c.label;
-        chip.title = c.detail || `${type}: ${c.label}`;
-        chip.style.setProperty('--delay', `${index * 60}ms`);
-        return chip;
-      }));
-    }
-    row.append(agent, connector1, session, connector2, toolBox);
-    flow.append(row);
+
+  // Map existing rows by data-id
+  const existing = new Map();
+  for (const row of [...flow.querySelectorAll('.flow-row')]) {
+    existing.set(row.dataset.id, row);
   }
+  const nextIds = new Set(items.map((i) => i.id));
+  for (const [id, row] of existing) {
+    if (!nextIds.has(id)) row.remove();
+  }
+
+  // Remove empty placeholder
+  for (const node of [...flow.querySelectorAll('.empty')]) node.remove();
+
+  items.forEach((item, index) => {
+    let row = existing.get(item.id);
+    if (!row) {
+      row = el('div', 'flow-row');
+      row.dataset.id = item.id;
+      const agent = el('div', 'flow-node agent-node');
+      agent.append(el('i', 'node-dot'), el('strong', '', ''), el('small', '', ''));
+      const connector1 = el('div', 'connector');
+      connector1.append(el('i'));
+      const session = el('div', 'flow-node session-node');
+      session.append(el('span', 'phase-name', ''), el('strong', '', ''), el('small', '', ''));
+      const connector2 = el('div', 'connector');
+      connector2.append(el('i'));
+      const toolBox = el('div', 'flow-tools');
+      row.append(agent, connector1, session, connector2, toolBox);
+      flow.append(row);
+    }
+    // keep order
+    if (flow.children[index] !== row) flow.insertBefore(row, flow.children[index] || null);
+
+    const online = item.alive || item.processAlive;
+    const agent = row.children[0];
+    setClass(agent.querySelector('i'), online ? 'node-dot live' : 'node-dot');
+    setText(agent.querySelector('strong'), item.agent);
+    setText(agent.querySelector('small'), item.alive ? 'SESSION' : item.processAlive ? 'PROCESS' : 'IDLE');
+
+    const session = row.children[2];
+    setClass(session, `flow-node session-node ${item.status}`);
+    setText(session.querySelector('.phase-name'), phaseLabels[item.status] || item.status);
+    setText(session.querySelector('strong'), item.title);
+    setText(session.querySelector('small'), item.statusText || phaseLabels[item.status] || item.status);
+
+    const toolBox = row.children[4];
+    const chips = connectionChips(item);
+    const chipSig = stableJson(chips.map((c) => [c.kind, c.label, c.active, c.now]));
+    if (toolBox.dataset.sig !== chipSig) {
+      toolBox.dataset.sig = chipSig;
+      if (!chips.length) {
+        toolBox.replaceChildren(el('span', 'tool-node muted', 'Chưa có kết nối'));
+      } else {
+        toolBox.replaceChildren(...chips.map((c) => {
+          const kind = c.kind || 'tool';
+          const meta = toolMeta(c.label);
+          const cls = ['tool-node', kind, c.active || c.now ? 'hot' : 'dim', meta.className].join(' ');
+          const chip = el('span', cls);
+          const type = kindLabels[kind] || meta.type;
+          chip.append(el('i', 'tool-icon', meta.icon), el('span', 'tool-copy'), el('em', '', type));
+          chip.querySelector('.tool-copy').textContent = c.label;
+          chip.title = c.detail || `${type}: ${c.label}`;
+          return chip;
+        }));
+      }
+    }
+  });
 }
 
 function renderCards(items) {
-  board.replaceChildren();
+  // Exclude relative time from structure sig; update times separately when possible
+  const sig = `${filterMode}|${itemsSignature(items, false)}`;
+  const existing = new Map();
+  for (const art of [...board.querySelectorAll('article')]) {
+    existing.set(art.dataset.id, art);
+  }
+
   if (!items.length) {
-    board.append(el('div', 'empty', 'Không có phiên phù hợp bộ lọc.'));
+    if (board.children.length === 1 && board.children[0].classList.contains('empty')) return;
+    board.replaceChildren(el('div', 'empty', 'Không có phiên phù hợp bộ lọc.'));
+    fpBoard = sig;
     return;
   }
-  for (const item of items) {
-    const node = template.content.cloneNode(true);
-    const article = node.querySelector('article');
+
+  for (const node of [...board.querySelectorAll('.empty')]) node.remove();
+
+  const nextIds = new Set(items.map((i) => i.id));
+  for (const [id, art] of existing) {
+    if (!nextIds.has(id)) art.remove();
+  }
+
+  items.forEach((item, index) => {
+    let article = existing.get(item.id);
+    if (!article) {
+      const node = template.content.cloneNode(true);
+      article = node.querySelector('article');
+      article.dataset.id = item.id;
+      board.append(article);
+    }
+    if (board.children[index] !== article) {
+      board.insertBefore(article, board.children[index] || null);
+    }
+
     article.classList.toggle('live', Boolean(item.alive || item.processAlive));
-    node.querySelector('.agent').textContent = item.agent;
-    const phase = node.querySelector('.phase');
-    phase.textContent = phaseLabels[item.status] || item.status;
-    phase.className = `phase ${item.status}`;
-    node.querySelector('h3').textContent = item.title;
-    node.querySelector('.action').textContent = item.statusText || item.action || 'Không có hoạt động gần đây';
-    const metaRow = node.querySelector('.meta-row');
+    setText(article.querySelector('.agent'), item.agent);
+    const phase = article.querySelector('.phase');
+    setText(phase, phaseLabels[item.status] || item.status);
+    setClass(phase, `phase ${item.status}`);
+    setText(article.querySelector('h3'), item.title);
+    setText(article.querySelector('.action'), item.statusText || item.action || 'Không có hoạt động gần đây');
+
+    const metaRow = article.querySelector('.meta-row');
     if (metaRow) {
-      metaRow.replaceChildren();
-      if (item.model) metaRow.append(el('span', 'meta-chip model', `model: ${item.model}`));
-      if (item.cwd) {
-        const short = String(item.cwd).replace(/\\/g, '/').split('/').pop();
-        metaRow.append(el('span', 'meta-chip workspace', `ws: ${short}`));
+      const metaSig = `${item.model || ''}|${item.cwd || ''}`;
+      if (metaRow.dataset.sig !== metaSig) {
+        metaRow.dataset.sig = metaSig;
+        metaRow.replaceChildren();
+        if (item.model) metaRow.append(el('span', 'meta-chip model', `model: ${item.model}`));
+        if (item.cwd) {
+          const short = String(item.cwd).replace(/\\/g, '/').split('/').pop();
+          metaRow.append(el('span', 'meta-chip workspace', `ws: ${short}`));
+        }
       }
     }
+
+    const toolsEl = article.querySelector('.tools');
     const nowTools = item.toolsNow?.length ? item.toolsNow : [];
     const showTools = nowTools.length ? nowTools : (item.tools || []);
-    node.querySelector('.tools').replaceChildren(...showTools.map((tool) => {
-      const meta = toolMeta(tool);
-      const chip = el('span', `${meta.className}${nowTools.length ? ' hot' : ''}`);
-      chip.textContent = `${meta.icon} ${tool}`;
-      chip.title = nowTools.length ? `Đang gọi · ${meta.type}` : meta.type;
-      return chip;
-    }));
-    const badge = node.querySelector('.badge');
-    badge.textContent = item.alive ? 'LIVE' : item.processAlive ? 'PROC' : 'IDLE';
-    badge.className = `badge ${item.alive ? 'live' : item.processAlive ? 'proc' : 'idle'}`;
-    node.querySelector('time').textContent = ago(item.updatedAt);
-    board.append(node);
-  }
+    const toolsSig = stableJson({ now: nowTools, show: showTools });
+    if (toolsEl.dataset.sig !== toolsSig) {
+      toolsEl.dataset.sig = toolsSig;
+      toolsEl.replaceChildren(...showTools.map((tool) => {
+        const meta = toolMeta(tool);
+        const chip = el('span', `${meta.className}${nowTools.length ? ' hot' : ''}`);
+        chip.textContent = `${meta.icon} ${tool}`;
+        chip.title = nowTools.length ? `Đang gọi · ${meta.type}` : meta.type;
+        return chip;
+      }));
+    }
+
+    const badge = article.querySelector('.badge');
+    setText(badge, item.alive ? 'LIVE' : item.processAlive ? 'PROC' : 'IDLE');
+    setClass(badge, `badge ${item.alive ? 'live' : item.processAlive ? 'proc' : 'idle'}`);
+    setText(article.querySelector('time'), ago(item.updatedAt));
+  });
+
+  fpBoard = sig;
 }
 
-function render() {
+function render({ force = false } = {}) {
+  if (force) {
+    fpStats = fpNet = fpFlow = fpBoard = '';
+  }
   renderStats(lastSummary);
   renderNetwork(lastNetwork);
   const items = visibleItems();
   renderFlow(items);
   renderCards(items);
-  if (filterBar) {
+  if (filterBar && fpFilter !== filterMode) {
+    fpFilter = filterMode;
     filterBar.querySelectorAll('button').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.filter === filterMode);
     });
@@ -403,10 +638,12 @@ filterBar?.addEventListener('click', (ev) => {
   const btn = ev.target.closest('button[data-filter]');
   if (!btn) return;
   filterMode = btn.dataset.filter;
-  render();
+  render({ force: true });
 });
 
 async function refresh() {
+  if (refreshBusy) return;
+  refreshBusy = true;
   try {
     const [summaryRes, agentsRes] = await Promise.all([
       fetch('/api/summary'),
@@ -442,16 +679,22 @@ async function refresh() {
       };
     }
     render();
-    health.textContent = `Trực tiếp · ${new Date().toLocaleTimeString('vi-VN')}`;
+    setText(health, `Trực tiếp · ${new Date().toLocaleTimeString('vi-VN')}`);
     liveDot?.classList.remove('off');
   } catch (error) {
-    health.textContent = `Mất kết nối: ${error.message}`;
+    setText(health, `Mất kết nối: ${error.message}`);
     liveDot?.classList.add('off');
+  } finally {
+    refreshBusy = false;
   }
 }
 
 setInterval(() => {
-  if (clockEl) clockEl.textContent = new Date().toLocaleString('vi-VN');
+  if (clockEl) setText(clockEl, new Date().toLocaleString('vi-VN'));
+  // only refresh relative times on cards without full rebuild
+  for (const art of board?.querySelectorAll('article') || []) {
+    // leave times to next data poll to avoid thrash
+  }
 }, 1000);
 setInterval(refresh, 3000);
 refresh();
