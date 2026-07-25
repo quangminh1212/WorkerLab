@@ -406,7 +406,8 @@ html[data-theme="light"] .sidebar .has-tip[data-tip]::after{
 .titlebar .has-tip[data-tip]::after{
   right:0;top:calc(100% + 6px);left:auto;transform:none;
 }
-/* Zoom / generic: tip above */
+/* Zoom in status bar: tip above */
+.statusbar .net-zoom-ctrl .has-tip[data-tip]::after,
 .net-zoom-ctrl .has-tip[data-tip]::after{
   left:50%;bottom:calc(100% + 6px);top:auto;
   transform:translateX(-50%);
@@ -680,23 +681,23 @@ html[data-theme="light"] .sidebar .has-tip[data-tip]::after{
   letter-spacing:-0.01em;flex:1;min-width:0;
 }
 .mod-head .tab-count,.mod-head .panel-meta{flex-shrink:0}
-/* Zoom controls — floating over map (header hidden in screen mode) */
-.net-shell .net-zoom-ctrl{
-  position:absolute;top:8px;right:10px;z-index:6;
-  display:inline-flex;align-items:center;gap:2px;
-  margin:0;flex-shrink:0;
-  padding:2px;border-radius:var(--radius-md);
-  background:color-mix(in srgb,var(--bg-elevated) 92%,transparent);
-  border:1px solid var(--border-default);
-  box-shadow:var(--shadow-sm);
+/* Zoom controls — status bar footer (VS Code style) */
+.statusbar .net-zoom-ctrl.sb-zoom{
+  position:static;display:inline-flex;align-items:center;gap:0;
+  margin:0;padding:0;flex-shrink:0;
+  background:transparent;border:0;box-shadow:none;border-radius:0;
 }
-.net-zoom-btn{
-  border:0;background:transparent;color:var(--text-secondary);
-  min-width:28px;height:26px;padding:0 6px;border-radius:var(--radius-sm);
-  font:12px ui-monospace,Menlo,Consolas,monospace;font-weight:600;cursor:pointer;
+.statusbar .net-zoom-btn{
+  border:0;background:transparent;color:inherit;
+  min-width:22px;height:22px;padding:0 6px;border-radius:0;
+  font:12px ui-monospace,Menlo,Consolas,monospace;font-weight:500;cursor:pointer;
+  opacity:.95;
 }
-.net-zoom-btn:hover{background:var(--bg-selected);color:var(--text-primary)}
-.net-zoom-label{min-width:44px}
+.statusbar .net-zoom-btn:hover{
+  background:color-mix(in srgb,#000 12%,transparent);
+  color:inherit;opacity:1;
+}
+.statusbar .net-zoom-label{min-width:40px}
 .mod-body{
   min-height:0;flex:1;overflow:auto;
   padding:8px 10px 10px;

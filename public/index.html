@@ -6,7 +6,7 @@
   <meta name="color-scheme" content="dark light">
   <title>WorkerLab — Theo dõi agent</title>
   <!-- System font stack only — CSP style-src 'self' (no third-party fonts) -->
-  <link rel="stylesheet" href="/style.css?v=mods24">
+  <link rel="stylesheet" href="/style.css?v=mods25">
 </head>
 <body>
 <div class="app">
@@ -172,11 +172,6 @@
         <button type="button" class="mod-max" data-i18n-title="mod_max" data-i18n-aria="mod_max" title="Mở full màn" aria-label="Mở full màn">⛶</button>
       </header>
       <div class="mod-body net-shell">
-        <div class="net-zoom-ctrl" role="group" data-i18n-aria="net_zoom_aria" aria-label="Phóng to / thu nhỏ">
-          <button type="button" id="netZoomOut" class="net-zoom-btn has-tip" data-i18n-tip="zoom_out_tip" data-i18n-title="zoom_out_tip" title="Thu nhỏ sơ đồ" aria-label="Thu nhỏ">−</button>
-          <button type="button" id="netZoomReset" class="net-zoom-btn net-zoom-label has-tip" data-i18n-tip="zoom_reset_tip" data-i18n-title="zoom_reset_tip" title="Đặt lại zoom 100%">100%</button>
-          <button type="button" id="netZoomIn" class="net-zoom-btn has-tip" data-i18n-tip="zoom_in_tip" data-i18n-title="zoom_in_tip" title="Phóng to sơ đồ" aria-label="Phóng to">+</button>
-        </div>
         <!-- Scroll viewport; stage (legend + svg) scales together with zoom -->
         <div class="net-scroll" id="netScroll">
           <div class="net-zoom-stage" id="netZoomStage">
@@ -228,6 +223,11 @@
       <span class="sb-item" id="sbFilter" data-i18n="filter_alive">Đang mở</span>
     </div>
     <div class="sb-right">
+      <div class="net-zoom-ctrl sb-zoom" role="group" data-i18n-aria="net_zoom_aria" aria-label="Phóng to / thu nhỏ">
+        <button type="button" id="netZoomOut" class="net-zoom-btn has-tip" data-i18n-tip="zoom_out_tip" data-i18n-title="zoom_out_tip" title="Thu nhỏ sơ đồ" aria-label="Thu nhỏ">−</button>
+        <button type="button" id="netZoomReset" class="net-zoom-btn net-zoom-label has-tip" data-i18n-tip="zoom_reset_tip" data-i18n-title="zoom_reset_tip" title="Đặt lại zoom 100%">100%</button>
+        <button type="button" id="netZoomIn" class="net-zoom-btn has-tip" data-i18n-tip="zoom_in_tip" data-i18n-title="zoom_in_tip" title="Phóng to sơ đồ" aria-label="Phóng to">+</button>
+      </div>
       <div id="clock" class="sb-item" data-i18n-title="clock_title" title="Giờ máy"></div>
     </div>
   </footer>
@@ -243,6 +243,6 @@
     <footer><span class="badge"></span><time></time></footer>
   </article>
 </template>
-<script type="module" src="/app.js?v=mods24"></script>
+<script type="module" src="/app.js?v=mods25"></script>
 </body>
 </html>
