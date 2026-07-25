@@ -888,7 +888,7 @@ function renderNetwork(network) {
   if (!netSvg) return;
   const filtered = filterNetwork(network, netFilterMode);
   const focusKey = netFocusId || '';
-  const sig = `layout-v8-focus|${netFilterMode}|${focusKey}|${networkSignature(filtered)}`;
+  const sig = `layout-v9-outline|${netFilterMode}|${focusKey}|${networkSignature(filtered)}`;
   if (sig === fpNet && netSvg.querySelector('g.node-icon-g path') && netSvg.querySelector('path.net-edge')) return;
   fpNet = sig;
 
