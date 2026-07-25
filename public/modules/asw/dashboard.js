@@ -438,10 +438,12 @@ function layoutNetwork(network) {
   });
 
   const placed = new Map();
-  // Leave room for labels under nodes (label + phase ~ 34px below disc)
-  const padT = 88;
-  const padB = 500;
-  const restGap = 28;
+  // Fixed canvas — everything must fit (no vertical scroll on map)
+  const MAP_W = 1040;
+  const MAP_H = 520;
+  const padT = 48;
+  const padB = MAP_H - 36; // room for labels under last row
+  const restGap = 16;
   const liveAgents = agents.filter((a) => agentScore(a) < 2);
   const idleAgents = agents.filter((a) => agentScore(a) === 2);
 
@@ -451,12 +453,13 @@ function layoutNetwork(network) {
       placed.set(list[0].id, { ...list[0], x: COL.agent, y: (y0 + y1) / 2 });
       return;
     }
-    // Even vertical rhythm (min gap so labels don't collide)
-    const minGap = 100;
+    // Fit evenly in band (prefer even spacing; compress when many)
     const natural = (y1 - y0) / (list.length - 1);
-    const gap = Math.max(minGap, natural);
+    const gap = Math.max(52, Math.min(92, natural));
     const totalH = gap * (list.length - 1);
-    const start = Math.max(y0, (y0 + y1) / 2 - totalH / 2);
+    let start = (y0 + y1) / 2 - totalH / 2;
+    if (start < y0) start = y0;
+    if (start + totalH > y1) start = Math.max(y0, y1 - totalH);
     list.forEach((node, i) => {
       placed.set(node.id, { ...node, x: COL.agent, y: start + i * gap });
     });
@@ -499,7 +502,8 @@ function layoutNetwork(network) {
 
   const laneOffset = (index, total) => {
     if (total <= 1) return 0;
-    const step = total > 3 ? 36 : 44;
+    // Compact fan so multi-tool / MCP stacks stay on canvas
+    const step = total > 6 ? 22 : total > 3 ? 28 : 34;
     return (index - (total - 1) / 2) * step;
   };
 
@@ -533,10 +537,10 @@ function layoutNetwork(network) {
       (kindRank[a.kind] ?? 9) - (kindRank[b.kind] ?? 9)
       || String(a.label || a.id).localeCompare(String(b.label || b.id)),
     );
-    const y0 = padT + 24;
-    const y1 = padB - 24;
+    const y0 = padT + 8;
+    const y1 = padB - 8;
     const n = orphanConfig.length;
-    const gap = n <= 1 ? 0 : Math.max(52, (y1 - y0) / (n - 1));
+    const gap = n <= 1 ? 0 : Math.min(48, Math.max(20, (y1 - y0) / (n - 1)));
     const totalH = gap * Math.max(0, n - 1);
     const start = n <= 1 ? (y0 + y1) / 2 : Math.max(y0, (y0 + y1) / 2 - totalH / 2);
     orphanConfig.forEach((node, i) => {
@@ -568,8 +572,8 @@ function layoutNetwork(network) {
     const colKey = `${Math.round(x)}`;
     const used = sharedColUsed.get(colKey) || [];
     let guard = 0;
-    while (guard < 16 && used.some((uy) => Math.abs(uy - y) < 44)) {
-      y += 46;
+    while (guard < 16 && used.some((uy) => Math.abs(uy - y) < 28)) {
+      y += 30;
       guard += 1;
     }
     used.push(y);
@@ -577,37 +581,75 @@ function layoutNetwork(network) {
     placed.set(node.id, { ...node, x, y });
   }
 
-  // Vertical collision resolve per column
+  // Vertical collision resolve per column — then scale whole column into [padT, padB]
   const byCol = new Map();
   for (const p of placed.values()) {
     const key = Math.round(p.x);
     if (!byCol.has(key)) byCol.set(key, []);
     byCol.get(key).push(p);
   }
+  const bandH = Math.max(80, padB - padT);
   for (const list of byCol.values()) {
     list.sort((a, b) => a.y - b.y || String(a.id).localeCompare(String(b.id)));
-    // Agents need more vertical room for label + phase under disc
-    const minGap = list.some((n) => n.kind === 'agent') ? 108 : 62;
+    const hasAgent = list.some((n) => n.kind === 'agent');
+    // Adaptive min gap: fit n nodes into band
+    const ideal = hasAgent ? 72 : 40;
+    const fitGap = list.length <= 1 ? ideal : Math.min(ideal, bandH / (list.length - 1));
+    const minGap = Math.max(hasAgent ? 48 : 22, fitGap);
     for (let i = 1; i < list.length; i += 1) {
       const prev = list[i - 1];
       const cur = list[i];
       if (cur.y - prev.y < minGap) cur.y = prev.y + minGap;
     }
-    const last = list[list.length - 1];
-    if (last && last.y > padB) {
-      const shift = last.y - padB;
-      for (const p of list) p.y -= shift;
-    }
     const first = list[0];
-    if (first && first.y < padT) {
-      const shift = padT - first.y;
-      for (const p of list) p.y += shift;
+    const last = list[list.length - 1];
+    if (!first || !last) continue;
+    const span = last.y - first.y;
+    if (span > bandH && span > 0) {
+      const scale = bandH / span;
+      for (const p of list) p.y = padT + (p.y - first.y) * scale;
+    } else {
+      if (last.y > padB) {
+        const shift = last.y - padB;
+        for (const p of list) p.y -= shift;
+      }
+      if (first.y < padT) {
+        const shift = padT - first.y;
+        for (const p of list) p.y += shift;
+      }
+    }
+  }
+
+  // Global fit: keep every node (and label room) inside canvas
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const p of placed.values()) {
+    if (p.y < minY) minY = p.y;
+    if (p.y > maxY) maxY = p.y;
+  }
+  if (Number.isFinite(minY) && Number.isFinite(maxY) && maxY > minY) {
+    const labelRoom = 34;
+    const usable = Math.max(60, padB - padT - labelRoom);
+    const span = maxY - minY;
+    if (span > usable) {
+      const scale = usable / span;
+      for (const p of placed.values()) {
+        p.y = padT + (p.y - minY) * scale;
+      }
+    } else {
+      // center block vertically in band
+      const block = span;
+      const start = padT + (usable - block) / 2;
+      const delta = start - minY;
+      if (Math.abs(delta) > 1) {
+        for (const p of placed.values()) p.y += delta;
+      }
     }
   }
 
   for (const p of placed.values()) {
-    p.x = Math.min(960, Math.max(48, p.x));
-    p.y = Math.min(548, Math.max(48, p.y));
+    p.x = Math.min(MAP_W - 48, Math.max(48, p.x));
+    p.y = Math.min(padB, Math.max(padT, p.y));
   }
 
   const live = new Set(nodes.map((n) => n.id));
@@ -620,6 +662,8 @@ function layoutNetwork(network) {
     edges,
     map: placed,
     cols: COL,
+    mapH: MAP_H,
+    mapW: MAP_W,
     hasIdleBand: liveAgents.length > 0 && idleAgents.length > 0,
   };
 }
@@ -634,7 +678,7 @@ function networkSignature(network) {
   return stableJson({ nodes, edges });
 }
 
-function ensureNetChrome(cols) {
+function ensureNetChrome(cols, mapH = 520) {
   let chrome = netSvg.querySelector('g.net-chrome');
   if (!chrome) {
     chrome = svgEl('g', { class: 'net-chrome' });
@@ -662,6 +706,7 @@ function ensureNetChrome(cols) {
     defs.append(f);
   }
 
+  const bandH = Math.max(200, mapH - 28);
   const bands = [
       { key: 'agent', label: t('col_agent'), x: cols.agent },
       { key: 'model', label: t('col_model'), x: cols.model },
@@ -673,15 +718,15 @@ function ensureNetChrome(cols) {
   for (const b of bands) {
     chrome.append(svgEl('rect', {
       x: b.x - 52,
-      y: 18,
+      y: 12,
       width: 104,
-      height: 540,
-      rx: 18,
+      height: bandH,
+      rx: 16,
       class: 'net-col-band band-' + b.key,
     }));
     const label = svgEl('text', {
       x: b.x,
-      y: 40,
+      y: 32,
       'text-anchor': 'middle',
       class: 'net-col-label lab-' + b.key,
     });
@@ -721,7 +766,7 @@ function renderNetwork(network) {
   const soloId = resolveSoloAgentId(filtered, netFocusId);
   const view = soloAgentView(filtered, soloId) || filtered;
   const focusKey = `${soloId || ''}|${netFocusId || ''}`;
-  const sig = `layout-v15-ortho|${filterMode}|${focusKey}|${networkSignature(view)}`;
+  const sig = `layout-v16-fit|${filterMode}|${focusKey}|${networkSignature(view)}`;
   // force rebuild if legacy giant nested <svg> icons still present
   const hasLegacyGiant = Boolean(netSvg.querySelector('g.node-icon-g > svg'));
   if (sig === fpNet && !hasLegacyGiant && netSvg.querySelector('g.node-icon-g .node-icon-stroke') && netSvg.querySelector('path.net-edge, line.net-edge')) return;
@@ -737,6 +782,8 @@ function renderNetwork(network) {
   const placed = laid.placed;
   const edges = laid.edges;
   const map = laid.map;
+  const mapH = laid.mapH || 520;
+  const mapW = laid.mapW || 1040;
   const COL = laid.cols || {
     agent: 120,
     model: 320,
@@ -749,6 +796,10 @@ function renderNetwork(network) {
   // Detail panel only when user selected a node (X / Esc / empty click clears)
   const detailId = netFocusId || null;
 
+  // Keep SVG aspect fitted to panel (no page scroll for map)
+  netSvg.setAttribute('viewBox', `0 0 ${mapW} ${mapH}`);
+  netSvg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+
   let edgeLayer = netSvg.querySelector('g.net-edges');
   let nodeLayer = netSvg.querySelector('g.net-nodes');
   let empty = netSvg.querySelector('text.net-empty');
@@ -756,7 +807,7 @@ function renderNetwork(network) {
   if (!placed.length) {
     if (!empty) {
       while (netSvg.firstChild) netSvg.removeChild(netSvg.firstChild);
-      empty = svgEl('text', { x: 500, y: 300, 'text-anchor': 'middle', class: 'net-empty' });
+      empty = svgEl('text', { x: mapW / 2, y: mapH / 2, 'text-anchor': 'middle', class: 'net-empty' });
       empty.textContent = filterMode === 'working'
         ? t('net_empty_working')
         : t('net_empty');
@@ -774,7 +825,7 @@ function renderNetwork(network) {
   if (hub) hub.remove();
   for (const line of [...netSvg.querySelectorAll('g.net-edges line')]) line.remove();
 
-  ensureNetChrome(COL);
+  ensureNetChrome(COL, mapH);
 
   if (!edgeLayer) {
     edgeLayer = svgEl('g', { class: 'net-edges' });
@@ -835,8 +886,8 @@ function renderNetwork(network) {
 
   for (const n of placed) {
     const isAgent = n.kind === 'agent';
-    // Disc vs label proportion: agent slightly larger; leave air under disc for 2 text lines
-    const r = isAgent ? 22 : 17;
+    // Compact discs so dense stacks still read on one screen
+    const r = isAgent ? 18 : 14;
     const hot = n.alive || n.active || n.processAlive || ACTIVE_PHASES.has(n.phase);
     const idle = isAgent && !hot && (n.phase === 'idle' || !n.alive);
     const isSolo = isAgent && n.id === soloId;
