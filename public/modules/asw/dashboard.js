@@ -84,21 +84,10 @@ function visibleItems() {
   return lastAgents.map(workflowFromAgent);
 }
 
-const STAT_ICON = {
-  agents: 'agent',
-  alive: 'process',
-  work: 'ai',
-  tools: 'tool',
-};
-
 function buildStatCard(label, value, type, tip) {
   const card = el('div', `stat ${type}`);
   card.title = tip || '';
-  const top = el('div', 'stat-top');
-  const ico = el('i', `stat-ico kind-${type}`);
-  ico.append(makeIconSvg(STAT_ICON[type] || 'tool', { size: 14, className: 'ui-icon stat-svg' }));
-  top.append(ico, el('span', 'stat-label', label));
-  card.append(top, el('b', 'stat-value', String(value ?? 0)));
+  card.append(el('b', 'stat-value', String(value ?? 0)), el('span', 'stat-label', label));
   return card;
 }
 
@@ -125,7 +114,7 @@ function renderStats(summary) {
     return;
   }
   fpStats = sig;
-  if (stats.children.length !== cards.length || !stats.querySelector('.stat-top')) {
+  if (stats.children.length !== cards.length || stats.querySelector('.stat-ico')) {
     stats.replaceChildren(...cards.map(([label, value, type, tip]) =>
       buildStatCard(label, value, type, tip)));
     return;
