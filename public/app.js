@@ -466,9 +466,9 @@ function networkSignature(network) {
 
 function renderNetwork(network) {
   if (!netSvg) return;
-  // v2: icon glyphs instead of bare circles
-  const sig = `icons-v2|${networkSignature(network)}`;
-  if (sig === fpNet && netSvg.querySelector('text.node-icon')) return;
+  // v3: icons + flowing dashed edges for active links
+  const sig = `icons-v3-flow|${networkSignature(network)}`;
+  if (sig === fpNet && netSvg.querySelector('text.node-icon') && netSvg.querySelector('.net-edge')) return;
   fpNet = sig;
 
   const { placed, edges, map } = layoutNetwork(network);
@@ -503,37 +503,110 @@ function renderNetwork(network) {
     netSvg.append(nodeLayer);
   }
 
-  // Edges: rebuild only edge group (cheap) but avoid wiping whole svg
+  // Edges: dim solid | active dashed + glow + packet animation
   const edgeKey = (e) => `${e.from}=>${e.to}`;
-  const edgeMap = new Map(edges.map((e) => [edgeKey(e), e]));
-  const existingEdges = new Map();
-  for (const line of [...edgeLayer.querySelectorAll('line')]) {
-    existingEdges.set(line.dataset.key, line);
-  }
-  for (const [key, line] of existingEdges) {
-    if (!edgeMap.has(key)) line.remove();
-  }
+  const liveEdgeKeys = new Set();
+
   for (const e of edges) {
     const a = map.get(e.from);
     const b = map.get(e.to);
     if (!a || !b) continue;
     const key = edgeKey(e);
-    let line = existingEdges.get(key);
-    const cls = `net-edge ${e.active ? 'active' : 'dim'} kind-${e.kind || 'tool'}`;
-    if (!line) {
-      line = svgEl('line', {
-        x1: a.x, y1: a.y, x2: b.x, y2: b.y,
-        class: cls,
-      });
-      line.dataset.key = key;
-      edgeLayer.append(line);
-    } else {
-      line.setAttribute('x1', a.x);
-      line.setAttribute('y1', a.y);
-      line.setAttribute('x2', b.x);
-      line.setAttribute('y2', b.y);
-      if (line.getAttribute('class') !== cls) line.setAttribute('class', cls);
+    const kind = e.kind || 'tool';
+    const active = Boolean(e.active);
+    liveEdgeKeys.add(key);
+    if (active) {
+      liveEdgeKeys.add(`${key}:base`);
+      liveEdgeKeys.add(`${key}:packet`);
     }
+
+    if (active) {
+      let base = edgeLayer.querySelector(`[data-key="${CSS.escape(key)}:base"]`);
+      const baseCls = `net-edge active-base kind-${kind}`;
+      if (!base) {
+        base = svgEl('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, class: baseCls });
+        base.dataset.key = `${key}:base`;
+        edgeLayer.append(base);
+      } else {
+        base.setAttribute('x1', a.x);
+        base.setAttribute('y1', a.y);
+        base.setAttribute('x2', b.x);
+        base.setAttribute('y2', b.y);
+        if (base.getAttribute('class') !== baseCls) base.setAttribute('class', baseCls);
+      }
+
+      let line = edgeLayer.querySelector(`[data-key="${CSS.escape(key)}"]`);
+      // dataset keys with => may break CSS.escape query — use data-key match loop
+      if (!line) {
+        for (const eln of edgeLayer.querySelectorAll('line[data-key]')) {
+          if (eln.dataset.key === key) { line = eln; break; }
+        }
+      }
+      const cls = `net-edge active kind-${kind}`;
+      if (!line) {
+        line = svgEl('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, class: cls });
+        line.dataset.key = key;
+        edgeLayer.append(line);
+      } else {
+        line.setAttribute('x1', a.x);
+        line.setAttribute('y1', a.y);
+        line.setAttribute('x2', b.x);
+        line.setAttribute('y2', b.y);
+        if (line.getAttribute('class') !== cls) line.setAttribute('class', cls);
+      }
+
+      let packet = null;
+      for (const eln of edgeLayer.querySelectorAll('circle[data-key]')) {
+        if (eln.dataset.key === `${key}:packet`) { packet = eln; break; }
+      }
+      if (!packet) {
+        packet = svgEl('circle', { r: 3.5, class: `net-packet kind-${kind}` });
+        packet.dataset.key = `${key}:packet`;
+        edgeLayer.append(packet);
+      } else if (packet.getAttribute('class') !== `net-packet kind-${kind}`) {
+        packet.setAttribute('class', `net-packet kind-${kind}`);
+      }
+      const pathD = `M ${a.x} ${a.y} L ${b.x} ${b.y}`;
+      if (packet.dataset.path !== pathD) {
+        packet.dataset.path = pathD;
+        while (packet.firstChild) packet.removeChild(packet.firstChild);
+        packet.setAttribute('cx', a.x);
+        packet.setAttribute('cy', a.y);
+        const anim = svgEl('animateMotion', {
+          dur: '1.1s',
+          repeatCount: 'indefinite',
+          path: pathD,
+        });
+        packet.append(anim);
+        if (typeof anim.beginElement === 'function') {
+          try { anim.beginElement(); } catch { /* ignore */ }
+        }
+      }
+    } else {
+      for (const eln of [...edgeLayer.querySelectorAll('[data-key]')]) {
+        if (eln.dataset.key === `${key}:base` || eln.dataset.key === `${key}:packet`) eln.remove();
+      }
+      let line = null;
+      for (const eln of edgeLayer.querySelectorAll('line[data-key]')) {
+        if (eln.dataset.key === key) { line = eln; break; }
+      }
+      const cls = `net-edge dim kind-${kind}`;
+      if (!line) {
+        line = svgEl('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, class: cls });
+        line.dataset.key = key;
+        edgeLayer.append(line);
+      } else {
+        line.setAttribute('x1', a.x);
+        line.setAttribute('y1', a.y);
+        line.setAttribute('x2', b.x);
+        line.setAttribute('y2', b.y);
+        if (line.getAttribute('class') !== cls) line.setAttribute('class', cls);
+      }
+    }
+  }
+
+  for (const eln of [...edgeLayer.querySelectorAll('[data-key]')]) {
+    if (!liveEdgeKeys.has(eln.dataset.key)) eln.remove();
   }
 
   // Nodes

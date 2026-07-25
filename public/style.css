@@ -184,9 +184,47 @@ body{
 .net-svg{width:100%;height:100%;min-height:0;max-height:100%;display:block}
 .net-hub{fill:var(--primary);opacity:.35}
 .net-empty{fill:var(--text-secondary);font-size:15px;font-weight:500}
-.net-edge{stroke:var(--border-default);stroke-width:1.1;opacity:.28}
-.net-edge.active{stroke:var(--primary);stroke-width:2.1;opacity:.9}
-.net-edge.dim{stroke:var(--border-default);opacity:.18}
+/* inactive link */
+.net-edge{
+  stroke:var(--border-default);stroke-width:1.1;opacity:.22;
+  stroke-linecap:round;fill:none;
+}
+.net-edge.dim{stroke:var(--border-default);opacity:.16;stroke-dasharray:none}
+/* base glow under active link */
+.net-edge.active-base{
+  stroke:var(--primary);stroke-width:3.2;opacity:.22;
+  stroke-linecap:round;fill:none;filter:blur(0.5px);
+}
+/* dashed “packet” line — animated dashoffset = đang truyền */
+.net-edge.active{
+  stroke:var(--primary);stroke-width:2.2;opacity:.95;
+  stroke-linecap:round;stroke-dasharray:10 8;
+  animation:edge-flow .75s linear infinite;
+}
+.net-edge.active.kind-model{stroke:var(--info)}
+.net-edge.active.kind-workspace{stroke:var(--warning)}
+.net-edge.active.kind-process{stroke:var(--success)}
+.net-edge.active.kind-terminal{stroke:var(--tool-terminal)}
+.net-edge.active.kind-file{stroke:var(--tool-file)}
+.net-edge.active.kind-web{stroke:var(--tool-web)}
+.net-edge.active.kind-mcp{stroke:var(--tool-mcp)}
+.net-edge.active-base.kind-model{stroke:var(--info)}
+.net-edge.active-base.kind-workspace{stroke:var(--warning)}
+.net-edge.active-base.kind-process{stroke:var(--success)}
+@keyframes edge-flow{
+  from{stroke-dashoffset:0}
+  to{stroke-dashoffset:-36}
+}
+/* moving packet dot on active links */
+.net-packet{
+  fill:var(--primary);opacity:.95;
+  filter:drop-shadow(0 0 3px color-mix(in srgb,var(--primary) 70%,transparent));
+}
+.net-packet.kind-model{fill:var(--info)}
+.net-packet.kind-workspace{fill:var(--warning)}
+.net-packet.kind-process{fill:var(--success)}
+.net-packet.kind-terminal{fill:var(--tool-terminal)}
+.net-packet.kind-file{fill:var(--tool-file)}
 .net-node .node-disc{fill:var(--bg-secondary);stroke:var(--border-default);stroke-width:1.5}
 .net-node.hot .node-disc{stroke:var(--primary);stroke-width:2}
 .net-node.cool .node-disc{opacity:.95}
@@ -483,6 +521,7 @@ article footer .badge{padding:3px 8px;border-radius:6px;font-weight:700;letter-s
 
 @keyframes glow{0%,100%{opacity:.4}50%{opacity:1}}
 @keyframes travel{from{left:0}to{left:calc(100% - 6px)}}
+/* edge-flow defined above with network edges */
 /* No enter-fade on poll refresh — prevents screen flicker every 2s */
 article,.stat,.flow-row,.tool-node{animation:none}
 .net-edge,.net-node .node-disc{transition:stroke .25s ease,stroke-width .25s ease,opacity .25s ease}
