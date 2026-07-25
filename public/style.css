@@ -231,6 +231,46 @@ body{
   background:var(--bg-secondary);border:1px solid var(--border-default);border-radius:12px;
   box-shadow:var(--shadow);
 }
+.panel-toolbar.toolbar-compact{padding-bottom:6px;gap:8px}
+.tabs-simple button{padding:8px 16px}
+
+/* Live = one scene: flow + cards */
+.live-split{
+  display:grid;grid-template-rows:minmax(0,1.2fr) minmax(140px,.8fr);gap:0;overflow:hidden;padding:0;
+}
+.live-flow{
+  min-height:0;overflow:auto;border-bottom:1px solid var(--border-default);
+  border-radius:0;box-shadow:none;background:transparent;
+}
+.live-board{min-height:0;overflow:auto;padding:8px 10px 10px;background:var(--bg-primary)}
+.live-board-head{
+  font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;
+  color:var(--text-secondary);margin:0 0 8px;padding:0 2px;
+}
+.live-board .board{padding:0}
+
+/* More = history + context, one scene */
+.more-split{
+  display:grid;grid-template-columns:1fr 1fr;gap:0;min-height:0;overflow:hidden;padding:0;
+}
+.more-block{
+  min-height:0;overflow:auto;padding:10px 12px;
+  border-right:1px solid var(--border-default);
+}
+.more-block:last-child{border-right:0}
+.more-block h3{
+  margin:0 0 8px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;
+  color:var(--text-secondary);
+}
+.more-block .history,.more-block .context-board{
+  height:auto;max-height:none;overflow:visible;padding:0;border:0;box-shadow:none;background:transparent;
+}
+@media(max-width:900px){
+  .live-split{grid-template-rows:minmax(0,1fr) minmax(0,1fr)}
+  .more-split{grid-template-columns:1fr}
+  .more-block{border-right:0;border-bottom:1px solid var(--border-default)}
+  .more-block:last-child{border-bottom:0}
+}
 
 /* Network graph — layered columns, curved active edges */
 .net-shell{

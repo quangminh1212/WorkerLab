@@ -23,7 +23,7 @@ test('dashboard assets exist and wire API routes', async () => {
   assert.match(html, /Lịch sử tool|id="history"/);
   assert.match(html, /mainTabs|data-tab|class="app"/);
   assert.match(html, /Hoạt động|Lịch sử tool|tab-count/);
-  assert.match(html, /Tham chiếu|id="context"|data-tab="context"/);
+  assert.match(html, /id="context"|data-tab="more"|tab_more|live-split/);
   // layered modules (AUTOSAR-inspired ASW/BSW/Services)
   assert.match(boot, /modules\/asw\/dashboard/);
   assert.match(dash, /api\/summary/);

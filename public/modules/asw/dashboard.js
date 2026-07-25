@@ -134,7 +134,7 @@ function updateTabCounts() {
   const s = lastContext?.summary || {};
   const ctxN = (s.mcpTotal || 0) + (s.skills || 0) + (s.rules || 0) + (s.workflows || 0)
     + (s.plugins || 0) + (s.subagents || 0);
-  const map = { flow: shown, net: netN, history: histN, board: shown, context: ctxN };
+  const map = { flow: shown, net: netN, more: histN + ctxN };
   document.querySelectorAll('.tab-count[data-count]').forEach((node) => {
     const key = node.dataset.count;
     const n = map[key] ?? 0;
@@ -176,7 +176,7 @@ function netLabel(node, agents = []) {
 }
 
 /** Filter network graph by agent liveness / phase. Keeps shared neighbors of kept agents. */
-function filterNetwork(network, mode = netFilterMode) {
+function filterNetwork(network, mode = filterMode) {
   const nodes = [...(network?.nodes || [])];
   const edges = [...(network?.edges || [])];
   if (!nodes.length || mode === 'all') return { nodes, edges, updatedAt: network?.updatedAt };
@@ -601,9 +601,9 @@ function upsertEdgePath(layer, key, d, cls) {
 
 function renderNetwork(network) {
   if (!netSvg) return;
-  const filtered = filterNetwork(network, netFilterMode);
+  const filtered = filterNetwork(network, filterMode);
   const focusKey = netFocusId || '';
-  const sig = `layout-v9-outline|${netFilterMode}|${focusKey}|${networkSignature(filtered)}`;
+  const sig = `layout-v10-calm|${filterMode}|${focusKey}|${networkSignature(filtered)}`;
   if (sig === fpNet && netSvg.querySelector('g.node-icon-g path') && netSvg.querySelector('path.net-edge')) return;
   fpNet = sig;
 
@@ -634,12 +634,12 @@ function renderNetwork(network) {
     if (!empty) {
       while (netSvg.firstChild) netSvg.removeChild(netSvg.firstChild);
       empty = svgEl('text', { x: 500, y: 300, 'text-anchor': 'middle', class: 'net-empty' });
-      empty.textContent = netFilterMode === 'working'
+      empty.textContent = filterMode === 'working'
         ? t('net_empty_working')
         : t('net_empty');
       netSvg.append(empty);
     } else {
-      empty.textContent = netFilterMode === 'working'
+      empty.textContent = filterMode === 'working'
         ? t('net_empty_working')
         : t('net_empty');
     }
@@ -1327,9 +1327,25 @@ if (defaultFilterSelect) {
   });
 }
 
-// Main tabs — one screen, no page scroll
+// Main tabs — calm 3 scenes only: live | map | more
+const TAB_ALIASES = {
+  board: 'flow',
+  history: 'more',
+  context: 'more',
+  live: 'flow',
+  map: 'net',
+  info: 'more',
+};
+
+function normalizeTab(name) {
+  if (!name) return 'flow';
+  return TAB_ALIASES[name] || name;
+}
+
 function setTab(name) {
   if (!name) return;
+  name = normalizeTab(name);
+  if (!['flow', 'net', 'more'].includes(name)) name = 'flow';
   activeTab = name;
   localStorage.setItem('workerlab-tab', name);
   mainTabs?.querySelectorAll('button[data-tab]').forEach((btn) => {
@@ -1343,36 +1359,13 @@ function setTab(name) {
     if (on) panel.removeAttribute('hidden');
     else panel.setAttribute('hidden', '');
   });
-  // Re-paint network when tab becomes visible (SVG may have 0 size while hidden)
   if (name === 'net' && lastNetwork) {
     fpNet = '';
     renderNetwork(lastNetwork);
   }
 }
 renderNetLegend();
-// Net filter buttons
-if (netFilters) {
-  netFilters.querySelectorAll('button[data-net-filter]').forEach((btn) => {
-    const on = btn.dataset.netFilter === netFilterMode;
-    btn.classList.toggle('active', on);
-    btn.setAttribute('aria-selected', on ? 'true' : 'false');
-  });
-  netFilters.addEventListener('click', (ev) => {
-    const btn = ev.target.closest('button[data-net-filter]');
-    if (!btn) return;
-    const next = btn.dataset.netFilter;
-    if (!FILTER_OPTIONS.has(next)) return;
-    netFilterMode = /** @type {'working'|'alive'|'all'} */ (next);
-    localStorage.setItem('workerlab-net-filter', netFilterMode);
-    netFilters.querySelectorAll('button[data-net-filter]').forEach((b) => {
-      const active = b.dataset.netFilter === netFilterMode;
-      b.classList.toggle('active', active);
-      b.setAttribute('aria-selected', active ? 'true' : 'false');
-    });
-    fpNet = '';
-    if (lastNetwork) renderNetwork(lastNetwork);
-  });
-}
+// netFilters removed — map uses same Live filter
 // Click node ΓåÆ focus; click empty SVG ΓåÆ clear
 // SVG path/text targets: use composedPath + parent walk (closest can miss)
 function netNodeFromEvent(ev) {
@@ -1404,13 +1397,13 @@ netSvg?.addEventListener('keydown', (ev) => {
   setNetFocus(g.dataset.id === netFocusId ? null : g.dataset.id);
 });
 
-setTab(activeTab);
+setTab(normalizeTab(activeTab));
 mainTabs?.addEventListener('click', (ev) => {
   const btn = ev.target.closest('button[data-tab]');
   if (!btn) return;
   setTab(btn.dataset.tab);
 });
-// Keyboard: 1-5 switch tabs; Esc clears map focus
+// Keyboard: 1-3 switch tabs; Esc clears map focus
 document.addEventListener('keydown', (ev) => {
   if (ev.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(ev.target.tagName)) return;
   if (ev.key === 'Escape' && netFocusId) {
@@ -1418,7 +1411,7 @@ document.addEventListener('keydown', (ev) => {
     setNetFocus(null);
     return;
   }
-  const map = { 1: 'flow', 2: 'net', 3: 'history', 4: 'board', 5: 'context' };
+  const map = { 1: 'flow', 2: 'net', 3: 'more' };
   if (map[ev.key]) {
     ev.preventDefault();
     setTab(map[ev.key]);
@@ -1431,8 +1424,11 @@ filterBar?.addEventListener('click', (ev) => {
   const next = btn.dataset.filter;
   if (!FILTER_OPTIONS.has(next)) return;
   filterMode = /** @type {'working'|'alive'|'all'} */ (next);
+  netFilterMode = filterMode;
   localStorage.setItem('workerlab-filter', filterMode);
+  localStorage.setItem('workerlab-net-filter', filterMode);
   if (defaultFilterSelect) defaultFilterSelect.value = filterMode;
+  fpNet = '';
   render({ force: true });
 });
 
@@ -1495,7 +1491,7 @@ async function refresh() {
       };
     }
     render();
-    setText(health, `${t('health_live')} ┬╖ ${new Date().toLocaleTimeString(localeTag())}`);
+    setText(health, `${t('health_live')} · ${new Date().toLocaleTimeString(localeTag())}`);
     liveDot?.classList.remove('off');
   } catch (error) {
     console.error('[WorkerLab] refresh failed', error);
