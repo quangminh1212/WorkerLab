@@ -7,14 +7,16 @@
   <title>WorkerLab — Theo dõi agent</title>
   <!-- System font stack only — CSP style-src 'self' (no third-party fonts) -->
   <link rel="icon" href="/images/logos/logo.png" type="image/png">
-  <link rel="stylesheet" href="/style.css?v=mods26">
+  <link rel="stylesheet" href="/style.css?v=mods27">
 </head>
 <body>
 <div class="app">
   <!-- VS Code title bar -->
   <header class="titlebar app-header" role="banner">
     <div class="titlebar-left brand">
-      <img class="brand-logo" src="/images/logos/logo.png" width="100" height="28" alt="XLab" data-i18n-aria="brand_logo_alt">
+      <!-- Dark titlebar: light XLab mark · Light theme: original XLab Web PNG -->
+      <img class="brand-logo brand-logo--dark" src="/images/logos/logo-on-dark.svg" width="88" height="24" alt="XLab" data-i18n-aria="brand_logo_alt">
+      <img class="brand-logo brand-logo--light" src="/images/logos/logo.png" width="88" height="24" alt="XLab" data-i18n-aria="brand_logo_alt">
       <h1 class="titlebar-title">WorkerLab</h1>
       <p class="brand-tagline" data-i18n="brand_tagline">Agent local · Settings để đổi theme / poll</p>
     </div>
@@ -244,6 +246,6 @@
     <footer><span class="badge"></span><time></time></footer>
   </article>
 </template>
-<script type="module" src="/app.js?v=mods26"></script>
+<script type="module" src="/app.js?v=mods27"></script>
 </body>
 </html>

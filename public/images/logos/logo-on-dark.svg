@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 64" role="img" aria-label="XLab">
+  <!-- Title-bar variant of XLab Web mark: light glyphs + brand teal (#00A19A) on dark chrome -->
+  <g fill="#E8E8E8">
+    <!-- Geometric X (approximates XLab monogram) -->
+    <path d="M8 8 L34 32 L8 56 H22 L40 36 L58 56 H72 L46 32 L72 8 H58 L40 28 L22 8 Z"/>
+  </g>
+  <!-- Teal diamond accent (XLab brand) -->
+  <path d="M34 36 L46 48 L34 54 L22 48 Z" fill="#00A19A"/>
+  <!-- LAB wordmark -->
+  <text x="84" y="46" font-family="Segoe UI,Arial,Helvetica,sans-serif" font-size="36" font-weight="700" fill="#E8E8E8" letter-spacing="1">LAB</text>
+</svg>

@@ -255,12 +255,16 @@ html[data-theme="light"][data-palette="aurora"]{ --statusbar-bg:#af00db; }
   display:flex;align-items:center;gap:2px;flex-shrink:0;
   -webkit-app-region:no-drag;
 }
-/* XLab Web logo (public/images/logos/logo.png) */
+/* XLab Web logo — dark-on-dark PNG is invisible; swap variants by theme */
 .brand-logo{
-  flex-shrink:0;display:block;
-  height:20px;width:auto;max-width:72px;
+  flex-shrink:0;display:none;
+  height:22px;width:auto;max-width:96px;
   object-fit:contain;object-position:left center;
 }
+/* Default (Dark+ titlebar #3c3c3c): light SVG mark */
+html:not([data-theme="light"]) .brand-logo--dark{display:block}
+/* Light titlebar: original XLab Web PNG (dark ink) */
+html[data-theme="light"] .brand-logo--light{display:block}
 .brand-mark{display:none}
 .titlebar-title,.app-header .brand h1,.app-header h1{
   margin:0;font-size:12px;font-weight:400;letter-spacing:0;line-height:1;
