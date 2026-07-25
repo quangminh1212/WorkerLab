@@ -336,7 +336,7 @@ article footer .badge{padding:3px 8px;border-radius:6px;font-weight:700;letter-s
 
 @keyframes glow{0%,100%{opacity:.4}50%{opacity:1}}
 @keyframes travel{from{left:0}to{left:calc(100% - 6px)}}
-/* No enter-fade on poll refresh — prevents screen flicker every 3s */
+/* No enter-fade on poll refresh — prevents screen flicker every 2s */
 article,.stat,.flow-row,.tool-node{animation:none}
 .net-edge,.net-node .node-disc{transition:stroke .25s ease,stroke-width .25s ease,opacity .25s ease}
 .stat b{transition:none}

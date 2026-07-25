@@ -696,5 +696,5 @@ setInterval(() => {
     // leave times to next data poll to avoid thrash
   }
 }, 1000);
-setInterval(refresh, 3000);
+setInterval(refresh, 2000);
 refresh();
