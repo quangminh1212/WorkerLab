@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "workerlab"
 version = "0.2.0"
-description = "WorkerLab — OpenWorker-backed durable jobs for Hermes (labs/openworker + labs/openwork)"
+description = "WorkerLab — durable file-backed jobs for Hermes"
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }

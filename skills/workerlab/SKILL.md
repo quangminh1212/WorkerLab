@@ -1,28 +1,23 @@
 ---
 name: workerlab
-description: OpenWorker-backed durable worker jobs for Hermes — enqueue, run, track status from highest-star OpenWork/OpenWorker sources.
+description: Durable file-backed worker jobs for Hermes — enqueue, run, track status.
 ---
 
 # WorkerLab
 
-File-backed worker queue aligned with **OpenWorker** automation `TaskRun` models.
+File-backed worker queue with status lifecycle `queued|running|ok|error|skipped`.
 
-Upstream (pinned under `labs/`):
-
-1. **different-ai/openwork** (~17k★) — desktop / MCP workflows
-2. **andrewyng/openworker** (~3.5k★) — Python engine (`coworker/`)
+External OpenWork / OpenWorker projects are documentation references only (not submodules).
 
 ## When to use
 
 - Background / batch jobs that should survive chat restarts
-- OpenWorker-shaped status lifecycle: `queued|running|ok|error|skipped`
 - Hermes skill `/workerlab` or CLI `workerlab`
 
 ## CLI
 
 ```powershell
 cd C:\Dev\WorkerLab
-git submodule update --init --depth 1
 python -m pip install -e .
 workerlab smoke
 workerlab sources
@@ -35,7 +30,7 @@ workerlab status runs\demo
 
 ## Rules
 
-1. One job → one `run_id` (OpenWorker TaskRun style)
+1. One job → one `run_id`
 2. Claim then finish (no silent drop)
 3. Prefer project dir under `runs/` for local experiments
 

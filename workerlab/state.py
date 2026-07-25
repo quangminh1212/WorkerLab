@@ -1,7 +1,6 @@
 """File-backed job project state (YAML).
 
-Job shape mirrors OpenWorker automation TaskRun fields
-(see labs/openworker/coworker/automation/models.py):
+Job shape:
   run_id, status (queued|running|ok|error|skipped), trigger, artifacts, error, result_text
 """
 
@@ -15,9 +14,8 @@ from typing import Any
 
 import yaml
 
-# Align with OpenWorker TaskRun.status (+ queued for local queue layer)
 VALID_STATUSES = ("queued", "running", "ok", "error", "skipped")
-# Accept legacy WorkerLab names on read
+# Accept legacy names on read
 _STATUS_ALIASES = {
     "done": "ok",
     "failed": "error",
@@ -60,7 +58,7 @@ def load_state(project: Path) -> dict[str, Any]:
     if not isinstance(data, dict):
         raise ValueError(f"invalid state file: {sp}")
     data.setdefault("name", project_dir(project).name)
-    data.setdefault("source", "openworker")
+    data.setdefault("source", "workerlab")
     data.setdefault("jobs", [])
     if not isinstance(data["jobs"], list):
         data["jobs"] = []
@@ -92,7 +90,7 @@ def init_project(project: Path, name: str | None = None) -> Path:
         return sp
     state = {
         "name": name or root.name,
-        "source": "openworker",
+        "source": "workerlab",
         "created_at": _utc_now(),
         "jobs": [],
     }
@@ -107,7 +105,7 @@ def enqueue_job(
     instructions: str | None = None,
     trigger: str = "manual",
 ) -> dict[str, Any]:
-    """Enqueue a job shaped like OpenWorker TaskRun (+ title/instructions)."""
+    """Enqueue a job with title/instructions/payload."""
     state = load_state(project)
     run_id = "run-" + uuid.uuid4().hex[:10]
     job = {

@@ -4,7 +4,7 @@ from workerlab import __version__
 from workerlab.sources import check_catalog, format_catalog, load_catalog
 from workerlab.state import enqueue_job, init_project, load_state, status_report
 from workerlab.cli import main
-from workerlab.upstream import load_openworker_models, probe_upstream
+from workerlab.upstream import probe_self
 
 
 def test_version():
@@ -18,23 +18,20 @@ def test_cli_smoke():
 def test_sources_catalog():
     entries = load_catalog()
     ids = {e.id for e in entries}
+    # External references only — not vendored submodules
     assert "openwork" in ids
     assert "openworker" in ids
-    # highest-star entry first in formatted output
+    assert all(e.status == "referenced" or e.id == "hermes-agent" for e in entries)
     text = format_catalog()
     assert "different-ai/openwork" in text
     assert "andrewyng/openworker" in text
     assert check_catalog() == []
 
 
-def test_upstream_openworker_models():
-    probe = probe_upstream()
-    assert probe.openworker_ok
-    assert probe.openwork_ok
-    assert probe.models_ok
-    mod = load_openworker_models()
-    assert hasattr(mod, "TaskRun")
-    assert hasattr(mod, "ScheduledTask")
+def test_self_probe():
+    probe = probe_self()
+    assert probe.package_ok
+    assert probe.state_module_ok
 
 
 def test_job_lifecycle(tmp_path: Path):

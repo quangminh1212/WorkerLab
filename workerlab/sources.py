@@ -1,4 +1,4 @@
-"""GitHub upstream catalog for WorkerLab (OpenWork / OpenWorker)."""
+"""Reference catalog of external projects (not vendored into this repo)."""
 
 from __future__ import annotations
 
@@ -72,7 +72,7 @@ def check_catalog(root: Path | None = None) -> list[str]:
 
 
 def format_catalog() -> str:
-    lines = ["WorkerLab OpenWorker / OpenWork sources (by stars):", ""]
+    lines = ["WorkerLab reference sources (by stars):", ""]
     entries = sorted(
         load_catalog(),
         key=lambda x: (-(x.stars or 0), x.id),
@@ -88,5 +88,5 @@ def format_catalog() -> str:
         for p in problems:
             lines.append(f"  - {p}")
     else:
-        lines.append("check: PASS (all integrated evidence present)")
+        lines.append("check: PASS (catalog OK; third-party not vendored)")
     return "\n".join(lines)

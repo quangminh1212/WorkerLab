@@ -1,4 +1,4 @@
-"""WorkerLab CLI — OpenWorker-backed jobs + Hermes attach."""
+"""WorkerLab CLI — durable file-backed jobs + Hermes attach."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ from workerlab.state import (
     load_state,
     status_report,
 )
-from workerlab.upstream import format_probe, probe_upstream, repo_layout_summary
+from workerlab.upstream import format_probe, probe_self, repo_layout_summary
 
 
 def _ensure_utf8_stdio() -> None:
@@ -34,7 +34,7 @@ def _cmd_smoke(_: argparse.Namespace) -> int:
     print(f"workerlab {__version__} OK")
     print(repo_layout_summary().rstrip())
     problems = check_catalog()
-    probe = probe_upstream()
+    probe = probe_self()
     print(format_probe(probe))
     if problems:
         print("sources: FAIL")
@@ -42,7 +42,7 @@ def _cmd_smoke(_: argparse.Namespace) -> int:
             print(f"  - {p}")
         return 1
     print("sources: PASS")
-    if not (probe.openworker_ok and probe.openwork_ok and probe.models_ok):
+    if not (probe.package_ok and probe.state_module_ok):
         print("smoke=fail")
         return 1
     print("smoke=pass")
@@ -55,15 +55,15 @@ def _cmd_sources(_: argparse.Namespace) -> int:
 
 
 def _cmd_upstream(_: argparse.Namespace) -> int:
-    probe = probe_upstream()
+    probe = probe_self()
     print(format_probe(probe))
-    return 0 if (probe.openworker_ok and probe.openwork_ok and probe.models_ok) else 1
+    return 0 if (probe.package_ok and probe.state_module_ok) else 1
 
 
 def _cmd_init(args: argparse.Namespace) -> int:
     path = Path(args.path)
     sp = init_project(path, name=args.name)
-    print(f"initialized {path} (source=openworker)")
+    print(f"initialized {path} (source=workerlab)")
     print(f"  state: {sp}")
     return 0
 
@@ -114,7 +114,6 @@ def _cmd_run(args: argparse.Namespace) -> int:
                 "instructions": job.get("instructions"),
                 "payload": job.get("payload") or {},
                 "engine": "workerlab-local",
-                "upstream": "andrewyng/openworker TaskRun shape",
             }
             finish_job(
                 project,
@@ -151,21 +150,18 @@ def _cmd_version(_: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="workerlab",
-        description=(
-            "WorkerLab — OpenWorker-backed durable jobs for Hermes "
-            "(labs/openworker + labs/openwork)"
-        ),
+        description="WorkerLab — durable file-backed jobs for Hermes",
     )
     p.add_argument("--version", action="store_true", help="print version")
     sub = p.add_subparsers(dest="cmd")
 
-    sp = sub.add_parser("smoke", help="sanity check + upstream probe")
+    sp = sub.add_parser("smoke", help="sanity check + self probe")
     sp.set_defaults(func=_cmd_smoke)
 
-    sp = sub.add_parser("sources", help="list OpenWorker/OpenWork catalog")
+    sp = sub.add_parser("sources", help="list reference source catalog")
     sp.set_defaults(func=_cmd_sources)
 
-    sp = sub.add_parser("upstream", help="probe labs/openworker + labs/openwork")
+    sp = sub.add_parser("upstream", help="self probe (package + job model)")
     sp.set_defaults(func=_cmd_upstream)
 
     sp = sub.add_parser("version", help="print version")
@@ -176,16 +172,16 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--name", default=None, help="project name")
     sp.set_defaults(func=_cmd_init)
 
-    sp = sub.add_parser("enqueue", help="enqueue a job (OpenWorker TaskRun shape)")
+    sp = sub.add_parser("enqueue", help="enqueue a job")
     sp.add_argument("project", help="project directory")
     sp.add_argument("--title", required=True, help="job title")
-    sp.add_argument("--instructions", default=None, help="OpenWorker-style instructions")
+    sp.add_argument("--instructions", default=None, help="job instructions")
     sp.add_argument("--payload", default=None, help="JSON payload")
     sp.add_argument(
         "--trigger",
         default="manual",
         choices=["manual", "schedule", "catchup"],
-        help="OpenWorker TaskRun trigger",
+        help="job trigger",
     )
     sp.set_defaults(func=_cmd_enqueue)
 

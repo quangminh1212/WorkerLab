@@ -1,8 +1,0 @@
-[submodule "labs/openworker"]
-	path = labs/openworker
-	url = https://github.com/andrewyng/openworker.git
-	branch = main
-[submodule "labs/openwork"]
-	path = labs/openwork
-	url = https://github.com/different-ai/openwork.git
-	branch = dev
