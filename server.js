@@ -238,7 +238,8 @@ async function serveStatic(res, name) {
   res.writeHead(200, {
     ...SECURITY_HEADERS,
     'content-type': MIME[ext] || 'application/octet-stream',
-    'cache-control': 'no-cache',
+    // Always revalidate UI assets so map/module tweaks show without stale cache
+    'cache-control': 'no-store, max-age=0, must-revalidate',
     'content-length': data.length,
   });
   res.end(data);

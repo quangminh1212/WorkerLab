@@ -731,27 +731,7 @@ function ensureNetChrome(cols, mapH = 520, colStep = 180) {
     defs.append(f);
   }
 
-  const bandH = Math.max(280, mapH - 16);
-  // Soft column bands only — labels live in the module header legend
-  const half = Math.max(44, Math.min(86, Math.round(colStep * 0.4)));
-  const bands = [
-    { key: 'agent', x: cols.agent },
-    { key: 'model', x: cols.model },
-    { key: 'workspace', x: cols.workspace },
-    { key: 'process', x: cols.process },
-    { key: 'tool', x: cols.tool },
-    { key: 'mcp', x: cols.mcp },
-  ];
-  for (const b of bands) {
-    chrome.append(svgEl('rect', {
-      x: b.x - half,
-      y: 4,
-      width: half * 2,
-      height: bandH,
-      rx: 12,
-      class: 'net-col-band band-' + b.key,
-    }));
-  }
+  // No in-map column bands/labels — kinds are shown only in the header legend
   return chrome;
 }
 
