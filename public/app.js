@@ -281,12 +281,14 @@ function netLabel(node, agents = []) {
     const same = agents.filter((a) => a.kind === 'agent' && a.label === node.label);
     let name = raw;
     if (same.length > 1) {
-      const sid = String(node.sessionId || node.id || '');
-      const short = sid.includes('_')
-        ? sid.split('_').pop().slice(0, 4)
-        : sid.replace(/^.*:/, '').slice(0, 4);
-      name = short ? `${raw} ·${short}` : raw;
-    }
+          const sid = String(node.sessionId || node.id || '');
+          // prefer last 4 of uuid/session so two Grok sessions don't both show ·019f
+          const bare = sid.includes(':') ? sid.split(':').pop() : sid;
+          const short = bare.includes('_')
+            ? bare.split('_').pop().slice(-4)
+            : bare.replace(/-/g, '').slice(-4);
+          name = short ? `${raw} ·${short}` : raw;
+        }
     return name.length > 18 ? `${name.slice(0, 17)}…` : name;
   }
   if (kind === 'process') return raw.length > 14 ? raw.slice(0, 13) : raw;
