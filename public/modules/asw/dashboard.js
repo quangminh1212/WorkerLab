@@ -819,45 +819,44 @@ function renderNetwork(network) {
       const legacy = g.querySelector('text.node-icon');
       if (legacy) legacy.remove();
       if (isAgent && !g.querySelector('text.node-sub')) {
-        g.append(svgEl('text', { y: r + 28, 'text-anchor': 'middle', class: 'node-sub' }));
+        g.append(svgEl('text', { y: r + 32, 'text-anchor': 'middle', class: 'node-sub' }));
       }
     }
 
     let pulse = g.querySelector('circle.node-pulse');
     const wantPulse = isAgent && hot && !isFaded;
     if (wantPulse && !pulse) {
-      pulse = svgEl('circle', { r: r + 8, class: 'node-pulse' });
+      pulse = svgEl('circle', { r: r + 6, class: 'node-pulse' });
       g.insertBefore(pulse, g.querySelector('.node-disc') || g.firstChild);
     } else if (!wantPulse && pulse) {
       pulse.remove();
     } else if (pulse) {
-      pulse.setAttribute('r', String(r + 8));
+      pulse.setAttribute('r', String(r + 6));
     }
 
-    // focus ring
     let ring = g.querySelector('circle.node-focus-ring');
     if (isFocus && !ring) {
-      ring = svgEl('circle', { r: r + 10, class: 'node-focus-ring' });
+      ring = svgEl('circle', { r: r + 8, class: 'node-focus-ring' });
       g.insertBefore(ring, g.querySelector('.node-disc') || g.firstChild);
     } else if (!isFocus && ring) {
       ring.remove();
     } else if (ring) {
-      ring.setAttribute('r', String(r + 10));
+      ring.setAttribute('r', String(r + 8));
     }
 
     const disc = g.querySelector('circle.node-disc');
-        if (disc) disc.setAttribute('r', String(r));
-        let hit = g.querySelector('circle.node-hit');
-        if (!hit) {
-          hit = svgEl('circle', { r: String(r + 14), class: 'node-hit', fill: 'transparent', stroke: 'none' });
-          g.insertBefore(hit, g.firstChild);
-        } else {
-          hit.setAttribute('r', String(r + 14));
-        }
-        const label = g.querySelector('text.node-label');
-        if (label) label.setAttribute('y', String(r + 15));
-        const sub = g.querySelector('text.node-sub');
-        if (sub) sub.setAttribute('y', String(r + 28));
+    if (disc) disc.setAttribute('r', String(r));
+    let hit = g.querySelector('circle.node-hit');
+    if (!hit) {
+      hit = svgEl('circle', { r: String(r + 12), class: 'node-hit', fill: 'transparent', stroke: 'none' });
+      g.insertBefore(hit, g.firstChild);
+    } else {
+      hit.setAttribute('r', String(r + 12));
+    }
+    const label = g.querySelector('text.node-label');
+    if (label) label.setAttribute('y', String(r + 18));
+    const sub = g.querySelector('text.node-sub');
+    if (sub) sub.setAttribute('y', String(r + 32));
 
     syncNodeIcon(g, n, isAgent);
     setText(label, netLabel(n, agentsAll));
@@ -866,13 +865,13 @@ function renderNetwork(network) {
     }
     const aria = [kindLabels[n.kind] || n.kind, n.label, phaseLabels[n.phase] || n.phase || '', n.status || '']
       .filter(Boolean)
-      .join(' ┬╖ ');
+      .join(' · ');
     g.setAttribute('aria-label', aria);
     setText(
       g.querySelector('title'),
       [kindLabels[n.kind] || n.kind, n.label, n.status || n.phase || '', n.detail || n.title || '']
         .filter(Boolean)
-        .join(' ┬╖ '),
+        .join(' · '),
     );
   }
 
