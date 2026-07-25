@@ -38,6 +38,9 @@
     <button type="button" role="tab" data-tab="board" aria-selected="false" aria-controls="panel-board" title="Phím 4">
       <span class="tab-label">Thẻ phiên</span><em class="tab-count" data-count="board">0</em>
     </button>
+    <button type="button" role="tab" data-tab="context" aria-selected="false" aria-controls="panel-context" title="Phím 5">
+      <span class="tab-label">Tham chiếu</span><em class="tab-count" data-count="context">0</em>
+    </button>
   </nav>
 
   <main class="panels">
@@ -102,6 +105,19 @@
       </div>
       <div class="panel-body">
         <div id="board" class="board"></div>
+      </div>
+    </section>
+
+    <section class="panel" id="panel-context" role="tabpanel" data-panel="context" hidden>
+      <div class="panel-toolbar">
+        <div>
+          <h2>Agent CLI tham chiếu gì?</h2>
+          <p>MCP · skill · rule · workflow · plugin · subagent · project (local config)</p>
+        </div>
+        <span id="contextMeta" class="panel-meta">—</span>
+      </div>
+      <div class="panel-body">
+        <div id="context" class="context-board" aria-live="polite"></div>
       </div>
     </section>
   </main>

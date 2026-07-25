@@ -23,6 +23,7 @@ from workerlab.state import (
     load_state,
     status_report,
 )
+from workerlab.context import collect_context
 from workerlab.upstream import format_probe, probe_self, repo_layout_summary
 
 
@@ -196,6 +197,32 @@ def _cmd_version(_: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_context(args: argparse.Namespace) -> int:
+    data = collect_context()
+    if args.json:
+        print(json.dumps(data, ensure_ascii=False, indent=2))
+        return 0
+    s = data.get("summary") or {}
+    print(
+        f"WorkerLab context @ {data.get('updatedAt')}\n"
+        f"  model={s.get('modelDefault') or '-'}  "
+        f"mcp={s.get('mcpOn')}/{s.get('mcpTotal')}  "
+        f"skills={s.get('skills')}  workflows={s.get('workflows')}  "
+        f"rules={s.get('rules')}  plugins={s.get('plugins')}  "
+        f"subagents={s.get('subagents')}  projects={s.get('projects')}"
+    )
+    for g in data.get("groups") or []:
+        print(f"\n[{g.get('kind')}] {g.get('title')} ({g.get('count')}) — {g.get('hint') or ''}")
+        for it in (g.get("items") or [])[:40]:
+            flag = ""
+            if "enabled" in it:
+                flag = " ON " if it.get("enabled") else " off"
+            print(f"  -{flag} {it.get('label') or it.get('id')}")
+        if (g.get("count") or 0) > 40:
+            print(f"  … +{g['count'] - 40} more")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="workerlab",
@@ -253,6 +280,13 @@ def build_parser() -> argparse.ArgumentParser:
         help="stop after N refreshes (default: forever)",
     )
     sp.set_defaults(func=_cmd_watch)
+
+    sp = sub.add_parser(
+        "context",
+        help="MCP / skills / rules / workflows / plugins the CLI references",
+    )
+    sp.add_argument("--json", action="store_true", help="JSON output")
+    sp.set_defaults(func=_cmd_context)
 
     sp = sub.add_parser("sources", help="list reference source catalog")
     sp.set_defaults(func=_cmd_sources)

@@ -10,6 +10,8 @@ const themeButton = document.querySelector('#themeToggle');
 const netSvg = document.querySelector('#net');
 const historyEl = document.querySelector('#history');
 const historyMeta = document.querySelector('#historyMeta');
+const contextEl = document.querySelector('#context');
+const contextMeta = document.querySelector('#contextMeta');
 
 const ACTIVE_PHASES = new Set(['tool_running', 'thinking', 'waiting_model', 'running', 'responding']);
 
@@ -25,6 +27,8 @@ let lastSummary = null;
 let lastNetwork = null;
 /** @type {object[]} */
 let lastTimeline = [];
+/** @type {object|null} */
+let lastContext = null;
 
 /** Stable network layout positions so nodes don't jump every poll. */
 const netPos = new Map();
@@ -34,6 +38,7 @@ let fpNet = '';
 let fpFlow = '';
 let fpBoard = '';
 let fpHistory = '';
+let fpContext = '';
 let fpFilter = '';
 let refreshBusy = false;
 
@@ -238,7 +243,10 @@ function updateTabCounts() {
   const shown = filterMode === 'working' ? workingN : filterMode === 'alive' ? aliveN : lastAgents.length;
   const netN = (lastNetwork?.nodes || []).filter((n) => n.kind === 'agent').length;
   const histN = lastTimeline.length;
-  const map = { flow: shown, net: netN, history: histN, board: shown };
+  const s = lastContext?.summary || {};
+  const ctxN = (s.mcpTotal || 0) + (s.skills || 0) + (s.rules || 0) + (s.workflows || 0)
+    + (s.plugins || 0) + (s.subagents || 0);
+  const map = { flow: shown, net: netN, history: histN, board: shown, context: ctxN };
   document.querySelectorAll('.tab-count[data-count]').forEach((node) => {
     const key = node.dataset.count;
     const n = map[key] ?? 0;
@@ -870,9 +878,80 @@ function renderHistory(timeline) {
   historyEl.replaceChildren(head, ...body);
 }
 
+function renderContext(ctx) {
+  if (!contextEl) return;
+  const groups = ctx?.groups || [];
+  const sig = stableJson(groups.map((g) => [g.kind, g.count, g.enabled, (g.items || []).map((i) => [i.id, i.enabled, i.label])]));
+  if (sig === fpContext && contextEl.children.length) {
+    if (contextMeta && ctx?.summary) {
+      const s = ctx.summary;
+      setText(contextMeta, `MCP ${s.mcpOn}/${s.mcpTotal} · skill ${s.skills} · rule ${s.rules} · wf ${s.workflows}`);
+    }
+    return;
+  }
+  fpContext = sig;
+  if (contextMeta) {
+    if (!ctx?.summary) setText(contextMeta, 'Đang tải…');
+    else {
+      const s = ctx.summary;
+      setText(
+        contextMeta,
+        `Model ${s.modelDefault || '—'} · MCP ${s.mcpOn}/${s.mcpTotal} bật · ${s.skills} skill · ${s.rules} rule · ${s.workflows} workflow`,
+      );
+    }
+  }
+  if (!groups.length) {
+    const empty = el('div', 'empty');
+    empty.textContent = 'Chưa đọc được context agent.\nKiểm tra ~/.grok/config.toml và workerlab context.';
+    contextEl.replaceChildren(empty);
+    return;
+  }
+  const wrap = el('div', 'context-groups');
+  for (const g of groups) {
+    const card = el('div', `ctx-group kind-${g.kind || 'other'}`);
+    const head = el('div', 'ctx-head');
+    const title = el('div', 'ctx-title');
+    title.append(el('strong', '', g.title || g.kind));
+    const count = el('span', 'ctx-count', String(g.count ?? 0));
+    if (g.kind === 'mcp' && g.enabled != null) {
+      count.textContent = `${g.enabled}/${g.count} bật`;
+    }
+    title.append(count);
+    head.append(title);
+    if (g.hint) head.append(el('p', 'ctx-hint', g.hint));
+    const body = el('div', 'ctx-items');
+    const items = g.items || [];
+    if (!items.length) {
+      body.append(el('span', 'ctx-chip muted', 'Trống'));
+    } else {
+      for (const it of items) {
+        const chip = el('span', 'ctx-chip');
+        if (it.enabled === true || it.active === true) chip.classList.add('on');
+        if (it.enabled === false) chip.classList.add('off');
+        if (it.scope) chip.classList.add(`scope-${it.scope}`);
+        const name = it.label || it.id || '—';
+        chip.textContent = name;
+        const bits = [
+          it.enabled === true ? 'bật' : it.enabled === false ? 'tắt' : null,
+          it.transport,
+          it.scope,
+          it.projectName,
+          it.detail,
+          it.path,
+        ].filter(Boolean);
+        chip.title = bits.join(' · ');
+        body.append(chip);
+      }
+    }
+    card.append(head, body);
+    wrap.append(card);
+  }
+  contextEl.replaceChildren(wrap);
+}
+
 function render({ force = false } = {}) {
   if (force) {
-    fpStats = fpNet = fpFlow = fpBoard = fpHistory = '';
+    fpStats = fpNet = fpFlow = fpBoard = fpHistory = fpContext = '';
   }
   renderStats(lastSummary);
   renderNetwork(lastNetwork);
@@ -880,6 +959,7 @@ function render({ force = false } = {}) {
   renderFlow(items);
   renderHistory(lastTimeline);
   renderCards(items);
+  renderContext(lastContext);
   updateTabCounts();
   if (filterBar && fpFilter !== filterMode) {
     fpFilter = filterMode;
@@ -937,10 +1017,10 @@ mainTabs?.addEventListener('click', (ev) => {
   if (!btn) return;
   setTab(btn.dataset.tab);
 });
-// Keyboard: 1-4 switch tabs
+// Keyboard: 1-5 switch tabs
 document.addEventListener('keydown', (ev) => {
   if (ev.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(ev.target.tagName)) return;
-  const map = { 1: 'flow', 2: 'net', 3: 'history', 4: 'board' };
+  const map = { 1: 'flow', 2: 'net', 3: 'history', 4: 'board', 5: 'context' };
   if (map[ev.key]) {
     ev.preventDefault();
     setTab(map[ev.key]);
@@ -958,14 +1038,22 @@ async function refresh() {
   if (refreshBusy) return;
   refreshBusy = true;
   try {
-    const [summaryRes, agentsRes] = await Promise.all([
+    const [summaryRes, agentsRes, contextRes] = await Promise.all([
       fetch('/api/summary'),
       fetch('/api/agents'),
+      fetch('/api/context'),
     ]);
     if (!summaryRes.ok) throw new Error(`HTTP ${summaryRes.status}`);
     if (!agentsRes.ok) throw new Error(`HTTP ${agentsRes.status}`);
     const summaryBody = await summaryRes.json();
     lastAgents = await agentsRes.json();
+    if (contextRes.ok) {
+      try {
+        lastContext = await contextRes.json();
+      } catch {
+        /* keep previous context */
+      }
+    }
     lastWorkflows = (summaryBody.workflows || []).map((w) => ({
       ...w,
       statusText: w.statusText || w.action,

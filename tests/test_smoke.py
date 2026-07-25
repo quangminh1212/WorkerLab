@@ -13,6 +13,7 @@ from workerlab.live import (
     probe_hermes,
     status_text,
 )
+from workerlab.context import collect_context, inventory_grok
 from workerlab.sources import check_catalog, format_catalog, load_catalog
 from workerlab.state import enqueue_job, init_project, load_state, status_report
 from workerlab.upstream import probe_self
@@ -122,6 +123,20 @@ def test_live_collect_no_crash():
     assert "WorkerLab live" in text
     assert main(["live"]) == 0
     assert main(["agents"]) == 0
+
+
+def test_context_inventory():
+    grok = inventory_grok()
+    assert grok.get("agent") == "grok"
+    assert isinstance(grok.get("mcp"), list)
+    assert isinstance(grok.get("skills"), list)
+    data = collect_context()
+    assert "groups" in data and "summary" in data
+    kinds = {g["kind"] for g in data["groups"]}
+    assert "mcp" in kinds
+    assert "skill" in kinds
+    assert "rule" in kinds
+    assert main(["context"]) == 0
 
 
 def test_live_format_snapshot():

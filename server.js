@@ -16,6 +16,7 @@ const host = process.env.HOST || '127.0.0.1';
 const port = Number(process.env.PORT || 4173);
 const pythonBin = process.env.WORKERLAB_PYTHON || 'python';
 const cacheTtlMs = Number(process.env.WORKERLAB_CACHE_MS || 1500);
+const contextCacheTtlMs = Number(process.env.WORKERLAB_CONTEXT_CACHE_MS || 8000);
 const publicDir = join(__dirname, 'public');
 
 const MIME = {
@@ -310,9 +311,52 @@ export function buildSummary(agents, workflows) {
 // --- snapshot cache -------------------------------------------------------
 
 let cache = { at: 0, data: null, error: null, inflight: null };
+let contextCache = { at: 0, data: null, error: null, inflight: null };
 
 export function clearSnapshotCache() {
   cache = { at: 0, data: null, error: null, inflight: null };
+  contextCache = { at: 0, data: null, error: null, inflight: null };
+}
+
+async function runContextJson() {
+  const { stdout, stderr } = await exec(
+    pythonBin,
+    ['-m', 'workerlab', 'context', '--json'],
+    {
+      cwd: __dirname,
+      timeout: 25_000,
+      windowsHide: true,
+      maxBuffer: 8 * 1024 * 1024,
+      env: { ...process.env, PYTHONUTF8: '1', PYTHONIOENCODING: 'utf-8' },
+    },
+  );
+  const text = String(stdout || '').trim();
+  if (!text) throw new Error(stderr?.trim() || 'workerlab context returned empty');
+  const start = text.indexOf('{');
+  const payload = start >= 0 ? text.slice(start) : text;
+  const data = JSON.parse(payload);
+  if (!data || typeof data !== 'object') throw new Error('context json not an object');
+  return data;
+}
+
+export async function getContext({ force = false } = {}) {
+  const now = Date.now();
+  if (!force && contextCache.data && now - contextCache.at < contextCacheTtlMs) {
+    return contextCache.data;
+  }
+  if (contextCache.inflight) return contextCache.inflight;
+  contextCache.inflight = runContextJson()
+    .then((data) => {
+      contextCache = { at: Date.now(), data, error: null, inflight: null };
+      return data;
+    })
+    .catch((err) => {
+      contextCache.inflight = null;
+      contextCache.error = err;
+      if (contextCache.data && now - contextCache.at < 60_000) return contextCache.data;
+      throw err;
+    });
+  return contextCache.inflight;
 }
 
 async function runLiveJson() {
@@ -444,6 +488,11 @@ export async function handleRequest(req, res) {
       const agents = await getSnapshots({ force: url.searchParams.get('fresh') === '1' });
       const lim = Number(url.searchParams.get('limit') || 80);
       return sendJson(res, 200, buildToolTimeline(agents, Number.isFinite(lim) ? lim : 80));
+    }
+
+    if (req.method === 'GET' && path === '/api/context') {
+      const ctx = await getContext({ force: url.searchParams.get('fresh') === '1' });
+      return sendJson(res, 200, ctx);
     }
 
     if (req.method === 'GET' && path === '/api/network') {
