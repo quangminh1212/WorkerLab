@@ -153,7 +153,7 @@ async function main() {
     ok('HTML has mainTabs', text.includes('id="mainTabs"'));
     ok('HTML loads app.js', /app\.js\?v=/.test(text));
     ok('HTML loads style.css', /style\.css(\?v=)?/.test(text));
-    ok('HTML no net_h2 title (Sơ đồ removed from map header)', !text.includes('data-i18n="net_h2"'));
+    ok('HTML has net module + legend + zoom', text.includes('id="mod-net"') && text.includes('net-legend') && text.includes('netZoomIn'));
   }
 
   // --- Static assets ---
