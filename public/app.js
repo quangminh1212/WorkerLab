@@ -521,7 +521,12 @@ function renderNetwork(network) {
     }
 
     if (active) {
-      let base = edgeLayer.querySelector(`[data-key="${CSS.escape(key)}:base"]`);
+      let base = null;
+      let line = null;
+      for (const eln of edgeLayer.querySelectorAll('line[data-key]')) {
+        if (eln.dataset.key === `${key}:base`) base = eln;
+        if (eln.dataset.key === key) line = eln;
+      }
       const baseCls = `net-edge active-base kind-${kind}`;
       if (!base) {
         base = svgEl('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, class: baseCls });
@@ -533,14 +538,6 @@ function renderNetwork(network) {
         base.setAttribute('x2', b.x);
         base.setAttribute('y2', b.y);
         if (base.getAttribute('class') !== baseCls) base.setAttribute('class', baseCls);
-      }
-
-      let line = edgeLayer.querySelector(`[data-key="${CSS.escape(key)}"]`);
-      // dataset keys with => may break CSS.escape query — use data-key match loop
-      if (!line) {
-        for (const eln of edgeLayer.querySelectorAll('line[data-key]')) {
-          if (eln.dataset.key === key) { line = eln; break; }
-        }
       }
       const cls = `net-edge active kind-${kind}`;
       if (!line) {
