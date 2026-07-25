@@ -29,3 +29,7 @@ labs/**/__pycache__/
 
 data/e2e_caps/
 
+ 
+# local runtime / agent stacks 
+.hermes/ 
+loop-stack/ 

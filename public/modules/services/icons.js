@@ -113,17 +113,14 @@ export const UI_ICONS = {
 
 
 
-/** Header legend — column order left→right, then ref kinds */
+/** Map legend — exactly 6 columns matching layout COL keys */
 export const NET_LEGEND_ITEMS = () => [
-  { kind: 'agent', label: t('legend_agent') },
-  { kind: 'model', label: t('legend_model') },
-  { kind: 'workspace', label: t('legend_workspace') },
-  { kind: 'process', label: t('legend_process') },
-  { kind: 'tool', label: t('legend_tool') },
-  { kind: 'mcp', label: t('legend_mcp') || 'MCP' },
-  { kind: 'skill', label: t('legend_skill') || 'Skill' },
-  { kind: 'plugin', label: t('legend_plugin') || 'Plugin' },
-  { kind: 'rule', label: t('legend_rule') || 'Rule' },
+  { kind: 'agent', col: 'agent', label: t('legend_agent') },
+  { kind: 'model', col: 'model', label: t('legend_model') },
+  { kind: 'workspace', col: 'workspace', label: t('legend_workspace') },
+  { kind: 'process', col: 'process', label: t('legend_process') },
+  { kind: 'tool', col: 'tool', label: t('legend_tool') },
+  { kind: 'mcp', col: 'mcp', label: t('legend_mcp_ref') || 'MCP / REF' },
 ];
 
 
@@ -214,12 +211,26 @@ export function syncNodeIcon(g, node, isAgent) {
 export function renderNetLegend() {
   const host = document.querySelector('.net-legend');
   if (!host) return;
-  host.replaceChildren(...NET_LEGEND_ITEMS().map(({ kind, label }) => {
+  host.replaceChildren(...NET_LEGEND_ITEMS().map(({ kind, col, label }) => {
     const item = el('span', `lg kind-${kind}`);
+    item.dataset.col = col || kind;
+    item.setAttribute('role', 'listitem');
     const badge = el('i', `lg-badge kind-${kind}`);
     badge.append(makeIconSvg(kind, { size: 14, className: 'ui-icon lg-svg' }));
     item.append(badge, el('span', 'lg-text', label));
     return item;
   }));
+}
+
+/** Align legend items to map column X (percent of map width). */
+export function syncLegendToCols(cols, mapW) {
+  const host = document.querySelector('.net-legend');
+  if (!host || !cols || !mapW) return;
+  host.classList.add('net-legend-aligned');
+  for (const item of host.querySelectorAll('.lg[data-col]')) {
+    const x = cols[item.dataset.col];
+    if (x == null || !Number.isFinite(x)) continue;
+    item.style.left = `${((x / mapW) * 100).toFixed(3)}%`;
+  }
 }
 

@@ -16,7 +16,7 @@ import { state, els, clearFingerprints } from '../services/state.js';
 import { fetchDashboard } from '../services/api.js';
 import { toolMeta, phaseLabels, phaseShort, kindLabels, liveLabel } from '../services/labels.js';
 import {
-  UI_ICONS, NET_LEGEND_ITEMS, netIconKey, makeIconSvg, toolIconEl, syncNodeIcon, renderNetLegend,
+  UI_ICONS, NET_LEGEND_ITEMS, netIconKey, makeIconSvg, toolIconEl, syncNodeIcon, renderNetLegend, syncLegendToCols,
 } from '../services/icons.js';
 
 
@@ -189,16 +189,56 @@ function netLabel(node, agents = []) {
   return t;
 }
 
-/** Available width inside net shell (minus padding). */
+/** Available width for map layout — prefer scroll viewport (same as legend). */
 function netShellWidth() {
+  const scroll = document.getElementById('netScroll');
   const shell = netSvg?.closest?.('.net-shell') || netSvg?.parentElement;
-  if (!shell) return 1100;
-  const style = typeof getComputedStyle === 'function' ? getComputedStyle(shell) : null;
+  const box = scroll || shell;
+  if (!box) return 1100;
+  const style = typeof getComputedStyle === 'function' ? getComputedStyle(box) : null;
   const pl = style ? parseFloat(style.paddingLeft) || 0 : 0;
   const pr = style ? parseFloat(style.paddingRight) || 0 : 0;
-  // clientWidth includes padding; content box is what SVG can fill
-  const w = Math.floor((shell.clientWidth || 0) - pl - pr);
-  return Math.max(640, w || 1100);
+  const w = Math.floor((box.clientWidth || 0) - pl - pr);
+  return Math.max(720, w || 1100);
+}
+
+/** Map zoom (1 = fit width). Stored so refresh keeps user preference. */
+let netZoom = (() => {
+  const z = Number(localStorage.getItem('workerlab-net-zoom'));
+  return Number.isFinite(z) && z >= 0.5 && z <= 2.5 ? z : 1;
+})();
+
+function applyNetZoom() {
+  if (!netSvg) return;
+  const pct = Math.round(netZoom * 100);
+  // >100% → horizontal scroll; <100% → shrink whole map
+  netSvg.style.width = `${pct}%`;
+  netSvg.style.minWidth = `${pct}%`;
+  netSvg.style.maxWidth = 'none';
+  netSvg.style.height = 'auto';
+  const label = document.getElementById('netZoomReset');
+  if (label) label.textContent = `${pct}%`;
+}
+
+function setNetZoom(next) {
+  netZoom = Math.min(2.5, Math.max(0.5, Math.round(next * 20) / 20));
+  localStorage.setItem('workerlab-net-zoom', String(netZoom));
+  applyNetZoom();
+  // Reflow layout to new visual width when near 1×; otherwise keep coords + scroll
+  fpNet = '';
+  if (lastNetwork) renderNetwork(lastNetwork);
+}
+
+function initNetZoomControls() {
+  document.getElementById('netZoomIn')?.addEventListener('click', () => setNetZoom(netZoom + 0.1));
+  document.getElementById('netZoomOut')?.addEventListener('click', () => setNetZoom(netZoom - 0.1));
+  document.getElementById('netZoomReset')?.addEventListener('click', () => setNetZoom(1));
+  const scroll = document.getElementById('netScroll');
+  scroll?.addEventListener('wheel', (ev) => {
+    if (!(ev.ctrlKey || ev.metaKey)) return;
+    ev.preventDefault();
+    setNetZoom(netZoom + (ev.deltaY < 0 ? 0.1 : -0.1));
+  }, { passive: false });
 }
 
 let netShellRo = null;
@@ -546,10 +586,11 @@ function layoutNetwork(network, availW) {
   const edges = network?.edges || [];
   if (!nodes.length) return { placed: [], edges: [], map: new Map(), cols: null };
 
-  // Fit 6 columns to shell width — pad left (agent caption) + pad right (MCP side labels)
-  const MAP_W = Math.max(640, Math.floor(availW || netShellWidth()));
-  const padL = MAP_W < 780 ? 48 : 56;
-  const padR = MAP_W < 780 ? 100 : 124;
+  // Full-width 6 columns — pad matches legend alignment (same % as content)
+  const MAP_W = Math.max(720, Math.floor(availW || netShellWidth()));
+  // Side labels sit beside MCP nodes (~90–110px); agent captions under disc
+  const padL = Math.round(Math.max(48, MAP_W * 0.055));
+  const padR = Math.round(Math.max(88, MAP_W * 0.09));
   const colKeys = ['agent', 'model', 'workspace', 'process', 'tool', 'mcp'];
   const span = Math.max(1, MAP_W - padL - padR);
   const step = span / (colKeys.length - 1);
@@ -594,11 +635,11 @@ function layoutNetwork(network, availW) {
 
   const placed = new Map();
   // Height grows with content; width already set from shell
-  // No in-map column title row — top chrome is the header legend
-  const padT = 36;
-  const restGap = 32;
+  // Tighter vertical packing — less empty air between agents
+  const padT = 28;
+  const restGap = 24;
   // Soft floor — expands after placement based on max Y
-  let padB = 560;
+  let padB = Math.max(420, 72 + agents.length * 88);
   const liveAgents = agents.filter((a) => agentScore(a) < 2);
   const idleAgents = agents.filter((a) => agentScore(a) === 2);
 
@@ -608,8 +649,8 @@ function layoutNetwork(network, availW) {
       placed.set(list[0].id, { ...list[0], x: COL.agent, y: (y0 + y1) / 2 });
       return;
     }
-    // Agent + 2-line labels under disc need ≥120px
-    const minGap = 120;
+    // Agent + 2-line labels under disc
+    const minGap = 96;
     const natural = (y1 - y0) / (list.length - 1);
     const gap = Math.max(minGap, natural);
     const totalH = gap * (list.length - 1);
@@ -657,10 +698,10 @@ function layoutNetwork(network, availW) {
     }
   }
 
-  // Stack step: disc Ø32 + breathing room (side labels don't stack vertically)
+  // Stack step: tighter satellite spacing for denser, clearer maps
   const laneOffset = (index, total) => {
     if (total <= 1) return 0;
-    const step = total > 10 ? 56 : total > 6 ? 64 : total > 3 ? 72 : 80;
+    const step = total > 10 ? 44 : total > 6 ? 52 : total > 3 ? 58 : 64;
     return (index - (total - 1) / 2) * step;
   };
 
@@ -696,11 +737,11 @@ function layoutNetwork(network, availW) {
       || String(a.label || a.id).localeCompare(String(b.label || b.id)),
     );
     const n = orphanConfig.length;
-    const gap = 68;
+    const gap = 52;
     const totalH = n <= 1 ? 0 : gap * (n - 1);
     // Align stack toward the primary (first) agent if present
-    const anchorY = placed.get(agents[0]?.id)?.y || (padT + 140);
-    const start = n <= 1 ? anchorY : Math.max(padT + 28, anchorY - totalH / 2);
+    const anchorY = placed.get(agents[0]?.id)?.y || (padT + 100);
+    const start = n <= 1 ? anchorY : Math.max(padT + 20, anchorY - totalH / 2);
     orphanConfig.forEach((node, i) => {
       const y = n <= 1 ? start : start + i * gap;
       placed.set(node.id, { ...node, x: COL.mcp, y });
@@ -728,8 +769,8 @@ function layoutNetwork(network, availW) {
     const colKey = `${Math.round(x)}`;
     const used = sharedColUsed.get(colKey) || [];
     let guard = 0;
-    while (guard < 40 && used.some((uy) => Math.abs(uy - y) < 64)) {
-      y += 68;
+    while (guard < 40 && used.some((uy) => Math.abs(uy - y) < 52)) {
+      y += 56;
       guard += 1;
     }
     used.push(y);
@@ -749,7 +790,7 @@ function layoutNetwork(network, availW) {
     list.sort((a, b) => a.y - b.y || String(a.id).localeCompare(String(b.id)));
     const hasAgent = list.some((n) => n.kind === 'agent');
     // Agent needs 2-line caption; satellites need clear disc separation
-    const minGap = hasAgent ? 120 : 64;
+    const minGap = hasAgent ? 96 : 52;
     for (let i = 1; i < list.length; i += 1) {
       const prev = list[i - 1];
       const cur = list[i];
@@ -772,7 +813,7 @@ function layoutNetwork(network, availW) {
   }
 
   // Extra bottom room for agent captions / last side-label
-  const MAP_H = Math.max(420, Math.ceil(padB + 72));
+  const MAP_H = Math.max(360, Math.ceil(padB + 56));
 
   const live = new Set(nodes.map((n) => n.id));
   for (const id of [...netPos.keys()]) {
@@ -864,8 +905,9 @@ function renderNetwork(network) {
   const soloId = resolveSoloAgentId(filtered, netFocusId);
   const view = soloAgentView(filtered, soloId) || filtered;
   const focusKey = `${soloId || ''}|${netFocusId || ''}`;
+  // Layout width = scroll viewport; zoom only scales CSS width (scroll when >100%)
   const shellW = netShellWidth();
-  const sig = `layout-v21-lanes|${shellW}|${filterMode}|${focusKey}|${networkSignature(view)}`;
+  const sig = `layout-v22-align|${shellW}|${netZoom}|${filterMode}|${focusKey}|${networkSignature(view)}`;
   // force rebuild if legacy giant nested <svg> icons still present
   const hasLegacyGiant = Boolean(netSvg.querySelector('g.node-icon-g > svg'));
   if (sig === fpNet && !hasLegacyGiant && netSvg.querySelector('g.node-icon-g .node-icon-stroke') && netSvg.querySelector('path.net-edge, line.net-edge')) return;
@@ -897,14 +939,13 @@ function renderNetwork(network) {
   // Detail panel only when user selected a node (X / Esc / empty click clears)
   const detailId = netFocusId || null;
 
-  // Fit shell width — no horizontal clip; vertical scroll if tall
+  // Full-bleed SVG; zoom via CSS width on #net inside .net-scroll
   netSvg.setAttribute('viewBox', `0 0 ${mapW} ${mapH}`);
-  netSvg.setAttribute('preserveAspectRatio', 'xMidYMin meet');
-  netSvg.setAttribute('width', '100%');
+  netSvg.setAttribute('preserveAspectRatio', 'xMinYMin meet');
   netSvg.removeAttribute('height');
-  netSvg.style.width = '100%';
-  netSvg.style.height = 'auto';
-  netSvg.style.maxWidth = '100%';
+  applyNetZoom();
+  // Legend X% must match column centers in viewBox
+  syncLegendToCols(COL, mapW);
 
   let edgeLayer = netSvg.querySelector('g.net-edges');
   let nodeLayer = netSvg.querySelector('g.net-nodes');
@@ -1929,6 +1970,8 @@ function setTab(name) {
   applyModView();
 }
 renderNetLegend();
+initNetZoomControls();
+applyNetZoom();
 // netFilters removed — map uses same Live filter
 // Click node → focus; click empty SVG → clear
 // SVG path/text targets: use composedPath + parent walk (closest can miss)

@@ -6,7 +6,7 @@
   <meta name="color-scheme" content="dark light">
   <title>WorkerLab — Theo dõi agent</title>
   <!-- System font stack only — CSP style-src 'self' (no third-party fonts) -->
-  <link rel="stylesheet" href="/style.css?v=mods8">
+  <link rel="stylesheet" href="/style.css?v=mods9">
 </head>
 <body>
 <div class="app">
@@ -141,13 +141,22 @@
     </section>
 
     <section class="mod" id="mod-net" data-mod="net">
-      <header class="mod-head mod-head-net">
+      <header class="mod-head">
         <span class="mod-drag" data-i18n-title="mod_drag" title="Kéo đổi vị trí" aria-hidden="true">⋮⋮</span>
-        <div class="net-legend" role="list" data-i18n-aria="net_svg_aria" aria-label="Sơ đồ"></div>
+        <h2 data-i18n="net_h2">Sơ đồ</h2>
+        <div class="net-zoom-ctrl" role="group" data-i18n-aria="net_zoom_aria" aria-label="Phóng to / thu nhỏ">
+          <button type="button" id="netZoomOut" class="net-zoom-btn" title="Thu nhỏ" aria-label="Thu nhỏ">−</button>
+          <button type="button" id="netZoomReset" class="net-zoom-btn net-zoom-label" title="Đặt lại 100%">100%</button>
+          <button type="button" id="netZoomIn" class="net-zoom-btn" title="Phóng to" aria-label="Phóng to">+</button>
+        </div>
         <button type="button" class="mod-max" data-i18n-title="mod_max" data-i18n-aria="mod_max" title="Mở full màn" aria-label="Mở full màn">⛶</button>
       </header>
       <div class="mod-body net-shell">
-        <svg id="net" class="net-svg" viewBox="0 0 1100 560" preserveAspectRatio="xMidYMin meet" role="img" data-i18n-aria="net_svg_aria" aria-label="Sơ đồ"></svg>
+        <!-- Legend shares width with map scroll area for column alignment -->
+        <div class="net-legend" id="netLegend" role="list" data-i18n-aria="net_svg_aria" aria-label="Sơ đồ"></div>
+        <div class="net-scroll" id="netScroll">
+          <svg id="net" class="net-svg" viewBox="0 0 1100 560" preserveAspectRatio="xMinYMin meet" role="img" data-i18n-aria="net_svg_aria" aria-label="Sơ đồ"></svg>
+        </div>
         <aside id="netDetail" class="net-detail" hidden aria-live="polite"></aside>
       </div>
       <i class="mod-resize" aria-hidden="true" title="Đổi kích thước"></i>
@@ -191,6 +200,6 @@
     <footer><span class="badge"></span><time></time></footer>
   </article>
 </template>
-<script type="module" src="/app.js?v=mods8"></script>
+<script type="module" src="/app.js?v=mods9"></script>
 </body>
 </html>
