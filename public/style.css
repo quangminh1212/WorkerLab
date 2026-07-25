@@ -1,88 +1,90 @@
 /*
- * Google Drive / Material Workspace palette
- * Light: #f8f9fa · #fff · Google Blue #0b57d0
- * Dark:  #1f1f1f · #292a2d · soft blue #a8c7fa
+ * Google Drive–inspired, higher contrast / fresher chroma
+ * Dark: deep navy-ink + bright blue accents
+ * Light: clean paper + vivid Google blue
  */
 :root{
-  /* Dark — Google Drive dark */
-  --bg-primary:#1f1f1f;
-  --bg-secondary:#292a2d;
-  --bg-tertiary:#35363a;
-  --bg-elevated:#3c4043;
-  --bg-selected:#394457;
-  --text-primary:#e8eaed;
-  --text-secondary:#dadce0;
-  --text-tertiary:#bdc1c6;
-  --border-subtle:#3c4043;
-  --border-default:#5f6368;
-  --border-strong:#80868b;
-  --primary:#a8c7fa;
-  --primary-dark:#8ab4f8;
-  --on-primary:#062e6f;
-  --accent:#a8c7fa;
-  --success:#81c995;
-  --warning:#fdd663;
-  --error:#f28b82;
-  --info:#8ab4f8;
-  --phase-warn-bg:rgba(253,214,99,.16);
-  --phase-warn-fg:#fdd663;
-  --phase-info-bg:rgba(138,180,248,.16);
-  --phase-info-fg:#8ab4f8;
-  --phase-run-bg:rgba(168,199,250,.16);
-  --phase-run-fg:#a8c7fa;
-  --tool-terminal:#81c995;
-  --tool-file:#8ab4f8;
-  --tool-web:#d7aefb;
-  --tool-mcp:#fdd663;
-  --tool-browser:#f28b82;
-  --tool-ai:#f7a8c8;
+  /* Dark — richer base, brighter accents */
+  --bg-primary:#0f1117;
+  --bg-secondary:#171a22;
+  --bg-tertiary:#222733;
+  --bg-elevated:#2a3140;
+  --bg-selected:#243556;
+  --text-primary:#f3f6fb;
+  --text-secondary:#c5cddb;
+  --text-tertiary:#93a0b5;
+  --border-subtle:#2c3342;
+  --border-default:#3d475c;
+  --border-strong:#6b7a94;
+  --primary:#7cb3ff;
+  --primary-dark:#5a9cff;
+  --on-primary:#041428;
+  --accent:#7cb3ff;
+  --success:#3dd68c;
+  --warning:#ffc14d;
+  --error:#ff7b72;
+  --info:#5eb1ff;
+  --phase-warn-bg:rgba(255,193,77,.18);
+  --phase-warn-fg:#ffc14d;
+  --phase-info-bg:rgba(94,177,255,.18);
+  --phase-info-fg:#8ec8ff;
+  --phase-run-bg:rgba(124,179,255,.20);
+  --phase-run-fg:#9dcaff;
+  --tool-terminal:#3dd68c;
+  --tool-file:#5eb1ff;
+  --tool-web:#c084fc;
+  --tool-mcp:#ffc14d;
+  --tool-browser:#ff7b72;
+  --tool-ai:#f472b6;
   --radius-md:8px;
   --radius-lg:12px;
-  --shadow:0 1px 2px rgba(0,0,0,.3),0 2px 6px rgba(0,0,0,.15);
-  --header-border:#3c4043;
-  --chip-bg:#35363a;
-  --ring:rgba(168,199,250,.45);
+  --shadow:0 1px 2px rgba(0,0,0,.45),0 6px 18px rgba(0,0,0,.28);
+  --header-border:#2c3342;
+  --chip-bg:#222733;
+  --ring:rgba(124,179,255,.50);
+  --surface-glow:rgba(124,179,255,.06);
   color-scheme:dark;
   font:14px "Google Sans",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
 }
 
 html[data-theme="light"]{
-  /* Light — Google Drive light */
-  --bg-primary:#f8f9fa;
+  /* Light — crisp paper, saturated accents */
+  --bg-primary:#eef2f8;
   --bg-secondary:#ffffff;
-  --bg-tertiary:#f1f3f4;
-  --bg-elevated:#e8eaed;
-  --bg-selected:#e8f0fe;
-  --text-primary:#1f1f1f;
-  --text-secondary:#3c4043;
-  --text-tertiary:#5f6368;
-  --border-subtle:#e0e3e7;
-  --border-default:#dadce0;
-  --border-strong:#9aa0a6;
-  --primary:#0b57d0;
-  --primary-dark:#0842a0;
+  --bg-tertiary:#e8eef8;
+  --bg-elevated:#ffffff;
+  --bg-selected:#d7e6ff;
+  --text-primary:#0f172a;
+  --text-secondary:#334155;
+  --text-tertiary:#64748b;
+  --border-subtle:#e2e8f0;
+  --border-default:#cbd5e1;
+  --border-strong:#94a3b8;
+  --primary:#1a73e8;
+  --primary-dark:#1557b0;
   --on-primary:#ffffff;
-  --accent:#0b57d0;
-  --success:#0d652d;
-  --warning:#8a4b00;
-  --error:#b3261e;
-  --info:#0b57d0;
-  --phase-warn-bg:#fef7e0;
-  --phase-warn-fg:#8a4b00;
+  --accent:#1a73e8;
+  --success:#137333;
+  --warning:#e37400;
+  --error:#d93025;
+  --info:#1a73e8;
+  --phase-warn-bg:#fff3e0;
+  --phase-warn-fg:#c26400;
   --phase-info-bg:#e8f0fe;
-  --phase-info-fg:#0b57d0;
+  --phase-info-fg:#1557b0;
   --phase-run-bg:#e8f0fe;
-  --phase-run-fg:#0b57d0;
-  --tool-terminal:#0d652d;
-  --tool-file:#0b57d0;
-  --tool-web:#681da8;
-  --tool-mcp:#8a4b00;
-  --tool-browser:#b3261e;
-  --tool-ai:#9c166b;
-  --shadow:0 1px 2px rgba(60,64,67,.18),0 1px 3px 1px rgba(60,64,67,.12);
-  --header-border:#dadce0;
-  --chip-bg:#f1f3f4;
-  --ring:rgba(11,87,208,.35);
+  --phase-run-fg:#1a73e8;
+  --tool-terminal:#137333;
+  --tool-file:#1a73e8;
+  --tool-web:#9334e6;
+  --tool-mcp:#e37400;
+  --tool-browser:#d93025;
+  --tool-ai:#c2185b;
+  --shadow:0 1px 2px rgba(15,23,42,.08),0 4px 14px rgba(15,23,42,.08);
+  --header-border:#d8e0ec;
+  --chip-bg:#e8eef8;
+  --ring:rgba(26,115,232,.40);
+  --surface-glow:rgba(26,115,232,.05);
   color-scheme:light;
 }
 
@@ -174,14 +176,14 @@ body{
 /* Compact stats in header — Drive-style surface chips */
 .stats{display:grid;grid-template-columns:repeat(4,minmax(72px,1fr));gap:8px;min-width:0}
 .stat{
-  background:var(--bg-secondary);
+  background:linear-gradient(180deg,color-mix(in srgb,var(--bg-secondary) 92%,var(--primary) 8%),var(--bg-secondary));
   border:1px solid var(--border-default);border-radius:12px;
   padding:10px 12px 10px 14px;position:relative;overflow:hidden;min-width:0;
-  box-shadow:none;
+  box-shadow:var(--shadow);
 }
 .stat::before{content:'';position:absolute;top:10px;bottom:10px;left:0;width:3px;border-radius:0 2px 2px 0;background:var(--primary)}
-.stat span{display:block;font-size:11px;color:var(--text-secondary);text-transform:none;letter-spacing:0;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.stat b{display:block;font-size:22px;font-weight:400;margin-top:2px;color:var(--text-primary);letter-spacing:0;line-height:1.15}
+.stat span{display:block;font-size:11px;color:var(--text-secondary);text-transform:none;letter-spacing:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stat b{display:block;font-size:22px;font-weight:600;margin-top:2px;color:var(--text-primary);letter-spacing:0;line-height:1.15}
 .stat.alive::before{background:var(--success)}
 .stat.work::before{background:var(--warning)}
 .stat.tools::before{background:var(--info)}
@@ -200,7 +202,8 @@ body{
 }
 .tabs button:hover{color:var(--text-primary);background:transparent}
 .tabs button.active{
-  color:var(--primary);border-bottom-color:var(--primary);background:transparent;font-weight:600;
+  color:var(--primary);border-bottom-color:var(--primary);
+  background:color-mix(in srgb,var(--primary) 8%,transparent);font-weight:650;
 }
 .tab-count{
   font:11px ui-monospace,Menlo,monospace;font-weight:600;font-style:normal;
@@ -228,6 +231,7 @@ body{
   min-height:0;flex:1;overflow:auto;
   background:var(--bg-secondary);border:1px solid var(--border-default);border-radius:12px;
   box-shadow:var(--shadow);
+  background-image:radial-gradient(1200px 400px at 10% -10%,var(--surface-glow),transparent 55%);
 }
 .panel-toolbar.toolbar-compact{padding-bottom:6px;gap:8px}
 .tabs-simple button{padding:8px 16px}
@@ -339,27 +343,27 @@ body{
 }
 /* flying packet dots removed — dashed flow on .net-edge.active is enough */
 .net-node .node-disc{
-  fill:var(--bg-elevated);stroke:var(--border-default);stroke-width:1.6;
+  fill:var(--bg-elevated);stroke:var(--border-default);stroke-width:1.7;
 }
-.net-node.hot .node-disc{stroke-width:2.2}
-.net-node.cool .node-disc{opacity:.92}
-.net-node.idle{opacity:.55}
+.net-node.hot .node-disc{stroke-width:2.35}
+.net-node.cool .node-disc{opacity:.96}
+.net-node.idle{opacity:.62}
 .net-node.idle .node-label{fill:var(--text-tertiary)}
-.net-node.kind-agent .node-disc{fill:color-mix(in srgb,var(--primary) 22%,var(--bg-secondary));stroke:var(--primary)}
-.net-node.kind-model .node-disc{fill:color-mix(in srgb,var(--info) 16%,var(--bg-secondary));stroke:var(--info)}
-.net-node.kind-workspace .node-disc{fill:color-mix(in srgb,var(--warning) 16%,var(--bg-secondary));stroke:var(--warning)}
-.net-node.kind-process .node-disc{fill:color-mix(in srgb,var(--success) 16%,var(--bg-secondary));stroke:var(--success)}
-.net-node.kind-tool .node-disc,
-.net-node.kind-file .node-disc,
-.net-node.kind-terminal .node-disc,
-.net-node.kind-web .node-disc,
-.net-node.kind-mcp .node-disc{fill:color-mix(in srgb,var(--tool-mcp) 16%,var(--bg-secondary));stroke:var(--tool-mcp)}
-.net-node.kind-skill .node-disc{fill:color-mix(in srgb,var(--primary) 14%,var(--bg-secondary));stroke:var(--primary)}
-.net-node.kind-plugin .node-disc{fill:color-mix(in srgb,var(--info) 14%,var(--bg-secondary));stroke:var(--info)}
-.net-node.kind-rule .node-disc{fill:color-mix(in srgb,var(--warning) 14%,var(--bg-secondary));stroke:var(--warning)}
-.net-node.kind-browser .node-disc{fill:color-mix(in srgb,var(--accent) 14%,var(--bg-secondary));stroke:var(--accent)}
+.net-node.kind-agent .node-disc{fill:color-mix(in srgb,var(--primary) 32%,var(--bg-secondary));stroke:var(--primary)}
+.net-node.kind-model .node-disc{fill:color-mix(in srgb,var(--info) 28%,var(--bg-secondary));stroke:var(--info)}
+.net-node.kind-workspace .node-disc{fill:color-mix(in srgb,var(--warning) 28%,var(--bg-secondary));stroke:var(--warning)}
+.net-node.kind-process .node-disc{fill:color-mix(in srgb,var(--success) 26%,var(--bg-secondary));stroke:var(--success)}
+.net-node.kind-terminal .node-disc{fill:color-mix(in srgb,var(--tool-terminal) 26%,var(--bg-secondary));stroke:var(--tool-terminal)}
+.net-node.kind-file .node-disc{fill:color-mix(in srgb,var(--tool-file) 26%,var(--bg-secondary));stroke:var(--tool-file)}
+.net-node.kind-web .node-disc{fill:color-mix(in srgb,var(--tool-web) 26%,var(--bg-secondary));stroke:var(--tool-web)}
+.net-node.kind-tool .node-disc{fill:color-mix(in srgb,var(--accent) 24%,var(--bg-secondary));stroke:var(--accent)}
+.net-node.kind-mcp .node-disc{fill:color-mix(in srgb,var(--tool-mcp) 28%,var(--bg-secondary));stroke:var(--tool-mcp)}
+.net-node.kind-skill .node-disc{fill:color-mix(in srgb,var(--primary) 24%,var(--bg-secondary));stroke:var(--primary)}
+.net-node.kind-plugin .node-disc{fill:color-mix(in srgb,var(--info) 24%,var(--bg-secondary));stroke:var(--info)}
+.net-node.kind-rule .node-disc{fill:color-mix(in srgb,var(--warning) 24%,var(--bg-secondary));stroke:var(--warning)}
+.net-node.kind-browser .node-disc{fill:color-mix(in srgb,var(--tool-browser) 24%,var(--bg-secondary));stroke:var(--tool-browser)}
 .net-node.hot.kind-agent .node-disc{
-  filter:drop-shadow(0 0 8px color-mix(in srgb,var(--primary) 45%,transparent));
+  filter:drop-shadow(0 0 10px color-mix(in srgb,var(--primary) 55%,transparent));
 }
 .node-pulse{fill:none;stroke:var(--primary);stroke-width:1.35;opacity:.45;animation:glow 2s ease-in-out infinite}
 /* Icons sit INSIDE node disc only — never nested full-canvas SVG */
