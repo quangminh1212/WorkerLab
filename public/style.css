@@ -604,20 +604,25 @@ html[data-theme="light"] .live-dot:not(.off){box-shadow:0 0 0 2px rgba(0,0,0,.06
 .net-empty{fill:var(--text-secondary);font-size:15px;font-weight:500}
 .net-edge{
   stroke-linejoin:round;
-  stroke:var(--border-default);stroke-width:1.15;opacity:.18;
+  stroke:var(--border-default);stroke-width:1.2;opacity:.14;
   stroke-linecap:round;fill:none;
   pointer-events:none;
 }
-.net-edge.dim{stroke:var(--border-strong);opacity:.14;stroke-dasharray:none;stroke-width:1.05}
+/* Idle links: very quiet solid (no dash mesh) */
+.net-edge.dim{
+  stroke:color-mix(in srgb,var(--text-tertiary) 55%,var(--border-default));
+  opacity:.22;stroke-dasharray:none;stroke-width:1.15;
+}
 .net-edge.active-base{
-  stroke:var(--primary);stroke-width:2.4;opacity:.1;
+  stroke:var(--primary);stroke-width:3;opacity:.12;
   stroke-linecap:round;stroke-linejoin:round;fill:none;
   pointer-events:none;
 }
+/* Live path: solid-ish, higher contrast, light dash only */
 .net-edge.active{
-  stroke:var(--primary);stroke-width:1.65;opacity:.78;
-  stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:8 6;
-  animation:edge-flow .75s linear infinite;
+  stroke:var(--primary);stroke-width:2;opacity:.9;
+  stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:10 5;
+  animation:edge-flow .9s linear infinite;
   pointer-events:none;
 }
 /* Active edges follow destination/kind hue */
@@ -658,52 +663,56 @@ html[data-theme="light"] .live-dot:not(.off){box-shadow:0 0 0 2px rgba(0,0,0,.06
 }
 .net-node.hot .node-disc{stroke-width:2.35}
 .net-node.cool .node-disc{opacity:.96}
-.net-node.idle{opacity:.62}
+.net-node.idle{opacity:.42}
 .net-node.idle .node-label{fill:var(--text-tertiary)}
-/* Map nodes — light tint + soft stroke (minimal) */
+.net-node.faded{opacity:.28}
+/* Spine nodes (solo agent path) read brighter */
+.net-node.hot .node-label{fill:var(--text-primary);font-weight:700}
+.net-node.cool:not(.idle):not(.faded) .node-label{fill:var(--text-primary);opacity:.92}
+/* Map nodes — slightly stronger fill so icons read on dark canvas */
 .net-node.kind-agent .node-disc{
-  fill:color-mix(in srgb,var(--map-agent) 10%,var(--bg-elevated));
-  stroke:var(--map-agent);stroke-width:1.75;
+  fill:color-mix(in srgb,var(--map-agent) 16%,var(--bg-elevated));
+  stroke:var(--map-agent);stroke-width:2;
 }
 .net-node.kind-model .node-disc{
-  fill:color-mix(in srgb,var(--map-model) 9%,var(--bg-elevated));
-  stroke:var(--map-model);
+  fill:color-mix(in srgb,var(--map-model) 18%,var(--bg-elevated));
+  stroke:var(--map-model);stroke-width:1.85;
 }
 .net-node.kind-workspace .node-disc{
-  fill:color-mix(in srgb,var(--map-workspace) 9%,var(--bg-elevated));
-  stroke:var(--map-workspace);
+  fill:color-mix(in srgb,var(--map-workspace) 18%,var(--bg-elevated));
+  stroke:var(--map-workspace);stroke-width:1.85;
 }
 .net-node.kind-process .node-disc{
-  fill:color-mix(in srgb,var(--map-process) 9%,var(--bg-elevated));
-  stroke:var(--map-process);
+  fill:color-mix(in srgb,var(--map-process) 18%,var(--bg-elevated));
+  stroke:var(--map-process);stroke-width:1.85;
 }
 .net-node.kind-tool .node-disc{
-  fill:color-mix(in srgb,var(--map-tool) 9%,var(--bg-elevated));
-  stroke:var(--map-tool);
+  fill:color-mix(in srgb,var(--map-tool) 16%,var(--bg-elevated));
+  stroke:var(--map-tool);stroke-width:1.85;
 }
 .net-node.kind-terminal .node-disc{
-  fill:color-mix(in srgb,var(--map-terminal) 9%,var(--bg-elevated));
-  stroke:var(--map-terminal);
+  fill:color-mix(in srgb,var(--map-terminal) 16%,var(--bg-elevated));
+  stroke:var(--map-terminal);stroke-width:1.85;
 }
 .net-node.kind-file .node-disc{
-  fill:color-mix(in srgb,var(--map-file) 9%,var(--bg-elevated));
-  stroke:var(--map-file);
+  fill:color-mix(in srgb,var(--map-file) 16%,var(--bg-elevated));
+  stroke:var(--map-file);stroke-width:1.85;
 }
 .net-node.kind-web .node-disc{
-  fill:color-mix(in srgb,var(--map-web) 9%,var(--bg-elevated));
-  stroke:var(--map-web);
+  fill:color-mix(in srgb,var(--map-web) 16%,var(--bg-elevated));
+  stroke:var(--map-web);stroke-width:1.85;
 }
 .net-node.kind-mcp .node-disc{
-  fill:color-mix(in srgb,var(--map-mcp) 9%,var(--bg-elevated));
-  stroke:var(--map-mcp);
+  fill:color-mix(in srgb,var(--map-mcp) 18%,var(--bg-elevated));
+  stroke:var(--map-mcp);stroke-width:1.85;
 }
 .net-node.kind-skill .node-disc{
-  fill:color-mix(in srgb,var(--map-skill) 9%,var(--bg-elevated));
-  stroke:var(--map-skill);
+  fill:color-mix(in srgb,var(--map-skill) 16%,var(--bg-elevated));
+  stroke:var(--map-skill);stroke-width:1.75;
 }
 .net-node.kind-plugin .node-disc{
-  fill:color-mix(in srgb,var(--map-plugin) 9%,var(--bg-elevated));
-  stroke:var(--map-plugin);
+  fill:color-mix(in srgb,var(--map-plugin) 16%,var(--bg-elevated));
+  stroke:var(--map-plugin);stroke-width:1.75;
 }
 .net-node.kind-rule .node-disc{
   fill:color-mix(in srgb,var(--map-rule) 8%,var(--bg-elevated));

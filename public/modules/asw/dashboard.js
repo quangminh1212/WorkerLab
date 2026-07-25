@@ -438,65 +438,43 @@ function setNetFocus(id) {
 }
 
 /**
- * Orthogonal edge (Manhattan).
- * @param {number} midX  absolute x of vertical rail (pre-assigned, no clamp-collapse)
- * @param {number} yOff  exit/enter offset so parallel horizontals don't stack
+ * Clean orthogonal edge (simple H→V→H). No y-offset mesh — that caused the
+ * "hatched band" of overlapping horizontals.
  */
-function edgePath(x1, y1, x2, y2, midX, yOff = 0) {
+function edgePath(x1, y1, x2, y2, midX) {
   const f = (n) => n.toFixed(1);
   const mx = Number.isFinite(midX) ? midX : (x1 + x2) / 2;
-  const stub = Math.min(14, Math.max(6, Math.abs(x2 - x1) * 0.08));
-  const ya = y1 + yOff;
-  const yb = y2 + yOff * 0.25;
-
-  // Same row: gentle vertical jog so parallel same-y edges don't cover each other
-  if (Math.abs(y1 - y2) < 0.5) {
-    if (Math.abs(yOff) < 0.25) {
-      return `M ${f(x1)} ${f(y1)} L ${f(x2)} ${f(y2)}`;
-    }
-    const jy = y1 + yOff;
-    return `M ${f(x1)} ${f(y1)} L ${f(x1 + stub)} ${f(y1)} L ${f(x1 + stub)} ${f(jy)} L ${f(x2 - stub)} ${f(jy)} L ${f(x2 - stub)} ${f(y2)} L ${f(x2)} ${f(y2)}`;
-  }
-  if (Math.abs(x1 - x2) < 0.5) {
+  // Same row → single clean horizontal
+  if (Math.abs(y1 - y2) < 1) {
     return `M ${f(x1)} ${f(y1)} L ${f(x2)} ${f(y2)}`;
   }
-
-  // Leave source on its y, step to ya, run to rail, drop/rise to yb, enter target
-  const xs = x1 + Math.sign(x2 - x1 || 1) * stub;
-  const xe = x2 - Math.sign(x2 - x1 || 1) * stub;
-  if (Math.abs(yOff) < 0.25) {
-    return `M ${f(x1)} ${f(y1)} L ${f(mx)} ${f(y1)} L ${f(mx)} ${f(y2)} L ${f(x2)} ${f(y2)}`;
+  if (Math.abs(x1 - x2) < 1) {
+    return `M ${f(x1)} ${f(y1)} L ${f(x2)} ${f(y2)}`;
   }
-  return (
-    `M ${f(x1)} ${f(y1)}`
-    + ` L ${f(xs)} ${f(y1)}`
-    + ` L ${f(xs)} ${f(ya)}`
-    + ` L ${f(mx)} ${f(ya)}`
-    + ` L ${f(mx)} ${f(yb)}`
-    + ` L ${f(xe)} ${f(yb)}`
-    + ` L ${f(xe)} ${f(y2)}`
-    + ` L ${f(x2)} ${f(y2)}`
-  );
+  return `M ${f(x1)} ${f(y1)} L ${f(mx)} ${f(y1)} L ${f(mx)} ${f(y2)} L ${f(x2)} ${f(y2)}`;
 }
 
 /**
- * Assign each edge a vertical-rail X and small y-offset so parallels never collapse.
- * Lanes are spread evenly across the free gap between source and target columns.
+ * One vertical rail per fan-out edge, spaced evenly in the gap between columns.
+ * Grouped by (from → target-column) so spine links stay simple.
  */
 function assignEdgeLanes(edges, map, soloId, edgeKeyFn) {
-  /** @type {Map<string, { midX: number, yOff: number }>} */
+  /** @type {Map<string, number>} midX by edge key */
   const lanes = new Map();
 
-  // Channel = same source node (fan-out) — primary overlap case
-  const byFrom = new Map();
+  // Group by source + rounded target X (column channel)
+  const channels = new Map();
   for (const e of edges) {
     if (soloId && e.from !== soloId && e.to !== soloId) continue;
-    if (!map.get(e.from) || !map.get(e.to)) continue;
-    if (!byFrom.has(e.from)) byFrom.set(e.from, []);
-    byFrom.get(e.from).push(e);
+    const a = map.get(e.from);
+    const b = map.get(e.to);
+    if (!a || !b) continue;
+    const ch = `${e.from}|${Math.round(b.x / 20) * 20}`;
+    if (!channels.has(ch)) channels.set(ch, []);
+    channels.get(ch).push(e);
   }
 
-  for (const group of byFrom.values()) {
+  for (const group of channels.values()) {
     group.sort((a, b) => {
       const ya = map.get(a.to)?.y ?? 0;
       const yb = map.get(b.to)?.y ?? 0;
@@ -510,52 +488,38 @@ function assignEdgeLanes(edges, map, soloId, edgeKeyFn) {
       const rB = b.kind === 'agent' ? 24 : 20;
       const x1 = a.x + rA;
       const x2 = b.x - rB;
-      const lo = Math.min(x1, x2) + 12;
-      const hi = Math.max(x1, x2) - 12;
+      const lo = Math.min(x1, x2) + 20;
+      const hi = Math.max(x1, x2) - 20;
       const usable = Math.max(0, hi - lo);
       let midX;
-      if (n <= 1 || usable < 8) {
+      if (n <= 1 || usable < 12 || Math.abs((a.y ?? 0) - (b.y ?? 0)) < 1) {
+        // Same row or single link: elbow in the middle of the gap
         midX = (x1 + x2) / 2;
       } else {
-        // Even rails across the full gap — never fixed-step+clamp (that stacked lines)
-        const pad = Math.min(usable * 0.1, 16);
-        const band = Math.max(usable - 2 * pad, usable * 0.7);
+        // Spread rails in the *right half* of the gap (near targets) — cleaner spine
+        const pad = usable * 0.12;
+        const band = usable - 2 * pad;
         midX = lo + pad + (band * (i + 0.5)) / n;
       }
-      // Separate horizontal runs at source (cap so labels stay readable)
-      const yOff = n <= 1 ? 0 : (i - (n - 1) / 2) * Math.min(7, Math.max(3.5, 56 / n));
-      lanes.set(edgeKeyFn(e), { midX, yOff });
+      lanes.set(edgeKeyFn(e), midX);
     });
   }
-
-  // Fan-in: many sources → one target (share enter offset if not already set heavily)
-  const byTo = new Map();
-  for (const e of edges) {
-    if (soloId && e.from !== soloId && e.to !== soloId) continue;
-    if (!map.get(e.from) || !map.get(e.to)) continue;
-    if (!byTo.has(e.to)) byTo.set(e.to, []);
-    byTo.get(e.to).push(e);
-  }
-  for (const group of byTo.values()) {
-    if (group.length <= 1) continue;
-    group.sort((a, b) => {
-      const ya = map.get(a.from)?.y ?? 0;
-      const yb = map.get(b.from)?.y ?? 0;
-      return ya - yb || String(a.from).localeCompare(String(b.from));
-    });
-    const n = group.length;
-    group.forEach((e, i) => {
-      const key = edgeKeyFn(e);
-      const cur = lanes.get(key) || { midX: 0, yOff: 0 };
-      // Mild extra separation when many enter same node
-      if (n > 3 && Math.abs(cur.yOff) < 1) {
-        cur.yOff = (i - (n - 1) / 2) * 3;
-        lanes.set(key, cur);
-      }
-    });
-  }
-
   return lanes;
+}
+
+/** Prefer a readable edge set: drop aggregate skill/rule links; keep spine + MCP/tools. */
+function simplifyEdgesForView(edges, map) {
+  const CONFIG_AGG = new Set(['skill', 'plugin', 'rule']);
+  const out = [];
+  for (const e of edges) {
+    const b = map.get(e.to);
+    const a = map.get(e.from);
+    if (!a || !b) continue;
+    // Aggregates (Skills x29, Rules x2) — no edge clutter; nodes still visible
+    if (CONFIG_AGG.has(b.kind) || CONFIG_AGG.has(a.kind)) continue;
+    out.push(e);
+  }
+  return out.length ? out : edges;
 }
 
 /**
@@ -907,7 +871,7 @@ function renderNetwork(network) {
   const focusKey = `${soloId || ''}|${netFocusId || ''}`;
   // Layout width = scroll viewport; zoom only scales CSS width (scroll when >100%)
   const shellW = netShellWidth();
-  const sig = `layout-v22-align|${shellW}|${netZoom}|${filterMode}|${focusKey}|${networkSignature(view)}`;
+  const sig = `layout-v23-clean|${shellW}|${netZoom}|${filterMode}|${focusKey}|${networkSignature(view)}`;
   // force rebuild if legacy giant nested <svg> icons still present
   const hasLegacyGiant = Boolean(netSvg.querySelector('g.node-icon-g > svg'));
   if (sig === fpNet && !hasLegacyGiant && netSvg.querySelector('g.node-icon-g .node-icon-stroke') && netSvg.querySelector('path.net-edge, line.net-edge')) return;
@@ -991,10 +955,10 @@ function renderNetwork(network) {
     return Number(Boolean(a.active)) - Number(Boolean(b.active));
   });
 
-  // Pre-assign vertical rails + y-offsets (even spread, no clamp-collapse)
-  const edgeLanes = assignEdgeLanes(sortedEdges, map, soloId, edgeKey);
+  const drawEdges = simplifyEdgesForView(sortedEdges, map);
+  const edgeLanes = assignEdgeLanes(drawEdges, map, soloId, edgeKey);
 
-  for (const e of sortedEdges) {
+  for (const e of drawEdges) {
     const a = map.get(e.from);
     const b = map.get(e.to);
     if (!a || !b) continue;
@@ -1008,8 +972,8 @@ function renderNetwork(network) {
     const rB = b.kind === 'agent' ? 22 : 18;
     const x1 = a.x + rA + 2;
     const x2 = b.x - rB - 2;
-    const lane = edgeLanes.get(key) || { midX: (x1 + x2) / 2, yOff: 0 };
-    const d = edgePath(x1, a.y, x2, b.y, lane.midX, lane.yOff);
+    const midX = edgeLanes.get(key) ?? ((x1 + x2) / 2);
+    const d = edgePath(x1, a.y, x2, b.y, midX);
     liveEdgeKeys.add(key);
 
     if (active) {
