@@ -14,6 +14,7 @@ export const els = {
   liveDot: document.querySelector('#liveDot'),
   clockEl: document.querySelector('#clock'),
   themeButton: document.querySelector('#themeToggle'),
+  paletteSelect: document.querySelector('#paletteSelect'),
   settingsBtn: document.querySelector('#settingsBtn'),
   settingsPanel: document.querySelector('#settingsPanel'),
   settingsWrap: document.querySelector('#settingsWrap'),

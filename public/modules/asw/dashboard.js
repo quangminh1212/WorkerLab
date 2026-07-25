@@ -8,7 +8,7 @@
 import {
   t, setLang, lang, applyDomI18n, localeTag,
 } from '../../i18n.js';
-import { ACTIVE_PHASES, POLL_OPTIONS, FILTER_OPTIONS } from '../bsw/constants.js';
+import { ACTIVE_PHASES, POLL_OPTIONS, FILTER_OPTIONS, PALETTE_OPTIONS } from '../bsw/constants.js';
 import { el, svgEl, setText, setClass } from '../bsw/dom.js';
 import { ago, clockTime, fmtMs, stableJson, hashAngle } from '../bsw/format.js';
 import { save } from '../bsw/storage.js';
@@ -45,7 +45,7 @@ let fpFilter = state.fpFilter;
 
 const {
   board, flow, stats, health, template, filterBar, liveDot, clockEl, themeButton,
-  settingsBtn, settingsPanel, settingsWrap, pollIntervalSelect, defaultFilterSelect,
+  paletteSelect, settingsBtn, settingsPanel, settingsWrap, pollIntervalSelect, defaultFilterSelect,
   netSvg, historyEl, historyMeta, contextEl, contextMeta, netDetail, netFilters,
   mainTabs, panels, langSelect,
 } = els;
@@ -1474,9 +1474,14 @@ function render({ force = false } = {}) {
   }
 }
 
-// Theme + settings panel
+// Theme + color palette (XLab×Drive / Google Drive / Aurora)
 const savedTheme = localStorage.getItem('workerlab-theme') || 'dark';
 document.documentElement.dataset.theme = savedTheme;
+const savedPalette = (() => {
+  const p = localStorage.getItem('workerlab-palette') || 'xlab';
+  return PALETTE_OPTIONS.has(p) ? p : 'xlab';
+})();
+document.documentElement.dataset.palette = savedPalette;
 const syncThemeButton = () => {
   if (!themeButton) return;
   const dark = document.documentElement.dataset.theme === 'dark';
@@ -1493,6 +1498,15 @@ themeButton?.addEventListener('click', () => {
   localStorage.setItem('workerlab-theme', next);
   syncThemeButton();
 });
+if (paletteSelect) {
+  paletteSelect.value = savedPalette;
+  paletteSelect.addEventListener('change', () => {
+    const next = paletteSelect.value;
+    if (!PALETTE_OPTIONS.has(next)) return;
+    document.documentElement.dataset.palette = next;
+    localStorage.setItem('workerlab-palette', next);
+  });
+}
 
 function setSettingsOpen(open) {
   if (!settingsPanel || !settingsBtn) return;

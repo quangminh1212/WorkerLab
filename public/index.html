@@ -42,6 +42,14 @@
             <button type="button" id="themeToggle" data-i18n-aria="settings_theme" aria-label="Đổi sáng/tối">Sáng</button>
           </div>
           <div class="settings-row">
+            <label for="paletteSelect" data-i18n="settings_palette">Bảng màu</label>
+            <select id="paletteSelect" data-i18n-aria="settings_palette" aria-label="Color palette">
+              <option value="xlab" data-i18n="palette_xlab" selected>XLab × Drive</option>
+              <option value="drive" data-i18n="palette_drive">Google Drive</option>
+              <option value="aurora" data-i18n="palette_aurora">Aurora</option>
+            </select>
+          </div>
+          <div class="settings-row">
             <label for="pollInterval" data-i18n="settings_poll">Làm mới mỗi</label>
             <select id="pollInterval" data-i18n-aria="settings_poll" aria-label="Chu kỳ làm mới">
               <option value="1000" data-i18n="poll_1s">1 giây</option>
@@ -145,6 +153,6 @@
     <footer><span class="badge"></span><time></time></footer>
   </article>
 </template>
-<script type="module" src="/app.js?v=ui-clear1"></script>
+<script type="module" src="/app.js?v=palette1"></script>
 </body>
 </html>

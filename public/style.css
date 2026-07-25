@@ -1,91 +1,153 @@
 /*
- * Google Drive–inspired, higher contrast / fresher chroma
- * Dark: deep navy-ink + bright blue accents
- * Light: clean paper + vivid Google blue
+ * WorkerLab theme — XLab Web × Google Drive (+ optional international presets)
+ * Default palette: xlab  ·  also: drive (Google Blue), aurora (indigo/cyan)
+ * Surfaces follow Drive; brand accent follows XLab teal #00a19a
  */
 :root{
-  /* Dark — richer base, brighter accents */
-  --bg-primary:#0f1117;
-  --bg-secondary:#171a22;
-  --bg-tertiary:#222733;
-  --bg-elevated:#2a3140;
-  --bg-selected:#243556;
-  --text-primary:#f3f6fb;
-  --text-secondary:#c5cddb;
-  --text-tertiary:#93a0b5;
-  --border-subtle:#2c3342;
-  --border-default:#3d475c;
-  --border-strong:#6b7a94;
-  --primary:#7cb3ff;
-  --primary-dark:#5a9cff;
-  --on-primary:#041428;
-  --accent:#7cb3ff;
-  --success:#3dd68c;
-  --warning:#ffc14d;
-  --error:#ff7b72;
-  --info:#5eb1ff;
-  --phase-warn-bg:rgba(255,193,77,.18);
-  --phase-warn-fg:#ffc14d;
-  --phase-info-bg:rgba(94,177,255,.18);
-  --phase-info-fg:#8ec8ff;
-  --phase-run-bg:rgba(124,179,255,.20);
-  --phase-run-fg:#9dcaff;
-  --tool-terminal:#3dd68c;
-  --tool-file:#5eb1ff;
+  /* ——— Dark · XLab teal on Drive slate ——— */
+  --bg-primary:#0b1220;
+  --bg-secondary:#111827;
+  --bg-tertiary:#1f2937;
+  --bg-elevated:#243044;
+  --bg-selected:rgba(0,161,154,.20);
+  --text-primary:#f3f4f6;
+  --text-secondary:#d1d5db;
+  --text-tertiary:#9ca3af;
+  --border-subtle:#1f2937;
+  --border-default:#374151;
+  --border-strong:#4b5563;
+  --primary:#2dd4bf;          /* teal-400 — readable on dark */
+  --primary-dark:#14b8a6;
+  --on-primary:#042f2e;
+  --accent:#37c88f;           /* XLab secondary */
+  --success:#34d399;
+  --warning:#fbbf24;
+  --error:#f87171;
+  --info:#38bdf8;
+  --phase-warn-bg:rgba(251,191,36,.16);
+  --phase-warn-fg:#fbbf24;
+  --phase-info-bg:rgba(56,189,248,.16);
+  --phase-info-fg:#7dd3fc;
+  --phase-run-bg:rgba(45,212,191,.18);
+  --phase-run-fg:#5eead4;
+  --tool-terminal:#34d399;
+  --tool-file:#38bdf8;
   --tool-web:#c084fc;
-  --tool-mcp:#ffc14d;
-  --tool-browser:#ff7b72;
+  --tool-mcp:#fbbf24;
+  --tool-browser:#fb7185;
   --tool-ai:#f472b6;
   --radius-md:8px;
   --radius-lg:12px;
-  --shadow:0 1px 2px rgba(0,0,0,.45),0 6px 18px rgba(0,0,0,.28);
-  --header-border:#2c3342;
-  --chip-bg:#222733;
-  --ring:rgba(124,179,255,.50);
-  --surface-glow:rgba(124,179,255,.06);
+  --shadow:0 1px 2px rgba(0,0,0,.40),0 8px 24px rgba(0,0,0,.28);
+  --header-border:#1f2937;
+  --chip-bg:#1f2937;
+  --ring:rgba(45,212,191,.48);
+  --surface-glow:rgba(0,161,154,.08);
   color-scheme:dark;
   font:14px "Google Sans",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
 }
 
 html[data-theme="light"]{
-  /* Light — crisp paper, saturated accents */
-  --bg-primary:#eef2f8;
+  /* ——— Light · Drive paper + XLab teal ——— */
+  --bg-primary:#f8f9fa;
   --bg-secondary:#ffffff;
-  --bg-tertiary:#e8eef8;
+  --bg-tertiary:#f1f3f4;
   --bg-elevated:#ffffff;
-  --bg-selected:#d7e6ff;
-  --text-primary:#0f172a;
-  --text-secondary:#334155;
-  --text-tertiary:#64748b;
-  --border-subtle:#e2e8f0;
-  --border-default:#cbd5e1;
-  --border-strong:#94a3b8;
-  --primary:#1a73e8;
-  --primary-dark:#1557b0;
+  --bg-selected:#e6f7f6;
+  --text-primary:#202124;
+  --text-secondary:#5f6368;
+  --text-tertiary:#80868b;
+  --border-subtle:#e8eaed;
+  --border-default:#dadce0;
+  --border-strong:#9aa0a6;
+  --primary:#00a19a;          /* XLab brand */
+  --primary-dark:#00726a;
   --on-primary:#ffffff;
-  --accent:#1a73e8;
-  --success:#137333;
+  --accent:#0d9488;
+  --success:#1e8e3e;
   --warning:#e37400;
   --error:#d93025;
-  --info:#1a73e8;
-  --phase-warn-bg:#fff3e0;
-  --phase-warn-fg:#c26400;
+  --info:#1a73e8;             /* Drive blue */
+  --phase-warn-bg:#fef7e0;
+  --phase-warn-fg:#b06000;
   --phase-info-bg:#e8f0fe;
-  --phase-info-fg:#1557b0;
-  --phase-run-bg:#e8f0fe;
-  --phase-run-fg:#1a73e8;
-  --tool-terminal:#137333;
+  --phase-info-fg:#1967d2;
+  --phase-run-bg:#e6f7f6;
+  --phase-run-fg:#00726a;
+  --tool-terminal:#188038;
   --tool-file:#1a73e8;
   --tool-web:#9334e6;
   --tool-mcp:#e37400;
   --tool-browser:#d93025;
   --tool-ai:#c2185b;
-  --shadow:0 1px 2px rgba(15,23,42,.08),0 4px 14px rgba(15,23,42,.08);
-  --header-border:#d8e0ec;
-  --chip-bg:#e8eef8;
-  --ring:rgba(26,115,232,.40);
-  --surface-glow:rgba(26,115,232,.05);
+  --shadow:0 1px 2px rgba(60,64,67,.12),0 2px 6px rgba(60,64,67,.08);
+  --header-border:#e8eaed;
+  --chip-bg:#f1f3f4;
+  --ring:rgba(0,161,154,.38);
+  --surface-glow:rgba(0,161,154,.06);
   color-scheme:light;
+}
+
+/* ——— Preset: Google Drive blue (classic international) ——— */
+html[data-palette="drive"]{
+  --primary:#8ab4f8;
+  --primary-dark:#669df6;
+  --on-primary:#062e6f;
+  --accent:#a8c7fa;
+  --bg-selected:rgba(138,180,248,.18);
+  --phase-run-bg:rgba(138,180,248,.18);
+  --phase-run-fg:#a8c7fa;
+  --ring:rgba(138,180,248,.48);
+  --surface-glow:rgba(138,180,248,.07);
+  --info:#8ab4f8;
+  --tool-file:#8ab4f8;
+}
+html[data-theme="light"][data-palette="drive"]{
+  --primary:#1a73e8;
+  --primary-dark:#1557b0;
+  --on-primary:#ffffff;
+  --accent:#1967d2;
+  --bg-selected:#e8f0fe;
+  --phase-run-bg:#e8f0fe;
+  --phase-run-fg:#1a73e8;
+  --ring:rgba(26,115,232,.38);
+  --surface-glow:rgba(26,115,232,.05);
+  --info:#1a73e8;
+  --tool-file:#1a73e8;
+}
+
+/* ——— Preset: Aurora (indigo + cyan — modern international SaaS) ——— */
+html[data-palette="aurora"]{
+  --primary:#a78bfa;
+  --primary-dark:#8b5cf6;
+  --on-primary:#1e1b4b;
+  --accent:#22d3ee;
+  --bg-selected:rgba(167,139,250,.18);
+  --phase-run-bg:rgba(167,139,250,.18);
+  --phase-run-fg:#c4b5fd;
+  --phase-info-bg:rgba(34,211,238,.14);
+  --phase-info-fg:#67e8f9;
+  --ring:rgba(167,139,250,.48);
+  --surface-glow:rgba(167,139,250,.08);
+  --info:#22d3ee;
+  --tool-file:#22d3ee;
+  --tool-web:#a78bfa;
+}
+html[data-theme="light"][data-palette="aurora"]{
+  --primary:#6366f1;
+  --primary-dark:#4f46e5;
+  --on-primary:#ffffff;
+  --accent:#0891b2;
+  --bg-selected:#eef2ff;
+  --phase-run-bg:#eef2ff;
+  --phase-run-fg:#4f46e5;
+  --phase-info-bg:#ecfeff;
+  --phase-info-fg:#0e7490;
+  --ring:rgba(99,102,241,.38);
+  --surface-glow:rgba(99,102,241,.06);
+  --info:#0891b2;
+  --tool-file:#0891b2;
+  --tool-web:#6366f1;
 }
 
 *{box-sizing:border-box}
@@ -182,8 +244,9 @@ body{
 /* Compact stats in header — Drive-style surface chips */
 .stats{display:grid;grid-template-columns:repeat(4,minmax(72px,1fr));gap:8px;min-width:0}
 .stat{
-  background:linear-gradient(180deg,color-mix(in srgb,var(--bg-secondary) 92%,var(--primary) 8%),var(--bg-secondary));
-  border:1px solid var(--border-default);border-radius:12px;
+  background:linear-gradient(165deg,color-mix(in srgb,var(--bg-secondary) 88%,var(--primary) 12%),var(--bg-secondary));
+  border:1px solid color-mix(in srgb,var(--border-default) 80%,var(--primary) 20%);
+  border-radius:12px;
   padding:10px 12px 10px 14px;position:relative;overflow:hidden;min-width:0;
   box-shadow:var(--shadow);
 }
