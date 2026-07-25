@@ -1,93 +1,90 @@
 /*
- * Google Drive / Google Workspace palette
- * Light: gray chrome + white surfaces + Drive blue #1a73e8
- * Dark:  #1f1f1f chrome + elevated gray surfaces + GM3 primary #a8c7fa
+ * XLab design system (tham chiếu C:\Dev\XLab_Web)
+ * Brand teal #00A19A · secondary #37C88F
+ * Light: white / gray-50 / gray-100
+ * Dark: slate surfaces (#1e293b / #334155 / #475569)
  */
 :root{
-  /* page / chrome */
-  --bg-primary:#1f1f1f;
-  /* white-equivalent surfaces (cards, panels) */
-  --bg-secondary:#292a2d;
-  /* chips, inputs, hover wells */
-  --bg-tertiary:#3c4043;
-  /* raised menus / popovers */
-  --bg-elevated:#3c4043;
-  /* selected row / focused control */
-  --bg-selected:#394457;
-  --text-primary:#e8eaed;
-  --text-secondary:#9aa0a6;
-  --text-tertiary:#80868b;
-  --border-subtle:#3c4043;
-  --border-default:#5f6368;
-  --border-strong:#9aa0a6;
-  /* Drive/GM3 dark primary (blue 80) */
-  --primary:#a8c7fa;
-  --primary-dark:#8ab4f8;
-  --on-primary:#062e6f;
-  --accent:#a8c7fa;
-  /* GM3 dark system */
-  --success:#81c995;
-  --warning:#fdd663;
-  --error:#f28b82;
-  --info:#8ab4f8;
-  --phase-warn-bg:rgba(253,214,99,.14);
-  --phase-warn-fg:#fdd663;
-  --phase-info-bg:rgba(138,180,248,.14);
-  --phase-info-fg:#8ab4f8;
-  --phase-run-bg:rgba(168,199,250,.14);
-  --phase-run-fg:#a8c7fa;
-  --tool-terminal:#81c995;
-  --tool-file:#8ab4f8;
-  --tool-web:#d7aefb;
-  --tool-mcp:#fdd663;
-  --tool-browser:#f28b82;
-  --tool-ai:#f7a8c8;
+  /* Dark (default) — XLab tailwind dark.bg.* */
+  --bg-primary:#1e293b;
+  --bg-secondary:#334155;
+  --bg-tertiary:#475569;
+  --bg-elevated:#475569;
+  --bg-selected:rgba(0,161,154,.18);
+  --text-primary:#f7f9fb;
+  --text-secondary:#c9d1d9;
+  --text-tertiary:#8b949e;
+  --border-subtle:#475569;
+  --border-default:#64748b;
+  --border-strong:#94a3b8;
+  /* Brand */
+  --primary:#00d4aa;
+  --primary-dark:#00A19A;
+  --on-primary:#042f2e;
+  --accent:#00d4aa;
+  --success:#3fb950;
+  --warning:#d29922;
+  --error:#f85149;
+  --info:#2dd4bf;
+  --phase-warn-bg:rgba(210,153,34,.16);
+  --phase-warn-fg:#d29922;
+  --phase-info-bg:rgba(0,212,170,.14);
+  --phase-info-fg:#00d4aa;
+  --phase-run-bg:rgba(0,161,154,.16);
+  --phase-run-fg:#00d4aa;
+  --tool-terminal:#3fb950;
+  --tool-file:#2dd4bf;
+  --tool-web:#a78bfa;
+  --tool-mcp:#d29922;
+  --tool-browser:#f85149;
+  --tool-ai:#f472b6;
   --radius-md:8px;
   --radius-lg:12px;
-  --shadow:0 1px 2px 0 rgba(0,0,0,.3),0 1px 3px 1px rgba(0,0,0,.15);
-  --header-border:rgba(255,255,255,.08);
-  --chip-bg:#3c4043;
+  --shadow:0 1px 2px 0 rgba(15,20,25,.35),0 4px 12px rgba(15,20,25,.2);
+  --header-border:rgba(148,163,184,.22);
+  --chip-bg:#475569;
+  --ring:rgba(0,161,154,.45);
   color-scheme:dark;
-  font:14px "Google Sans",Roboto,"Segoe UI",system-ui,-apple-system,sans-serif;
+  font:14px Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
 }
 
 html[data-theme="light"]{
-  /* Drive light chrome */
-  --bg-primary:#f8f9fa;
+  /* Light — XLab gray + white */
+  --bg-primary:#f9fafb;
   --bg-secondary:#ffffff;
-  --bg-tertiary:#f1f3f4;
+  --bg-tertiary:#f3f4f6;
   --bg-elevated:#ffffff;
-  --bg-selected:#e8f0fe;
-  --text-primary:#202124;
-  --text-secondary:#5f6368;
-  --text-tertiary:#80868b;
-  --border-subtle:#e8eaed;
-  --border-default:#dadce0;
-  --border-strong:#9aa0a6;
-  /* classic Google / Drive blue */
-  --primary:#1a73e8;
-  --primary-dark:#1765cc;
+  --bg-selected:#ccfbf1;
+  --text-primary:#111827;
+  --text-secondary:#4b5563;
+  --text-tertiary:#6b7280;
+  --border-subtle:#f3f4f6;
+  --border-default:#e5e7eb;
+  --border-strong:#d1d5db;
+  --primary:#00A19A;
+  --primary-dark:#0d9488;
   --on-primary:#ffffff;
-  --accent:#1a73e8;
-  --success:#137333;
-  --warning:#b06000;
-  --error:#d93025;
-  --info:#1a73e8;
-  --phase-warn-bg:#fef7e0;
-  --phase-warn-fg:#b06000;
-  --phase-info-bg:#e8f0fe;
-  --phase-info-fg:#1a73e8;
-  --phase-run-bg:#e8f0fe;
-  --phase-run-fg:#1a73e8;
-  --tool-terminal:#137333;
-  --tool-file:#1a73e8;
-  --tool-web:#9334e6;
-  --tool-mcp:#b06000;
-  --tool-browser:#d93025;
-  --tool-ai:#c5221f;
-  --shadow:0 1px 2px 0 rgba(60,64,67,.3),0 1px 3px 1px rgba(60,64,67,.15);
-  --header-border:#e0e0e0;
-  --chip-bg:#e8eaed;
+  --accent:#00A19A;
+  --success:#10b981;
+  --warning:#f59e0b;
+  --error:#ef4444;
+  --info:#00A19A;
+  --phase-warn-bg:#fffbeb;
+  --phase-warn-fg:#b45309;
+  --phase-info-bg:#f0fdfc;
+  --phase-info-fg:#0f766e;
+  --phase-run-bg:#ccfbf1;
+  --phase-run-fg:#0d9488;
+  --tool-terminal:#047857;
+  --tool-file:#0d9488;
+  --tool-web:#7c3aed;
+  --tool-mcp:#b45309;
+  --tool-browser:#dc2626;
+  --tool-ai:#db2777;
+  --shadow:0 1px 2px 0 rgba(17,24,39,.06),0 4px 12px rgba(17,24,39,.06);
+  --header-border:#e5e7eb;
+  --chip-bg:#f3f4f6;
+  --ring:rgba(0,161,154,.35);
   color-scheme:light;
 }
 
@@ -98,6 +95,7 @@ body{
   color:var(--text-primary);
   overflow:hidden; /* one screen — scroll only inside active panel */
   -webkit-font-smoothing:antialiased;
+  transition:background-color .25s ease,color .25s ease;
 }
 ::-webkit-scrollbar{width:10px;height:10px}
 ::-webkit-scrollbar-track{background:transparent;border-radius:10px}
@@ -117,10 +115,7 @@ body{
   background:var(--bg-primary);z-index:10;min-height:0;
 }
 .app-header .brand h1{
-  margin:0;font-size:22px;font-weight:400;letter-spacing:0;color:var(--text-primary);line-height:1.2;
-}
-/* Drive wordmark accent on brand name only */
-.app-header .brand h1{
+  margin:0;font-size:22px;font-weight:600;letter-spacing:-0.02em;line-height:1.2;
   color:var(--primary);
 }
 .app-header .brand p{margin:2px 0 0;color:var(--text-secondary);font-size:12px;line-height:1.3;font-weight:400}
@@ -135,9 +130,10 @@ body{
   border:0;background:transparent;
   color:var(--text-secondary);cursor:pointer;flex-shrink:0;
 }
-.icon-btn:hover{background:var(--bg-tertiary);color:var(--text-primary)}
+.icon-btn:hover{background:var(--bg-tertiary);color:var(--primary)}
 .icon-btn[aria-expanded="true"]{
   background:var(--bg-selected);color:var(--primary);
+  box-shadow:0 0 0 2px var(--ring);
 }
 .settings-wrap{position:relative}
 .settings-panel{
@@ -174,7 +170,7 @@ body{
   border-radius:16px;white-space:nowrap;
 }
 .live-dot{width:8px;height:8px;border-radius:50%;background:var(--success);box-shadow:0 0 0 0 transparent;display:inline-block;flex-shrink:0}
-.live-dot:not(.off){box-shadow:0 0 0 3px color-mix(in srgb,var(--success) 28%,transparent)}
+.live-dot:not(.off){box-shadow:0 0 0 3px color-mix(in srgb,var(--success) 28%,transparent);background:var(--primary)}
 .live-dot.off{background:var(--text-tertiary);box-shadow:none;animation:none}
 
 /* Compact stats in header — Drive-style surface chips */
@@ -206,15 +202,15 @@ body{
 }
 .tabs button:hover{color:var(--text-primary);background:transparent}
 .tabs button.active{
-  color:var(--primary);border-bottom-color:var(--primary);background:transparent;font-weight:500;
+  color:var(--primary);border-bottom-color:var(--primary);background:transparent;font-weight:600;
 }
 .tab-count{
-  font:11px "Roboto Mono",ui-monospace,Menlo,monospace;font-weight:500;font-style:normal;
+  font:11px ui-monospace,Menlo,monospace;font-weight:600;font-style:normal;
   min-width:1.4em;padding:1px 7px;border-radius:999px;text-align:center;
   background:var(--chip-bg);color:var(--text-secondary);border:0;
 }
 .tabs button.active .tab-count{
-  background:color-mix(in srgb,var(--primary) 16%,transparent);color:var(--primary);
+  background:color-mix(in srgb,var(--primary) 18%,transparent);color:var(--primary);
 }
 
 /* Panels fill remaining viewport */
@@ -359,10 +355,10 @@ body{
 }
 .net-filters button:hover{color:var(--text-primary);background:color-mix(in srgb,var(--bg-secondary) 55%,transparent)}
 .net-filters button.active{
-  background:var(--bg-secondary);color:var(--primary);box-shadow:0 1px 2px rgba(60,64,67,.2);
+  background:var(--primary);color:var(--on-primary);box-shadow:0 1px 3px color-mix(in srgb,var(--primary) 35%,transparent);
 }
 html:not([data-theme="light"]) .net-filters button.active{
-  background:#3c4043;color:var(--primary);box-shadow:none;
+  background:var(--primary);color:var(--on-primary);box-shadow:none;
 }
 .net-legend{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end;align-items:center}
 .net-legend .lg{
@@ -441,11 +437,11 @@ html:not([data-theme="light"]) .net-filters button.active{
 }
 .filters button:hover{color:var(--text-primary);background:color-mix(in srgb,var(--bg-secondary) 55%,transparent)}
 .filters button.active{
-  background:var(--bg-secondary);color:var(--primary);font-weight:500;
-  box-shadow:0 1px 2px rgba(60,64,67,.2);
+  background:var(--primary);color:var(--on-primary);font-weight:600;
+  box-shadow:0 1px 3px color-mix(in srgb,var(--primary) 35%,transparent);
 }
 html:not([data-theme="light"]) .filters button.active{
-  background:#3c4043;color:var(--primary);box-shadow:none;
+  background:var(--primary);color:var(--on-primary);box-shadow:none;
 }
 
 .flow-shell{padding:12px 14px;overflow:auto}
@@ -464,8 +460,9 @@ html:not([data-theme="light"]) .filters button.active{
   border:1px solid var(--border-default);border-radius:12px;padding:10px 12px;transition:background .12s,border-color .12s,box-shadow .12s;
 }
 .flow-row:hover{background:var(--bg-tertiary);border-color:var(--border-default)}
-.flow-row.is-working{border-color:color-mix(in srgb,var(--primary) 40%,var(--border-default));box-shadow:inset 3px 0 0 var(--primary)}
+.flow-row.is-working{border-color:color-mix(in srgb,var(--primary) 45%,var(--border-default));box-shadow:inset 3px 0 0 var(--primary)}
 .flow-row.is-live:not(.is-working){box-shadow:inset 3px 0 0 var(--success)}
+.flow-row.is-working{background:color-mix(in srgb,var(--primary) 6%,var(--bg-primary))}
 .flow-node{border:1px solid var(--border-subtle);border-radius:10px;padding:12px;background:var(--bg-secondary);min-width:0}
 .agent-node{display:grid;grid-template-columns:10px 1fr;column-gap:9px;align-items:center}
 .agent-node strong{font-size:14px;color:var(--text-primary);font-weight:600}
