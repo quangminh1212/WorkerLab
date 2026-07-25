@@ -437,15 +437,27 @@ function setNetFocus(id) {
   if (lastNetwork) renderNetwork(lastNetwork);
 }
 
+const COL_ORDER = ['agent', 'model', 'workspace', 'process', 'tool', 'mcp'];
+
+function nodeColKey(n) {
+  const k = n?.kind || 'tool';
+  if (k === 'agent' || k === 'model' || k === 'workspace' || k === 'process') return k;
+  if (k === 'mcp' || k === 'skill' || k === 'plugin' || k === 'rule') return 'mcp';
+  return 'tool';
+}
+
+function colIndexOf(n) {
+  const i = COL_ORDER.indexOf(nodeColKey(n));
+  return i < 0 ? 4 : i;
+}
+
 /**
- * PCB / circuit-trace path: orthogonal with rounded elbows (like schematic wires).
- * Single shared bus X for fan-out keeps traces tidy.
+ * PCB path with rounded elbows. midX must sit in a gutter (never on a node disc).
  */
 function edgePath(x1, y1, x2, y2, midX) {
   const f = (n) => n.toFixed(1);
   const mx = Number.isFinite(midX) ? midX : (x1 + x2) / 2;
 
-  // Same row → clean bus wire
   if (Math.abs(y1 - y2) < 1) {
     return `M ${f(x1)} ${f(y1)} L ${f(x2)} ${f(y2)}`;
   }
@@ -453,20 +465,16 @@ function edgePath(x1, y1, x2, y2, midX) {
     return `M ${f(x1)} ${f(y1)} L ${f(x2)} ${f(y2)}`;
   }
 
-  // Corner radius scales with segment length (schematic look)
   const dx1 = Math.abs(mx - x1);
   const dy = Math.abs(y2 - y1);
   const dx2 = Math.abs(x2 - mx);
-  const r = Math.min(8, dx1 * 0.45, dy * 0.45, dx2 * 0.45, 10);
+  const r = Math.min(7, dx1 * 0.4, dy * 0.4, dx2 * 0.4, 9);
   if (r < 2) {
     return `M ${f(x1)} ${f(y1)} L ${f(mx)} ${f(y1)} L ${f(mx)} ${f(y2)} L ${f(x2)} ${f(y2)}`;
   }
-
   const sx = Math.sign(mx - x1) || 1;
   const sy = Math.sign(y2 - y1) || 1;
   const sx2 = Math.sign(x2 - mx) || 1;
-
-  // H → rounded → V → rounded → H
   return (
     `M ${f(x1)} ${f(y1)}`
     + ` L ${f(mx - sx * r)} ${f(y1)}`
@@ -478,66 +486,120 @@ function edgePath(x1, y1, x2, y2, midX) {
 }
 
 /**
- * Circuit bus lanes: one shared vertical rail per (source → target-column) channel.
- * Looks like a PCB bus, not a bundle of parallel tracks.
+ * Place vertical bus in the gutter immediately left of the target column
+ * so the rail never runs through node icons in intermediate columns.
  */
-function assignEdgeLanes(edges, map, soloId, edgeKeyFn) {
-  /** @type {Map<string, number>} midX by edge key */
-  const lanes = new Map();
+function gutterBusX(cols, fromCol, toCol, x1, x2) {
+  const fi = COL_ORDER.indexOf(fromCol);
+  const ti = COL_ORDER.indexOf(toCol);
+  if (fi < 0 || ti < 0 || fi === ti) return (x1 + x2) / 2;
+  // Gutter between previous column and target
+  const leftKey = COL_ORDER[Math.max(0, ti - 1)];
+  const rightKey = COL_ORDER[ti];
+  const leftX = cols[leftKey] ?? Math.min(x1, x2);
+  const rightX = cols[rightKey] ?? Math.max(x1, x2);
+  // Stay clear of both discs (~28px half)
+  const clear = 30;
+  const lo = Math.min(leftX, rightX) + clear;
+  const hi = Math.max(leftX, rightX) - clear;
+  if (hi <= lo) return (leftX + rightX) / 2;
+  return (lo + hi) / 2;
+}
 
+/**
+ * Circuit bus: one vertical rail per (source → target-column), always in a column gutter.
+ */
+function assignEdgeLanes(edges, map, cols, soloId, edgeKeyFn) {
+  /** @type {Map<string, number>} */
+  const lanes = new Map();
   const channels = new Map();
+
   for (const e of edges) {
     if (soloId && e.from !== soloId && e.to !== soloId) continue;
     const a = map.get(e.from);
     const b = map.get(e.to);
     if (!a || !b) continue;
-    const ch = `${e.from}|${Math.round(b.x / 20) * 20}`;
+    const ch = `${e.from}|${nodeColKey(b)}`;
     if (!channels.has(ch)) channels.set(ch, []);
     channels.get(ch).push(e);
   }
 
   for (const group of channels.values()) {
-    // One bus X for the whole channel (all members share it)
-    const sample = group[0];
-    const a = map.get(sample.from);
-    const b0 = map.get(sample.to);
+    const a = map.get(group[0].from);
+    const b0 = map.get(group[0].to);
+    if (!a || !b0) continue;
     const rA = a.kind === 'agent' ? 24 : 20;
     const rB = b0.kind === 'agent' ? 24 : 20;
     const x1 = a.x + rA;
-    // Use rightmost target column x for span (all same col in channel)
-    let x2 = b0.x - rB;
-    for (const e of group) {
-      const b = map.get(e.to);
-      if (!b) continue;
-      const rb = b.kind === 'agent' ? 24 : 20;
-      x2 = b.x - rb;
-    }
-    const lo = Math.min(x1, x2);
-    const hi = Math.max(x1, x2);
-    const usable = Math.max(0, hi - lo);
-    // Bus sits ~65% toward the target column (classic schematic drop-line)
-    const busX = lo + usable * 0.62;
-
-    for (const e of group) {
-      lanes.set(edgeKeyFn(e), busX);
-    }
+    const x2 = b0.x - rB;
+    const busX = gutterBusX(cols, nodeColKey(a), nodeColKey(b0), x1, x2);
+    for (const e of group) lanes.set(edgeKeyFn(e), busX);
   }
   return lanes;
 }
 
-/** Prefer a readable edge set: drop aggregate skill/rule links; keep spine + MCP/tools. */
+/**
+ * Drop aggregate links + same-row long-span edges that would cut through intermediate icons.
+ * Keep adjacent-column links and any fan-out with Δy (MCP stack).
+ */
 function simplifyEdgesForView(edges, map) {
   const CONFIG_AGG = new Set(['skill', 'plugin', 'rule']);
   const out = [];
   for (const e of edges) {
-    const b = map.get(e.to);
     const a = map.get(e.from);
+    const b = map.get(e.to);
     if (!a || !b) continue;
-    // Aggregates (Skills x29, Rules x2) — no edge clutter; nodes still visible
     if (CONFIG_AGG.has(b.kind) || CONFIG_AGG.has(a.kind)) continue;
+
+    const ia = colIndexOf(a);
+    const ib = colIndexOf(b);
+    const span = Math.abs(ib - ia);
+    const sameRow = Math.abs((a.y ?? 0) - (b.y ?? 0)) < 8;
+
+    // Same-row multi-column hop would draw through intermediate discs — skip
+    if (sameRow && span > 1) continue;
+    // Multi-column same-ish row fan still OK if different Y enough
     out.push(e);
   }
-  return out.length ? out : edges;
+  return out.length ? out : edges.filter((e) => {
+    const a = map.get(e.from);
+    const b = map.get(e.to);
+    return a && b && !CONFIG_AGG.has(b.kind) && !CONFIG_AGG.has(a.kind);
+  });
+}
+
+/**
+ * Evenly space multi-node columns (tool / MCP). Spine cols (1 node) keep agent.y.
+ * Gap ≥ disc diameter so a horizontal wire at another Y cannot clip a disc.
+ */
+function evenDistributeStack(placed, colX, padT, gapMin = 58) {
+  if (colX == null) return;
+  const list = [...placed.values()]
+    .filter((p) => Math.abs(p.x - colX) < 3)
+    .sort((a, b) => a.y - b.y || String(a.id).localeCompare(String(b.id)));
+  if (list.length <= 1) return;
+  const gap = Math.max(gapMin, 58);
+  const start = padT + 20;
+  list.forEach((p, i) => {
+    p.y = start + i * gap;
+  });
+}
+
+/**
+ * Re-sync exclusive spine satellites (model/workspace/process) to their owner agent Y
+ * so the main row stays collinear and wires never cross foreign icons.
+ */
+function resyncSpineToAgents(placed, byOwner) {
+  for (const [agentId, list] of byOwner) {
+    const agent = placed.get(agentId);
+    if (!agent) continue;
+    for (const n of list) {
+      if (n.kind === 'model' || n.kind === 'workspace' || n.kind === 'process') {
+        const p = placed.get(n.id);
+        if (p) p.y = agent.y;
+      }
+    }
+  }
 }
 
 /**
@@ -671,13 +733,7 @@ function layoutNetwork(network, availW) {
     }
   }
 
-  // Stack step: tighter satellite spacing for denser, clearer maps
-  const laneOffset = (index, total) => {
-    if (total <= 1) return 0;
-    const step = total > 10 ? 44 : total > 6 ? 52 : total > 3 ? 58 : 64;
-    return (index - (total - 1) / 2) * step;
-  };
-
+  // Spine (model/ws/process): same Y as agent. Tool/MCP: even stack (no overlap with wires).
   for (const [agentId, list] of byOwner) {
     const agent = placed.get(agentId);
     if (!agent) continue;
@@ -694,31 +750,36 @@ function layoutNetwork(network, availW) {
         (kindRank[a.kind] ?? 9) - (kindRank[b.kind] ?? 9)
         || String(a.label || a.id).localeCompare(String(b.label || b.id)),
       );
-      items.forEach((node, i) => {
-        const x = colX(bucket === 'tool' ? (node.kind || 'tool') : bucket === 'mcp' ? (node.kind || 'mcp') : bucket);
-        const y = agent.y + laneOffset(i, items.length);
-        placed.set(node.id, { ...node, x, y });
-        if (y > padB) padB = y;
-      });
+      if (bucket === 'model' || bucket === 'workspace' || bucket === 'process') {
+        // Exactly one spine node — collinear with agent so wire is pure horizontal
+        items.forEach((node) => {
+          placed.set(node.id, { ...node, x: colX(bucket), y: agent.y });
+          if (agent.y > padB) padB = agent.y;
+        });
+      } else {
+        // Even vertical stack starting near agent (fan-out below / around)
+        const gap = 58;
+        const n = items.length;
+        const start = n <= 1 ? agent.y : agent.y - ((n - 1) * gap) / 2;
+        items.forEach((node, i) => {
+          const y = n <= 1 ? agent.y : start + i * gap;
+          const x = colX(bucket === 'tool' ? (node.kind || 'tool') : 'mcp');
+          placed.set(node.id, { ...node, x, y });
+          if (y > padB) padB = y;
+        });
+      }
     }
   }
 
-  // Orphan MCP/skill/plugin/rule: airy vertical stack in MCP column
+  // Orphan MCP/skill/plugin/rule: even stack in MCP column (top-aligned under pad)
   if (orphanConfig.length) {
     orphanConfig.sort((a, b) =>
       (kindRank[a.kind] ?? 9) - (kindRank[b.kind] ?? 9)
       || String(a.label || a.id).localeCompare(String(b.label || b.id)),
     );
-    const n = orphanConfig.length;
-    const gap = 52;
-    const totalH = n <= 1 ? 0 : gap * (n - 1);
-    // Align stack toward the primary (first) agent if present
-    const anchorY = placed.get(agents[0]?.id)?.y || (padT + 100);
-    const start = n <= 1 ? anchorY : Math.max(padT + 20, anchorY - totalH / 2);
     orphanConfig.forEach((node, i) => {
-      const y = n <= 1 ? start : start + i * gap;
-      placed.set(node.id, { ...node, x: COL.mcp, y });
-      if (y > padB) padB = y;
+      // Temporary y; evenDistributeStack finalizes MCP column
+      placed.set(node.id, { ...node, x: COL.mcp, y: padT + 20 + i * 58 });
     });
   }
 
@@ -752,7 +813,14 @@ function layoutNetwork(network, availW) {
     if (y > padB) padB = y;
   }
 
-  // Vertical collision resolve — expand height, never crush
+  // Even stacks for multi-node columns (clear of each other + wire clearance)
+  evenDistributeStack(placed, COL.mcp, padT, 58);
+  evenDistributeStack(placed, COL.tool, padT, 58);
+  evenDistributeStack(placed, COL.agent, padT, 100);
+  // Keep model/ws/process locked to owner agent Y after agent stack moves
+  resyncSpineToAgents(placed, byOwner);
+
+  // Collision resolve per column
   const byCol = new Map();
   for (const p of placed.values()) {
     const key = Math.round(p.x);
@@ -762,30 +830,29 @@ function layoutNetwork(network, availW) {
   for (const list of byCol.values()) {
     list.sort((a, b) => a.y - b.y || String(a.id).localeCompare(String(b.id)));
     const hasAgent = list.some((n) => n.kind === 'agent');
-    // Agent needs 2-line caption; satellites need clear disc separation
-    const minGap = hasAgent ? 96 : 52;
+    const minGap = hasAgent ? 100 : 58;
     for (let i = 1; i < list.length; i += 1) {
       const prev = list[i - 1];
       const cur = list[i];
       if (cur.y - prev.y < minGap) cur.y = prev.y + minGap;
     }
     const first = list[0];
-    if (first && first.y < padT) {
-      const shift = padT - first.y;
+    if (first && first.y < padT + 12) {
+      const shift = padT + 12 - first.y;
       for (const p of list) p.y += shift;
     }
     const last = list[list.length - 1];
     if (last && last.y > padB) padB = last.y;
   }
+  resyncSpineToAgents(placed, byOwner);
 
   for (const p of placed.values()) {
-    // keep nodes inside padded column track
     p.x = Math.min(MAP_W - padR, Math.max(padL, p.x));
     p.y = Math.max(padT, p.y);
     if (p.y > padB) padB = p.y;
   }
 
-  // --- Vertical center: put agent column (and whole graph) in the middle of the canvas ---
+  // Top-align content (not vertical center) — spine stays near top, even stacks below
   let minY = Infinity;
   let maxY = -Infinity;
   for (const p of placed.values()) {
@@ -796,34 +863,11 @@ function layoutNetwork(network, availW) {
     minY = padT;
     maxY = padT;
   }
-  const contentH = Math.max(0, maxY - minY);
-  // Prefer primary (first scored = live) agent at the vertical center of content block
-  const primary = placed.get(agents[0]?.id);
-  const contentMid = minY + contentH / 2;
-  // If primary is near top of content (spine + MCP fan), re-anchor so primary sits on contentMid
-  // by shifting the whole graph — keeps relative satellite layout
-  let focusY = primary?.y ?? contentMid;
-  // Target: focus agent at geometric center of map
-  const marginY = 64;
-  const MAP_H = Math.max(400, Math.ceil(contentH + marginY * 2));
-  const targetFocusY = MAP_H / 2;
-  const shiftY = targetFocusY - focusY;
-  for (const p of placed.values()) {
-    p.y += shiftY;
-  }
-  // Ensure nothing above pad after shift
-  let minY2 = Infinity;
-  let maxY2 = -Infinity;
-  for (const p of placed.values()) {
-    minY2 = Math.min(minY2, p.y);
-    maxY2 = Math.max(maxY2, p.y);
-  }
-  if (minY2 < padT) {
-    const fix = padT - minY2;
-    for (const p of placed.values()) p.y += fix;
-    maxY2 += fix;
-  }
-  const mapHFinal = Math.max(MAP_H, Math.ceil(maxY2 + marginY));
+  const topPad = padT + 16;
+  const shiftY = topPad - minY;
+  for (const p of placed.values()) p.y += shiftY;
+  maxY += shiftY;
+  const mapHFinal = Math.max(380, Math.ceil(maxY + 56));
 
   const live = new Set(nodes.map((n) => n.id));
   for (const id of [...netPos.keys()]) {
@@ -917,7 +961,7 @@ function renderNetwork(network) {
   const focusKey = `${soloId || ''}|${netFocusId || ''}`;
   // Layout width = scroll viewport; zoom only scales CSS width (scroll when >100%)
   const shellW = netShellWidth();
-  const sig = `layout-v25-pcb|${shellW}|${netZoom}|${filterMode}|${focusKey}|${networkSignature(view)}`;
+  const sig = `layout-v26-gutter|${shellW}|${netZoom}|${filterMode}|${focusKey}|${networkSignature(view)}`;
   // force rebuild if legacy giant nested <svg> icons still present
   const hasLegacyGiant = Boolean(netSvg.querySelector('g.node-icon-g > svg'));
   if (sig === fpNet && !hasLegacyGiant && netSvg.querySelector('g.node-icon-g .node-icon-stroke') && netSvg.querySelector('path.net-edge, line.net-edge')) return;
@@ -1002,7 +1046,7 @@ function renderNetwork(network) {
   });
 
   const drawEdges = simplifyEdgesForView(sortedEdges, map);
-  const edgeLanes = assignEdgeLanes(drawEdges, map, soloId, edgeKey);
+  const edgeLanes = assignEdgeLanes(drawEdges, map, COL, soloId, edgeKey);
 
   for (const e of drawEdges) {
     const a = map.get(e.from);
@@ -1014,12 +1058,12 @@ function renderNetwork(network) {
     // Wire color follows destination node (circuit net → component)
     const wireKind = b.kind || e.kind || 'tool';
     const active = Boolean(e.active);
-    // Attach to disc rim (not center) so lines don't run through icons
-    const rA = a.kind === 'agent' ? 22 : 18;
-    const rB = b.kind === 'agent' ? 22 : 18;
-    const x1 = a.x + rA + 2;
-    const x2 = b.x - rB - 2;
-    const midX = edgeLanes.get(key) ?? ((x1 + x2) / 2);
+    // Attach outside disc (+4) so stroke never clips icon glyphs
+    const rA = (a.kind === 'agent' ? 22 : 18) + 4;
+    const rB = (b.kind === 'agent' ? 22 : 18) + 4;
+    const x1 = a.x + rA;
+    const x2 = b.x - rB;
+    const midX = edgeLanes.get(key) ?? gutterBusX(COL, nodeColKey(a), nodeColKey(b), x1, x2);
     const d = edgePath(x1, a.y, x2, b.y, midX);
     liveEdgeKeys.add(key);
 
