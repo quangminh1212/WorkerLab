@@ -104,7 +104,7 @@ body{
 
 /* —— Single-screen app shell —— */
 .app{
-  height:100vh;height:100dvh;max-width:1680px;margin:0 auto;
+  height:100vh;height:100dvh;max-width:1760px;margin:0 auto;
   display:grid;grid-template-rows:auto auto minmax(0,1fr);
   padding:0 16px 12px;gap:0;
 }
@@ -404,6 +404,10 @@ body{
   fill:var(--text-primary);font-size:11px;font-weight:600;font-family:inherit;
   paint-order:stroke fill;stroke:var(--bg-secondary);stroke-width:3.5px;stroke-linejoin:round;
 }
+.node-label-side{
+  font-size:11px;font-weight:600;opacity:1;
+  paint-order:stroke fill;stroke:var(--bg-secondary);stroke-width:4px;stroke-linejoin:round;
+}
 .node-sub{
   fill:var(--primary);font-size:9px;font-weight:600;font-family:inherit;
   paint-order:stroke fill;stroke:var(--bg-secondary);stroke-width:3px;stroke-linejoin:round;
@@ -411,8 +415,7 @@ body{
 }
 .net-node.kind-agent .node-label{font-size:11.5px;font-weight:650}
 .net-node.cool .node-label{fill:var(--text-secondary)}
-/* satellite labels slightly quieter */
-.net-node:not(.kind-agent) .node-label{font-size:10.5px;font-weight:550;opacity:.95}
+.net-node:not(.kind-agent) .node-label{font-size:11px;font-weight:600;opacity:.98}
 .net-toolbar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:flex-end}
 .net-filters{display:inline-flex;gap:2px;padding:3px;border-radius:20px;background:var(--bg-tertiary);border:0}
 .net-filters button{

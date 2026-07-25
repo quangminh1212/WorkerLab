@@ -355,15 +355,26 @@ function setNetFocus(id) {
   if (lastNetwork) renderNetwork(lastNetwork);
 }
 
-/** Orthogonal edge: straight segments at right angles (Manhattan / elbow). */
-function edgePath(x1, y1, x2, y2) {
+/**
+ * Orthogonal edge (Manhattan). midShift separates parallel elbows so lines
+ * don't stack on the same vertical rail.
+ */
+function edgePath(x1, y1, x2, y2, midShift = 0) {
   const f = (n) => n.toFixed(1);
-  // Same row or column → single straight segment
-  if (Math.abs(y1 - y2) < 0.5 || Math.abs(x1 - x2) < 0.5) {
+  if (Math.abs(y1 - y2) < 0.5) {
     return `M ${f(x1)} ${f(y1)} L ${f(x2)} ${f(y2)}`;
   }
-  // Horizontal → vertical → horizontal (column layout left → right)
-  const midX = (x1 + x2) / 2;
+  if (Math.abs(x1 - x2) < 0.5) {
+    return `M ${f(x1)} ${f(y1)} L ${f(x2)} ${f(y2)}`;
+  }
+  // Elbow sits between columns; midShift fans parallel edges apart
+  const span = x2 - x1;
+  const base = x1 + span * 0.5;
+  // Keep elbow between source and target with a safe margin
+  const lo = Math.min(x1, x2) + 18;
+  const hi = Math.max(x1, x2) - 18;
+  let midX = base + midShift;
+  if (hi > lo) midX = Math.max(lo, Math.min(hi, midX));
   return `M ${f(x1)} ${f(y1)} L ${f(midX)} ${f(y1)} L ${f(midX)} ${f(y2)} L ${f(x2)} ${f(y2)}`;
 }
 
@@ -395,14 +406,14 @@ function layoutNetwork(network) {
   const edges = network?.edges || [];
   if (!nodes.length) return { placed: [], edges: [], map: new Map(), cols: null };
 
-  // 6 columns — wider spacing so labels/MCP stack stay readable
+  // 6 columns — roomy gutters so labels (right of disc) never collide
   const COL = {
-    agent: 110,
-    model: 300,
-    workspace: 500,
-    process: 700,
-    tool: 920,
-    mcp: 1180,
+    agent: 120,
+    model: 320,
+    workspace: 540,
+    process: 760,
+    tool: 1000,
+    mcp: 1280,
   };
   const colX = (kind) => {
     if (kind === 'agent') return COL.agent;
@@ -441,11 +452,11 @@ function layoutNetwork(network) {
 
   const placed = new Map();
   // Wide canvas; height grows with content (panel scrolls)
-  const MAP_W = 1320;
-  const padT = 56;
-  const restGap = 20;
+  const MAP_W = 1520;
+  const padT = 64;
+  const restGap = 28;
   // Soft floor — expands after placement based on max Y
-  let padB = 480;
+  let padB = 520;
   const liveAgents = agents.filter((a) => agentScore(a) < 2);
   const idleAgents = agents.filter((a) => agentScore(a) === 2);
 
@@ -455,8 +466,8 @@ function layoutNetwork(network) {
       placed.set(list[0].id, { ...list[0], x: COL.agent, y: (y0 + y1) / 2 });
       return;
     }
-    // Comfortable rhythm; allow growth when many agents
-    const minGap = 88;
+    // Agent + 2-line labels need ≥110px
+    const minGap = 110;
     const natural = (y1 - y0) / (list.length - 1);
     const gap = Math.max(minGap, natural);
     const totalH = gap * (list.length - 1);
@@ -504,10 +515,10 @@ function layoutNetwork(network) {
     }
   }
 
+  // Stack step large enough that side-labels + discs never collide
   const laneOffset = (index, total) => {
     if (total <= 1) return 0;
-    // Readable stack spacing (map can scroll vertically)
-    const step = total > 8 ? 36 : total > 4 ? 42 : 48;
+    const step = total > 8 ? 58 : total > 4 ? 64 : 72;
     return (index - (total - 1) / 2) * step;
   };
 
@@ -531,28 +542,28 @@ function layoutNetwork(network) {
         const x = colX(bucket === 'tool' ? (node.kind || 'tool') : bucket === 'mcp' ? (node.kind || 'mcp') : bucket);
         const y = agent.y + laneOffset(i, items.length);
         placed.set(node.id, { ...node, x, y });
+        if (y > padB) padB = y;
       });
     }
   }
 
-  // Orphan MCP/skill/plugin/rule: even vertical stack in MCP column
+  // Orphan MCP/skill/plugin/rule: airy vertical stack in MCP column
   if (orphanConfig.length) {
     orphanConfig.sort((a, b) =>
       (kindRank[a.kind] ?? 9) - (kindRank[b.kind] ?? 9)
       || String(a.label || a.id).localeCompare(String(b.label || b.id)),
     );
     const n = orphanConfig.length;
-    const gap = 44;
+    const gap = 62;
     const totalH = n <= 1 ? 0 : gap * (n - 1);
-    const start = padT + 24;
+    // Align stack toward the primary (first) agent if present
+    const anchorY = placed.get(agents[0]?.id)?.y || (padT + 120);
+    const start = n <= 1 ? anchorY : Math.max(padT + 20, anchorY - totalH / 2);
     orphanConfig.forEach((node, i) => {
-      placed.set(node.id, {
-        ...node,
-        x: COL.mcp,
-        y: n <= 1 ? start + 80 : start + i * gap,
-      });
+      const y = n <= 1 ? start : start + i * gap;
+      placed.set(node.id, { ...node, x: COL.mcp, y });
+      if (y > padB) padB = y;
     });
-    if (start + totalH > padB) padB = start + totalH;
   }
 
   shared.sort((a, b) =>
@@ -575,8 +586,8 @@ function layoutNetwork(network) {
     const colKey = `${Math.round(x)}`;
     const used = sharedColUsed.get(colKey) || [];
     let guard = 0;
-    while (guard < 24 && used.some((uy) => Math.abs(uy - y) < 40)) {
-      y += 44;
+    while (guard < 32 && used.some((uy) => Math.abs(uy - y) < 58)) {
+      y += 62;
       guard += 1;
     }
     used.push(y);
@@ -585,7 +596,7 @@ function layoutNetwork(network) {
     if (y > padB) padB = y;
   }
 
-  // Vertical collision resolve — expand height instead of crushing
+  // Vertical collision resolve — expand height, never crush
   const byCol = new Map();
   for (const p of placed.values()) {
     const key = Math.round(p.x);
@@ -595,7 +606,8 @@ function layoutNetwork(network) {
   for (const list of byCol.values()) {
     list.sort((a, b) => a.y - b.y || String(a.id).localeCompare(String(b.id)));
     const hasAgent = list.some((n) => n.kind === 'agent');
-    const minGap = hasAgent ? 96 : 48;
+    // Agent needs 2-line caption; satellites use side labels but still need disc clearance
+    const minGap = hasAgent ? 112 : 58;
     for (let i = 1; i < list.length; i += 1) {
       const prev = list[i - 1];
       const cur = list[i];
@@ -611,12 +623,13 @@ function layoutNetwork(network) {
   }
 
   for (const p of placed.values()) {
-    p.x = Math.min(MAP_W - 56, Math.max(56, p.x));
+    p.x = Math.min(MAP_W - 120, Math.max(60, p.x));
     p.y = Math.max(padT, p.y);
     if (p.y > padB) padB = p.y;
   }
 
-  const MAP_H = Math.max(520, Math.ceil(padB + 52));
+  // Extra bottom room for agent captions / last side-label
+  const MAP_H = Math.max(560, Math.ceil(padB + 72));
 
   const live = new Set(nodes.map((n) => n.id));
   for (const id of [...netPos.keys()]) {
@@ -672,20 +685,22 @@ function ensureNetChrome(cols, mapH = 520) {
     defs.append(f);
   }
 
-  const bandH = Math.max(240, mapH - 24);
+  const bandH = Math.max(280, mapH - 24);
   const bands = [
       { key: 'agent', label: t('col_agent'), x: cols.agent },
       { key: 'model', label: t('col_model'), x: cols.model },
       { key: 'workspace', label: t('col_workspace'), x: cols.workspace },
       { key: 'process', label: t('col_process'), x: cols.process },
       { key: 'tool', label: t('col_tool'), x: cols.tool },
-      { key: 'mcp', label: t('col_mcp') || 'MCP / REF', x: cols.mcp || 1180 },
+      { key: 'mcp', label: t('col_mcp') || 'MCP / REF', x: cols.mcp || 1280 },
     ];
   for (const b of bands) {
+    // Wider bands leave room for side labels (MCP/tool)
+    const half = b.key === 'mcp' || b.key === 'tool' ? 96 : 78;
     chrome.append(svgEl('rect', {
-      x: b.x - 70,
+      x: b.x - half,
       y: 12,
-      width: 140,
+      width: half * 2,
       height: bandH,
       rx: 18,
       class: 'net-col-band band-' + b.key,
@@ -732,7 +747,7 @@ function renderNetwork(network) {
   const soloId = resolveSoloAgentId(filtered, netFocusId);
   const view = soloAgentView(filtered, soloId) || filtered;
   const focusKey = `${soloId || ''}|${netFocusId || ''}`;
-  const sig = `layout-v17-wide|${filterMode}|${focusKey}|${networkSignature(view)}`;
+  const sig = `layout-v18-airy|${filterMode}|${focusKey}|${networkSignature(view)}`;
   // force rebuild if legacy giant nested <svg> icons still present
   const hasLegacyGiant = Boolean(netSvg.querySelector('g.node-icon-g > svg'));
   if (sig === fpNet && !hasLegacyGiant && netSvg.querySelector('g.node-icon-g .node-icon-stroke') && netSvg.querySelector('path.net-edge, line.net-edge')) return;
@@ -812,6 +827,27 @@ function renderNetwork(network) {
     return Number(Boolean(a.active)) - Number(Boolean(b.active));
   });
 
+  // Fan parallel elbows: group by from-id, assign midShift by target Y
+  const edgeMidShift = new Map();
+  const byFrom = new Map();
+  for (const e of sortedEdges) {
+    if (soloId && e.from !== soloId && e.to !== soloId) continue;
+    if (!byFrom.has(e.from)) byFrom.set(e.from, []);
+    byFrom.get(e.from).push(e);
+  }
+  for (const group of byFrom.values()) {
+    group.sort((a, b) => {
+      const ya = map.get(a.to)?.y ?? 0;
+      const yb = map.get(b.to)?.y ?? 0;
+      return ya - yb || String(a.to).localeCompare(String(b.to));
+    });
+    const n = group.length;
+    group.forEach((e, i) => {
+      const step = n > 6 ? 10 : 14;
+      edgeMidShift.set(edgeKey(e), (i - (n - 1) / 2) * step);
+    });
+  }
+
   for (const e of sortedEdges) {
     const a = map.get(e.from);
     const b = map.get(e.to);
@@ -821,7 +857,12 @@ function renderNetwork(network) {
     const key = edgeKey(e);
     const kind = e.kind || 'tool';
     const active = Boolean(e.active);
-    const d = edgePath(a.x, a.y, b.x, b.y);
+    // Attach to disc edge (not center) so lines don't run through icons
+    const rA = a.kind === 'agent' ? 20 : 16;
+    const rB = b.kind === 'agent' ? 20 : 16;
+    const x1 = a.x + rA;
+    const x2 = b.x - rB;
+    const d = edgePath(x1, a.y, x2, b.y, edgeMidShift.get(key) || 0);
     liveEdgeKeys.add(key);
 
     if (active) {
@@ -883,13 +924,20 @@ function renderNetwork(network) {
             g.setAttribute('filter', 'url(#net-soft-shadow)');
             g.style.cursor = 'pointer';
             // invisible hit target so clicks on labels/icons always hit the node group
-            g.append(svgEl('circle', { r: String(r + 12), class: 'node-hit', fill: 'transparent', stroke: 'none' }));
+            g.append(svgEl('circle', { r: String(r + 14), class: 'node-hit', fill: 'transparent', stroke: 'none' }));
             g.append(svgEl('circle', { r: r, class: 'node-disc' }));
             g.append(svgEl('g', { class: 'node-icon-g' }));
-            // Label/sub spacing tuned so text sits clear of disc (~0.7–0.8×r gap)
-            g.append(svgEl('text', { y: r + 18, 'text-anchor': 'middle', class: 'node-label' }));
+            // Agent: caption under disc. Satellites: label to the RIGHT (no vertical stack clash)
             if (isAgent) {
-              g.append(svgEl('text', { y: r + 32, 'text-anchor': 'middle', class: 'node-sub' }));
+              g.append(svgEl('text', { y: r + 18, 'text-anchor': 'middle', class: 'node-label' }));
+              g.append(svgEl('text', { y: r + 34, 'text-anchor': 'middle', class: 'node-sub' }));
+            } else {
+              g.append(svgEl('text', {
+                x: r + 10,
+                y: 4,
+                'text-anchor': 'start',
+                class: 'node-label node-label-side',
+              }));
             }
             g.append(svgEl('title'));
             nodeLayer.append(g);
@@ -902,8 +950,28 @@ function renderNetwork(network) {
       g.style.cursor = 'pointer';
       const legacy = g.querySelector('text.node-icon');
       if (legacy) legacy.remove();
-      if (isAgent && !g.querySelector('text.node-sub')) {
-        g.append(svgEl('text', { y: r + 32, 'text-anchor': 'middle', class: 'node-sub' }));
+      // Migrate label placement if node kind changed or old under-label remains
+      let lab = g.querySelector('text.node-label');
+      if (!lab) {
+        lab = isAgent
+          ? svgEl('text', { y: r + 18, 'text-anchor': 'middle', class: 'node-label' })
+          : svgEl('text', { x: r + 10, y: 4, 'text-anchor': 'start', class: 'node-label node-label-side' });
+        g.append(lab);
+      }
+      if (isAgent) {
+        lab.classList.remove('node-label-side');
+        lab.setAttribute('text-anchor', 'middle');
+        lab.removeAttribute('x');
+        lab.setAttribute('y', String(r + 18));
+        if (!g.querySelector('text.node-sub')) {
+          g.append(svgEl('text', { y: r + 34, 'text-anchor': 'middle', class: 'node-sub' }));
+        }
+      } else {
+        lab.classList.add('node-label-side');
+        lab.setAttribute('text-anchor', 'start');
+        lab.setAttribute('x', String(r + 10));
+        lab.setAttribute('y', '4');
+        g.querySelector('text.node-sub')?.remove();
       }
     }
 
@@ -932,19 +1000,37 @@ function renderNetwork(network) {
     if (disc) disc.setAttribute('r', String(r));
     let hit = g.querySelector('circle.node-hit');
     if (!hit) {
-      hit = svgEl('circle', { r: String(r + 12), class: 'node-hit', fill: 'transparent', stroke: 'none' });
+      hit = svgEl('circle', { r: String(r + 14), class: 'node-hit', fill: 'transparent', stroke: 'none' });
       g.insertBefore(hit, g.firstChild);
     } else {
-      hit.setAttribute('r', String(r + 12));
+      // Wider hit on satellites covers side label
+      hit.setAttribute('r', String(isAgent ? r + 14 : r + 28));
+      if (!isAgent) {
+        hit.setAttribute('cx', String(Math.round(r * 0.6)));
+      } else {
+        hit.setAttribute('cx', '0');
+      }
     }
     const label = g.querySelector('text.node-label');
-    if (label) label.setAttribute('y', String(r + 18));
+    if (label) {
+      if (isAgent) {
+        label.setAttribute('y', String(r + 18));
+        label.setAttribute('text-anchor', 'middle');
+        label.removeAttribute('x');
+        label.classList.remove('node-label-side');
+      } else {
+        label.setAttribute('x', String(r + 10));
+        label.setAttribute('y', '4');
+        label.setAttribute('text-anchor', 'start');
+        label.classList.add('node-label-side');
+      }
+    }
     const sub = g.querySelector('text.node-sub');
-    if (sub) sub.setAttribute('y', String(r + 32));
+    if (sub) sub.setAttribute('y', String(r + 34));
 
     syncNodeIcon(g, n, isAgent);
     setText(label, netLabel(n, agentsAll));
-    if (isAgent) {
+    if (isAgent && sub) {
       setText(sub, (phaseLabels[n.phase] || n.phase || '').slice(0, 14));
     }
     const aria = [kindLabels[n.kind] || n.kind, n.label, phaseLabels[n.phase] || n.phase || '', n.status || '']
