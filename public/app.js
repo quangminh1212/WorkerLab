@@ -74,24 +74,27 @@ const netFilters = document.querySelector('#netFilters');
 const toolMeta = (name) => {
   const value = String(name || '').toLowerCase();
   if (value.includes('mcp') || value.includes('jarvislab') || value.includes('context7') || value.includes('deepwiki') || value.includes('use_tool')) {
-    return { type: 'MCP', icon: '◆', className: 'mcp' };
+    return { type: 'MCP', iconKey: 'mcp', className: 'mcp' };
   }
   if (value.includes('browser') || value.includes('computer') || value.includes('playwright')) {
-    return { type: 'Browser', icon: '◎', className: 'browser' };
+    return { type: 'Browser', iconKey: 'browser', className: 'browser' };
   }
   if (value.includes('terminal') || value.includes('shell') || value.includes('process') || value.includes('execute') || value.includes('bash') || value.includes('run_terminal')) {
-    return { type: 'Terminal', icon: '>_', className: 'terminal' };
+    return { type: 'Terminal', iconKey: 'terminal', className: 'terminal' };
   }
   if (value.includes('file') || value.includes('patch') || value.includes('write') || value.includes('read') || value.includes('edit') || value.includes('grep') || value.includes('search_replace')) {
-    return { type: 'File', icon: '▤', className: 'file' };
+    return { type: 'File', iconKey: 'file', className: 'file' };
   }
   if (value.includes('web') || value.includes('search') || value.includes('http') || value.includes('fetch') || value.includes('curl') || value.includes('open_page')) {
-    return { type: 'Web', icon: '◉', className: 'web' };
+    return { type: 'Web', iconKey: 'web', className: 'web' };
   }
   if (value.includes('vision') || value.includes('video') || value.includes('speech') || value.includes('image') || value.includes('imagine')) {
-    return { type: 'Media AI', icon: '◈', className: 'ai' };
+    return { type: 'Media AI', iconKey: 'ai', className: 'ai' };
   }
-  return { type: 'Tool', icon: '⬡', className: 'other' };
+  if (value.includes('skill')) {
+    return { type: 'Skill', iconKey: 'skill', className: 'other' };
+  }
+  return { type: 'Tool', iconKey: 'tool', className: 'other' };
 };
 
 const phaseLabels = new Proxy({}, {
@@ -421,26 +424,97 @@ function edgePath(x1, y1, x2, y2) {
 }
 
 /**
- * Shared monochrome icon set (viewBox 0 0 24 24).
- * Same paths for map nodes AND legend — always in sync.
+ * Universal monochrome outline icons (Lucide/Feather-style, 24×24).
+ * Stroke-only + currentColor — same set for map, legend, chips, theme.
  */
-const NET_ICON_PATHS = {
-  // person
-  agent: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm0 2c-4 0-8 2-8 4v2h16v-2c0-2-4-4-8-4z',
-  // diamond
-  model: 'M12 2.5 21 12l-9 9.5L3 12 12 2.5z',
+const UI_ICONS = {
+  // user
+  agent: [
+    { tag: 'path', d: 'M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2' },
+    { tag: 'circle', cx: 12, cy: 7, r: 4 },
+  ],
+  // layers
+  model: [
+    { tag: 'path', d: 'm12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z' },
+    { tag: 'path', d: 'm22 12.58-9.17 4.16a2 2 0 0 1-1.66 0L2 12.58' },
+    { tag: 'path', d: 'm22 17.58-9.17 4.16a2 2 0 0 1-1.66 0L2 17.58' },
+  ],
   // folder
-  workspace: 'M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-2z',
-  // gear (simplified)
-  process: 'M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.06-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.07 7.07 0 0 0-1.73-1l-.2-2.54A.5.5 0 0 0 14 2h-4a.5.5 0 0 0-.5.42l-.2 2.54c-.63.25-1.21.59-1.73 1l-2.39-.96a.5.5 0 0 0-.6.22L2.66 8.84a.5.5 0 0 0 .12.64l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.13.23.4.33.64.22l2.39-.96c.52.41 1.1.75 1.73 1l.2 2.54c.03.28.25.5.5.5h4c.25 0 .47-.22.5-.5l.2-2.54c.63-.25 1.21-.59 1.73-1l2.39.96c.24.11.51.01.64-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z',
-  // hexagon = tool family
-  tool: 'M12 2.2 20 7v10l-8 4.8L4 17V7l8-4.8z',
-  terminal: 'M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zm2 3.5 3 2.5-3 2.5v-1.6l1.5-1-1.5-1V8.5zM11 14h6v1.5h-6V14z',
-  file: 'M6 2h8l6 6v14H6V2zm8 1.5V9h5.5L14 3.5zM8 13h8v1.5H8V13zm0 3.5h8V18H8v-1.5z',
-  web: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 1.5a8.5 8.5 0 0 1 0 17 8.5 8.5 0 0 1 0-17zM3.5 12h17M12 3.5c2.5 2.8 3.8 5.7 3.8 8.5S14.5 17.7 12 20.5C9.5 17.7 8.2 14.8 8.2 12S9.5 6.3 12 3.5z',
-  mcp: 'M12 2.2 20 7v10l-8 4.8L4 17V7l8-4.8z',
-  browser: 'M3 5h18v14H3V5zm1.5 1.5v2h15v-2h-15zm0 3.5V18h15V10h-15z',
-  other: 'M12 2.2 20 7v10l-8 4.8L4 17V7l8-4.8z',
+  workspace: [
+    { tag: 'path', d: 'M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z' },
+  ],
+  // settings / gear
+  process: [
+    { tag: 'path', d: 'M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z' },
+    { tag: 'circle', cx: 12, cy: 12, r: 3 },
+  ],
+  // wrench
+  tool: [
+    { tag: 'path', d: 'M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z' },
+  ],
+  terminal: [
+    { tag: 'path', d: 'm4 17 6-6-6-6' },
+    { tag: 'path', d: 'M12 19h8' },
+  ],
+  file: [
+    { tag: 'path', d: 'M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z' },
+    { tag: 'path', d: 'M14 2v4a2 2 0 0 0 2 2h4' },
+    { tag: 'path', d: 'M10 9H8' },
+    { tag: 'path', d: 'M16 13H8' },
+    { tag: 'path', d: 'M16 17H8' },
+  ],
+  web: [
+    { tag: 'circle', cx: 12, cy: 12, r: 10 },
+    { tag: 'path', d: 'M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20' },
+    { tag: 'path', d: 'M2 12h20' },
+  ],
+  // plug
+  mcp: [
+    { tag: 'path', d: 'M12 22v-5' },
+    { tag: 'path', d: 'M9 8V2' },
+    { tag: 'path', d: 'M15 8V2' },
+    { tag: 'path', d: 'M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z' },
+  ],
+  browser: [
+    { tag: 'rect', x: 2, y: 3, width: 20, height: 14, rx: 2 },
+    { tag: 'path', d: 'M8 21h8' },
+    { tag: 'path', d: 'M12 17v4' },
+    { tag: 'path', d: 'M2 7h20' },
+  ],
+  // sparkles
+  ai: [
+    { tag: 'path', d: 'M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z' },
+    { tag: 'path', d: 'M20 3v4' },
+    { tag: 'path', d: 'M22 5h-4' },
+  ],
+  skill: [
+    { tag: 'path', d: 'M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5' },
+    { tag: 'path', d: 'M9 18h6' },
+    { tag: 'path', d: 'M10 22h4' },
+  ],
+  other: [
+    { tag: 'circle', cx: 12, cy: 12, r: 1 },
+    { tag: 'circle', cx: 19, cy: 12, r: 1 },
+    { tag: 'circle', cx: 5, cy: 12, r: 1 },
+  ],
+  sun: [
+    { tag: 'circle', cx: 12, cy: 12, r: 4 },
+    { tag: 'path', d: 'M12 2v2' },
+    { tag: 'path', d: 'M12 20v2' },
+    { tag: 'path', d: 'm4.93 4.93 1.41 1.41' },
+    { tag: 'path', d: 'm17.66 17.66 1.41 1.41' },
+    { tag: 'path', d: 'M2 12h2' },
+    { tag: 'path', d: 'M20 12h2' },
+    { tag: 'path', d: 'm6.34 17.66-1.41 1.41' },
+    { tag: 'path', d: 'm19.07 4.93-1.41 1.41' },
+  ],
+  moon: [
+    { tag: 'path', d: 'M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z' },
+  ],
+  empty: [
+    { tag: 'circle', cx: 12, cy: 12, r: 10 },
+    { tag: 'path', d: 'm4.9 4.9 14.2 14.2' },
+  ],
 };
 
 const NET_LEGEND_ITEMS = () => [
@@ -454,36 +528,42 @@ const NET_LEGEND_ITEMS = () => [
 /** Resolve icon key from node kind / tool name. */
 function netIconKey(node) {
   const kind = node.kind || 'tool';
-  if (NET_ICON_PATHS[kind]) return kind;
+  if (UI_ICONS[kind]) return kind;
   const meta = toolMeta(node.label || kind);
-  if (meta.className === 'terminal') return 'terminal';
-  if (meta.className === 'file') return 'file';
-  if (meta.className === 'web') return 'web';
-  if (meta.className === 'mcp') return 'mcp';
-  if (meta.className === 'browser') return 'browser';
-  return 'tool';
+  return meta.iconKey || 'tool';
 }
 
-/** Build SVG icon group (shared for nodes + legend). */
-function makeIconSvg(kind, { size = 16, className = 'lg-svg' } = {}) {
-  const key = NET_ICON_PATHS[kind] ? kind : 'tool';
+/** Build monochrome outline SVG (Lucide-style stroke). */
+function makeIconSvg(kind, { size = 16, className = 'ui-icon' } = {}) {
+  const key = UI_ICONS[kind] ? kind : 'tool';
   const svg = svgEl('svg', {
     class: className,
     viewBox: '0 0 24 24',
     width: String(size),
     height: String(size),
+    fill: 'none',
+    stroke: 'currentColor',
+    'stroke-width': '2',
+    'stroke-linecap': 'round',
+    'stroke-linejoin': 'round',
     'aria-hidden': 'true',
   });
-  const path = svgEl('path', {
-    class: 'node-icon-path',
-    d: NET_ICON_PATHS[key] || NET_ICON_PATHS.tool,
-    fill: 'currentColor',
-  });
-  svg.append(path);
+  for (const part of UI_ICONS[key] || UI_ICONS.tool) {
+    const { tag, ...attrs } = part;
+    svg.append(svgEl(tag, attrs));
+  }
+  svg.dataset.icon = key;
   return svg;
 }
 
-/** Ensure monochrome SVG icon inside node group — same paths as legend. */
+/** Inline icon for tool chips / history rows. */
+function toolIconEl(meta, size = 14) {
+  const wrap = el('i', 'tool-icon');
+  wrap.append(makeIconSvg(meta.iconKey || 'tool', { size, className: 'ui-icon tool-svg' }));
+  return wrap;
+}
+
+/** Ensure monochrome SVG icon inside map node group. */
 function syncNodeIcon(g, node, isAgent) {
   const key = netIconKey(node);
   let wrap = g.querySelector('g.node-icon-g');
@@ -494,27 +574,26 @@ function syncNodeIcon(g, node, isAgent) {
     if (disc?.nextSibling) g.insertBefore(wrap, disc.nextSibling);
     else g.append(wrap);
   }
-  // Center 24×24 icon in node (scale so glyph fits badge)
-  const scale = isAgent ? 0.78 : 0.64;
+  const scale = isAgent ? 0.72 : 0.58;
   wrap.setAttribute('transform', `translate(${(-12 * scale).toFixed(2)},${(-12 * scale).toFixed(2)}) scale(${scale})`);
-  let path = wrap.querySelector('path.node-icon-path');
-  if (!path) {
-    path = svgEl('path', { class: 'node-icon-path', fill: 'currentColor' });
-    wrap.append(path);
-  }
-  const d = NET_ICON_PATHS[key] || NET_ICON_PATHS.tool;
-  if (path.getAttribute('d') !== d) path.setAttribute('d', d);
+  if (wrap.dataset.icon === key && wrap.querySelector('svg')) return;
+  while (wrap.firstChild) wrap.removeChild(wrap.firstChild);
+  const icon = makeIconSvg(key, { size: 24, className: 'node-icon-svg' });
+  // strip size attrs so group scale controls size
+  icon.removeAttribute('width');
+  icon.removeAttribute('height');
+  wrap.append(icon);
   wrap.dataset.icon = key;
 }
 
-/** Legend uses identical SVG paths + kind colors as map nodes. */
+/** Legend uses identical outline icons + kind colors as map nodes. */
 function renderNetLegend() {
   const host = document.querySelector('.net-legend');
   if (!host) return;
   host.replaceChildren(...NET_LEGEND_ITEMS().map(({ kind, label }) => {
     const item = el('span', `lg kind-${kind}`);
     const badge = el('i', `lg-badge kind-${kind}`);
-    badge.append(makeIconSvg(kind, { size: 14, className: 'lg-svg' }));
+    badge.append(makeIconSvg(kind, { size: 14, className: 'ui-icon lg-svg' }));
     item.append(badge, el('span', 'lg-text', label));
     return item;
   }));
@@ -1179,8 +1258,8 @@ function renderFlow(items) {
           const cls = ['tool-node', kind, hot ? 'hot' : 'dim', meta.className].join(' ');
           const chip = el('span', cls);
           const type = kindLabels[kind] || meta.type;
-          chip.append(el('i', 'tool-icon', meta.icon), el('span', 'tool-copy'), el('em', '', type));
-          chip.querySelector('.tool-copy').textContent = c.label;
+          const copy = el('span', 'tool-copy', c.label);
+          chip.append(toolIconEl(meta, 13), copy, el('em', '', type));
           chip.title = hot
             ? `${t('using')} · ${type}: ${c.label}${c.detail ? `\n${c.detail}` : ''}`
             : `${type}: ${c.label}${c.detail ? `\n${c.detail}` : ''}`;
@@ -1298,8 +1377,8 @@ function renderCards(items) {
       } else {
         toolsEl.replaceChildren(...showTools.map((tool) => {
           const meta = toolMeta(tool);
-          const chip = el('span', `${meta.className}${nowTools.length ? ' hot' : ''}`);
-          chip.textContent = `${meta.icon} ${tool}`;
+          const chip = el('span', `tool-chip ${meta.className}${nowTools.length ? ' hot' : ''}`);
+          chip.append(toolIconEl(meta, 12), el('span', 'tool-chip-label', tool));
           chip.title = nowTools.length ? `${t('calling')} · ${meta.type}` : `${t('recent')} · ${meta.type}`;
           return chip;
         }));
@@ -1355,7 +1434,7 @@ function renderHistory(timeline) {
     agent.title = r.sessionId || '';
     const meta = toolMeta(r.tool);
     const tool = el('span', `htool ${meta.className}`);
-    tool.append(el('i', 'tool-icon', meta.icon), el('span', 'hname', r.tool));
+    tool.append(toolIconEl(meta, 13), el('span', 'hname', r.tool));
     tool.title = `${meta.type}: ${r.tool}`;
     const title = el('span', 'htitle', r.title || r.sessionId || '—');
     title.title = r.title || r.sessionId || '';
@@ -1466,7 +1545,12 @@ const savedTheme = localStorage.getItem('workerlab-theme') || 'dark';
 document.documentElement.dataset.theme = savedTheme;
 const syncThemeButton = () => {
   if (!themeButton) return;
-  themeButton.textContent = document.documentElement.dataset.theme === 'dark' ? t('theme_light') : t('theme_dark');
+  const dark = document.documentElement.dataset.theme === 'dark';
+  const label = t(dark ? 'theme_light' : 'theme_dark');
+  themeButton.replaceChildren(
+    makeIconSvg(dark ? 'sun' : 'moon', { size: 14, className: 'ui-icon theme-svg' }),
+    document.createTextNode(` ${label}`),
+  );
 };
 syncThemeButton();
 themeButton?.addEventListener('click', () => {
