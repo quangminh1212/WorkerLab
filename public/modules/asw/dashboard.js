@@ -172,8 +172,8 @@ function netLabel(node, agents = []) {
     .replace(/^run_terminal_command$/, 'terminal')
     .replace(/^search_replace$/, 'search_replace')
     .replace(/^run_terminal$/, 'terminal');
-  // Wider MCP column: allow longer labels (context7, mcp-hakinet…)
-  const max = (kind === 'mcp' || kind === 'skill' || kind === 'plugin' || kind === 'rule') ? 16 : 14;
+  // Side labels: keep short so they stay inside column gutter
+  const max = (kind === 'mcp' || kind === 'skill' || kind === 'plugin' || kind === 'rule') ? 14 : 12;
   if (t.length > max) t = `${t.slice(0, max - 1)}…`;
   return t;
 }
@@ -406,14 +406,14 @@ function layoutNetwork(network) {
   const edges = network?.edges || [];
   if (!nodes.length) return { placed: [], edges: [], map: new Map(), cols: null };
 
-  // 6 columns — roomy gutters so labels (right of disc) never collide
+  // 6 columns — gutters ≥ side-label (~110px) so columns never collide
   const COL = {
-    agent: 120,
-    model: 320,
-    workspace: 540,
-    process: 760,
-    tool: 1000,
-    mcp: 1280,
+    agent: 100,
+    model: 360,
+    workspace: 620,
+    process: 880,
+    tool: 1160,
+    mcp: 1480,
   };
   const colX = (kind) => {
     if (kind === 'agent') return COL.agent;
@@ -451,12 +451,12 @@ function layoutNetwork(network) {
   });
 
   const placed = new Map();
-  // Wide canvas; height grows with content (panel scrolls)
-  const MAP_W = 1520;
-  const padT = 64;
-  const restGap = 28;
+  // Wide canvas (+ right margin for MCP side labels); height grows with content
+  const MAP_W = 1780;
+  const padT = 72;
+  const restGap = 32;
   // Soft floor — expands after placement based on max Y
-  let padB = 520;
+  let padB = 560;
   const liveAgents = agents.filter((a) => agentScore(a) < 2);
   const idleAgents = agents.filter((a) => agentScore(a) === 2);
 
@@ -466,8 +466,8 @@ function layoutNetwork(network) {
       placed.set(list[0].id, { ...list[0], x: COL.agent, y: (y0 + y1) / 2 });
       return;
     }
-    // Agent + 2-line labels need ≥110px
-    const minGap = 110;
+    // Agent + 2-line labels under disc need ≥120px
+    const minGap = 120;
     const natural = (y1 - y0) / (list.length - 1);
     const gap = Math.max(minGap, natural);
     const totalH = gap * (list.length - 1);
@@ -515,10 +515,10 @@ function layoutNetwork(network) {
     }
   }
 
-  // Stack step large enough that side-labels + discs never collide
+  // Stack step: disc Ø32 + breathing room (side labels don't stack vertically)
   const laneOffset = (index, total) => {
     if (total <= 1) return 0;
-    const step = total > 8 ? 58 : total > 4 ? 64 : 72;
+    const step = total > 10 ? 56 : total > 6 ? 64 : total > 3 ? 72 : 80;
     return (index - (total - 1) / 2) * step;
   };
 
@@ -554,11 +554,11 @@ function layoutNetwork(network) {
       || String(a.label || a.id).localeCompare(String(b.label || b.id)),
     );
     const n = orphanConfig.length;
-    const gap = 62;
+    const gap = 68;
     const totalH = n <= 1 ? 0 : gap * (n - 1);
     // Align stack toward the primary (first) agent if present
-    const anchorY = placed.get(agents[0]?.id)?.y || (padT + 120);
-    const start = n <= 1 ? anchorY : Math.max(padT + 20, anchorY - totalH / 2);
+    const anchorY = placed.get(agents[0]?.id)?.y || (padT + 140);
+    const start = n <= 1 ? anchorY : Math.max(padT + 28, anchorY - totalH / 2);
     orphanConfig.forEach((node, i) => {
       const y = n <= 1 ? start : start + i * gap;
       placed.set(node.id, { ...node, x: COL.mcp, y });
@@ -586,8 +586,8 @@ function layoutNetwork(network) {
     const colKey = `${Math.round(x)}`;
     const used = sharedColUsed.get(colKey) || [];
     let guard = 0;
-    while (guard < 32 && used.some((uy) => Math.abs(uy - y) < 58)) {
-      y += 62;
+    while (guard < 40 && used.some((uy) => Math.abs(uy - y) < 64)) {
+      y += 68;
       guard += 1;
     }
     used.push(y);
@@ -606,8 +606,8 @@ function layoutNetwork(network) {
   for (const list of byCol.values()) {
     list.sort((a, b) => a.y - b.y || String(a.id).localeCompare(String(b.id)));
     const hasAgent = list.some((n) => n.kind === 'agent');
-    // Agent needs 2-line caption; satellites use side labels but still need disc clearance
-    const minGap = hasAgent ? 112 : 58;
+    // Agent needs 2-line caption; satellites need clear disc separation
+    const minGap = hasAgent ? 120 : 64;
     for (let i = 1; i < list.length; i += 1) {
       const prev = list[i - 1];
       const cur = list[i];
@@ -623,13 +623,14 @@ function layoutNetwork(network) {
   }
 
   for (const p of placed.values()) {
-    p.x = Math.min(MAP_W - 120, Math.max(60, p.x));
+    // leave right room for side labels (~120px past disc center)
+    p.x = Math.min(MAP_W - 140, Math.max(70, p.x));
     p.y = Math.max(padT, p.y);
     if (p.y > padB) padB = p.y;
   }
 
   // Extra bottom room for agent captions / last side-label
-  const MAP_H = Math.max(560, Math.ceil(padB + 72));
+  const MAP_H = Math.max(600, Math.ceil(padB + 88));
 
   const live = new Set(nodes.map((n) => n.id));
   for (const id of [...netPos.keys()]) {
@@ -692,11 +693,11 @@ function ensureNetChrome(cols, mapH = 520) {
       { key: 'workspace', label: t('col_workspace'), x: cols.workspace },
       { key: 'process', label: t('col_process'), x: cols.process },
       { key: 'tool', label: t('col_tool'), x: cols.tool },
-      { key: 'mcp', label: t('col_mcp') || 'MCP / REF', x: cols.mcp || 1280 },
+      { key: 'mcp', label: t('col_mcp') || 'MCP / REF', x: cols.mcp || 1480 },
     ];
   for (const b of bands) {
-    // Wider bands leave room for side labels (MCP/tool)
-    const half = b.key === 'mcp' || b.key === 'tool' ? 96 : 78;
+    // Bands cover disc + side-label area without overlapping next column
+    const half = b.key === 'mcp' || b.key === 'tool' ? 110 : 90;
     chrome.append(svgEl('rect', {
       x: b.x - half,
       y: 12,
@@ -747,7 +748,7 @@ function renderNetwork(network) {
   const soloId = resolveSoloAgentId(filtered, netFocusId);
   const view = soloAgentView(filtered, soloId) || filtered;
   const focusKey = `${soloId || ''}|${netFocusId || ''}`;
-  const sig = `layout-v18-airy|${filterMode}|${focusKey}|${networkSignature(view)}`;
+  const sig = `layout-v19-clear|${filterMode}|${focusKey}|${networkSignature(view)}`;
   // force rebuild if legacy giant nested <svg> icons still present
   const hasLegacyGiant = Boolean(netSvg.querySelector('g.node-icon-g > svg'));
   if (sig === fpNet && !hasLegacyGiant && netSvg.querySelector('g.node-icon-g .node-icon-stroke') && netSvg.querySelector('path.net-edge, line.net-edge')) return;
@@ -843,7 +844,8 @@ function renderNetwork(network) {
     });
     const n = group.length;
     group.forEach((e, i) => {
-      const step = n > 6 ? 10 : 14;
+      // Wider rail spacing so parallel elbows don't merge
+      const step = n > 10 ? 12 : n > 6 ? 16 : 20;
       edgeMidShift.set(edgeKey(e), (i - (n - 1) / 2) * step);
     });
   }
@@ -857,11 +859,11 @@ function renderNetwork(network) {
     const key = edgeKey(e);
     const kind = e.kind || 'tool';
     const active = Boolean(e.active);
-    // Attach to disc edge (not center) so lines don't run through icons
+    // Attach to disc rim (not center) so lines don't run through icons
     const rA = a.kind === 'agent' ? 20 : 16;
     const rB = b.kind === 'agent' ? 20 : 16;
-    const x1 = a.x + rA;
-    const x2 = b.x - rB;
+    const x1 = a.x + rA + 2;
+    const x2 = b.x - rB - 2;
     const d = edgePath(x1, a.y, x2, b.y, edgeMidShift.get(key) || 0);
     liveEdgeKeys.add(key);
 
@@ -882,6 +884,9 @@ function renderNetwork(network) {
     const k = eln.dataset.key || '';
     if (k.endsWith(':packet') || !liveEdgeKeys.has(k)) eln.remove();
   }
+
+  // Nodes always above edges (re-append keeps paint order)
+  if (nodeLayer.parentNode === netSvg) netSvg.appendChild(nodeLayer);
 
   const existingNodes = new Map();
   for (const g of [...nodeLayer.querySelectorAll('g.net-node')]) {
@@ -927,14 +932,14 @@ function renderNetwork(network) {
             g.append(svgEl('circle', { r: String(r + 14), class: 'node-hit', fill: 'transparent', stroke: 'none' }));
             g.append(svgEl('circle', { r: r, class: 'node-disc' }));
             g.append(svgEl('g', { class: 'node-icon-g' }));
-            // Agent: caption under disc. Satellites: label to the RIGHT (no vertical stack clash)
+            // Agent: caption under disc. Satellites: label RIGHT of disc (clear of edges)
             if (isAgent) {
-              g.append(svgEl('text', { y: r + 18, 'text-anchor': 'middle', class: 'node-label' }));
-              g.append(svgEl('text', { y: r + 34, 'text-anchor': 'middle', class: 'node-sub' }));
+              g.append(svgEl('text', { y: r + 20, 'text-anchor': 'middle', class: 'node-label' }));
+              g.append(svgEl('text', { y: r + 36, 'text-anchor': 'middle', class: 'node-sub' }));
             } else {
               g.append(svgEl('text', {
-                x: r + 10,
-                y: 4,
+                x: r + 12,
+                y: 5,
                 'text-anchor': 'start',
                 class: 'node-label node-label-side',
               }));
@@ -962,15 +967,15 @@ function renderNetwork(network) {
         lab.classList.remove('node-label-side');
         lab.setAttribute('text-anchor', 'middle');
         lab.removeAttribute('x');
-        lab.setAttribute('y', String(r + 18));
+        lab.setAttribute('y', String(r + 20));
         if (!g.querySelector('text.node-sub')) {
-          g.append(svgEl('text', { y: r + 34, 'text-anchor': 'middle', class: 'node-sub' }));
+          g.append(svgEl('text', { y: r + 36, 'text-anchor': 'middle', class: 'node-sub' }));
         }
       } else {
         lab.classList.add('node-label-side');
         lab.setAttribute('text-anchor', 'start');
-        lab.setAttribute('x', String(r + 10));
-        lab.setAttribute('y', '4');
+        lab.setAttribute('x', String(r + 12));
+        lab.setAttribute('y', '5');
         g.querySelector('text.node-sub')?.remove();
       }
     }
@@ -1014,19 +1019,19 @@ function renderNetwork(network) {
     const label = g.querySelector('text.node-label');
     if (label) {
       if (isAgent) {
-        label.setAttribute('y', String(r + 18));
+        label.setAttribute('y', String(r + 20));
         label.setAttribute('text-anchor', 'middle');
         label.removeAttribute('x');
         label.classList.remove('node-label-side');
       } else {
-        label.setAttribute('x', String(r + 10));
-        label.setAttribute('y', '4');
+        label.setAttribute('x', String(r + 12));
+        label.setAttribute('y', '5');
         label.setAttribute('text-anchor', 'start');
         label.classList.add('node-label-side');
       }
     }
     const sub = g.querySelector('text.node-sub');
-    if (sub) sub.setAttribute('y', String(r + 34));
+    if (sub) sub.setAttribute('y', String(r + 36));
 
     syncNodeIcon(g, n, isAgent);
     setText(label, netLabel(n, agentsAll));

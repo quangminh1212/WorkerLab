@@ -109,7 +109,7 @@ body{
 
 /* —— Single-screen app shell —— */
 .app{
-  height:100vh;height:100dvh;max-width:1760px;margin:0 auto;
+  height:100vh;height:100dvh;max-width:1880px;margin:0 auto;
   display:grid;grid-template-rows:auto auto minmax(0,1fr);
   padding:0 max(16px,env(safe-area-inset-right,0px)) max(12px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));
   gap:0;width:100%;min-width:0;
@@ -315,18 +315,21 @@ body{
 .net-empty{fill:var(--text-secondary);font-size:15px;font-weight:500}
 .net-edge{
   stroke-linejoin:round;
-  stroke:var(--border-default);stroke-width:1.15;opacity:.18;
+  stroke:var(--border-default);stroke-width:1.25;opacity:.16;
   stroke-linecap:round;fill:none;
+  pointer-events:none;
 }
-.net-edge.dim{stroke:var(--border-strong);opacity:.14;stroke-dasharray:none}
+.net-edge.dim{stroke:var(--border-strong);opacity:.12;stroke-dasharray:none}
 .net-edge.active-base{
-  stroke:var(--primary);stroke-width:5;opacity:.18;
+  stroke:var(--primary);stroke-width:3.2;opacity:.14;
   stroke-linecap:round;stroke-linejoin:round;fill:none;
+  pointer-events:none;
 }
 .net-edge.active{
-  stroke:var(--primary);stroke-width:2.15;opacity:.98;
-  stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:9 7;
-  animation:edge-flow .7s linear infinite;
+  stroke:var(--primary);stroke-width:2;opacity:.95;
+  stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:8 6;
+  animation:edge-flow .75s linear infinite;
+  pointer-events:none;
 }
 .net-edge.active.kind-model{stroke:var(--info)}
 .net-edge.active.kind-workspace{stroke:var(--warning)}
@@ -402,21 +405,25 @@ body{
 .lg.kind-tool,.lg-badge.kind-tool{color:var(--accent)}
 .net-node.cool .node-icon-g{opacity:.9}
 .node-label{
-  fill:var(--text-primary);font-size:11px;font-weight:600;font-family:inherit;
-  paint-order:stroke fill;stroke:var(--bg-secondary);stroke-width:3.5px;stroke-linejoin:round;
+  fill:var(--text-primary);font-size:11.5px;font-weight:650;font-family:inherit;
+  paint-order:stroke fill;stroke:var(--bg-secondary);stroke-width:4.5px;stroke-linejoin:round;
 }
 .node-label-side{
-  font-size:11px;font-weight:600;opacity:1;
-  paint-order:stroke fill;stroke:var(--bg-secondary);stroke-width:4px;stroke-linejoin:round;
+  font-size:11.5px;font-weight:650;opacity:1;
+  paint-order:stroke fill;stroke:var(--bg-secondary);stroke-width:5px;stroke-linejoin:round;
 }
 .node-sub{
-  fill:var(--primary);font-size:9px;font-weight:600;font-family:inherit;
-  paint-order:stroke fill;stroke:var(--bg-secondary);stroke-width:3px;stroke-linejoin:round;
-  opacity:.92;
+  fill:var(--primary);font-size:9.5px;font-weight:650;font-family:inherit;
+  paint-order:stroke fill;stroke:var(--bg-secondary);stroke-width:4px;stroke-linejoin:round;
+  opacity:.95;
 }
-.net-node.kind-agent .node-label{font-size:11.5px;font-weight:650}
+.net-node.kind-agent .node-label{font-size:12px;font-weight:700}
 .net-node.cool .node-label{fill:var(--text-secondary)}
-.net-node:not(.kind-agent) .node-label{font-size:11px;font-weight:600;opacity:.98}
+.net-node:not(.kind-agent) .node-label{font-size:11.5px;font-weight:650;opacity:1}
+/* Nodes above dim agents; keep interactive layer crisp */
+.net-node{isolation:isolate}
+.net-node.faded{opacity:.28}
+.net-node.solo:not(.faded) .node-disc{stroke-width:2.4}
 .net-toolbar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:flex-end}
 .net-filters{display:inline-flex;gap:2px;padding:3px;border-radius:20px;background:var(--bg-tertiary);border:0}
 .net-filters button{
@@ -430,9 +437,13 @@ body{
 html:not([data-theme="light"]) .net-filters button.active{
   background:var(--primary);color:var(--on-primary);box-shadow:none;
 }
-.net-legend{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end;align-items:center}
+.net-legend{
+  display:flex;flex-wrap:wrap;gap:8px 12px;justify-content:flex-end;align-items:center;
+  max-width:min(100%,780px);max-height:52px;overflow:auto;scrollbar-width:thin;
+}
 .net-legend .lg{
-  font-size:12px;color:var(--text-secondary);display:inline-flex;align-items:center;gap:7px;font-weight:550;
+  font-size:12px;color:var(--text-secondary);display:inline-flex;align-items:center;gap:6px;font-weight:600;
+  white-space:nowrap;
 }
 .lg-badge{
   width:22px;height:22px;border-radius:50%;flex-shrink:0;
@@ -454,12 +465,13 @@ html:not([data-theme="light"]) .net-filters button.active{
 .net-edge.active.faded,.net-edge.active-base.faded{opacity:.06 !important}
 .net-shell{position:relative}
 .net-detail{
-  position:absolute;left:10px;bottom:10px;z-index:4;
-  width:min(280px,calc(100% - 20px));max-height:min(220px,38%);
-  overflow:auto;padding:10px 12px;border-radius:12px;
-  background:color-mix(in srgb,var(--bg-elevated) 94%,transparent);
-  border:1px solid var(--border-default);box-shadow:var(--shadow);
-  backdrop-filter:blur(10px);
+  position:absolute;left:12px;bottom:12px;z-index:8;
+  width:min(300px,calc(100% - 24px));max-height:min(240px,40%);
+  overflow:auto;padding:12px 14px;border-radius:12px;
+  background:color-mix(in srgb,var(--bg-elevated) 96%,transparent);
+  border:1px solid var(--border-strong);box-shadow:var(--shadow);
+  backdrop-filter:blur(12px);
+  pointer-events:auto;
 }
 .net-detail-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
 .net-detail-head strong{font-size:13px;color:var(--text-primary)}
@@ -514,18 +526,19 @@ html:not([data-theme="light"]) .filters button.active{
   background:var(--primary);color:var(--on-primary);box-shadow:none;
 }
 
-.flow-shell{padding:12px 14px;overflow:auto}
+.flow-shell{padding:12px 14px;overflow:auto;-webkit-overflow-scrolling:touch}
 .flow-legend{
   display:grid;grid-template-columns:160px 36px minmax(240px,1fr) 36px minmax(200px,.95fr);
-  color:var(--text-secondary);font-size:11px;font-weight:500;letter-spacing:0;padding:0 12px 10px;
-  position:sticky;top:0;background:var(--bg-secondary);z-index:1;
+  color:var(--text-secondary);font-size:11px;font-weight:600;letter-spacing:0;padding:0 12px 10px;
+  position:sticky;top:0;background:var(--bg-secondary);z-index:2;
+  gap:0 4px;
 }
 .flow-legend span:nth-child(2){grid-column:3}
 .flow-legend span:nth-child(3){grid-column:5}
-.flow{display:flex;flex-direction:column;gap:8px;min-width:780px}
+.flow{display:flex;flex-direction:column;gap:10px;min-width:780px}
 .flow-row{
   display:grid;grid-template-columns:160px 36px minmax(240px,1fr) 36px minmax(200px,.95fr);
-  align-items:center;min-height:88px;
+  align-items:center;min-height:88px;gap:0 4px;
   background:var(--bg-primary);
   border:1px solid var(--border-default);border-radius:12px;padding:10px 12px;transition:background .12s,border-color .12s,box-shadow .12s;
 }
@@ -711,7 +724,7 @@ article footer .badge{padding:3px 8px;border-radius:6px;font-weight:700;letter-s
 .history-row{
   display:grid;grid-template-columns:92px 120px minmax(140px,1.1fr) minmax(120px,.9fr) 72px 56px;
   gap:10px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--border-subtle);
-  font-size:13px;
+  font-size:13px;min-width:0;
 }
 .history-row:last-child{border-bottom:0}
 .history-row:hover{background:var(--bg-selected)}
