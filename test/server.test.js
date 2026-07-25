@@ -237,8 +237,14 @@ test('enrichNetworkWithContext adds enabled MCP and skill aggregates', () => {
   assert.ok(rich.nodes.some((n) => n.label === 'context7'));
   assert.ok(rich.nodes.some((n) => n.label === 'git'));
   assert.equal(rich.nodes.some((n) => n.label === 'drawio'), false);
-  assert.ok(rich.nodes.some((n) => String(n.label).startsWith('Skills')));
+  // Skills/rules owned by agent (individual when few, or owner-labeled aggregate)
+  assert.ok(rich.nodes.some((n) => n.kind === 'skill' && (n.ownerAgent === 'grok' || /skill/i.test(n.id))));
+  assert.ok(rich.edges.some((e) => e.kind === 'skill'));
+  assert.ok(rich.nodes.some((n) => n.kind === 'rule'));
+  assert.ok(rich.edges.some((e) => e.kind === 'rule' || e.kind === 'mcp'));
   assert.ok(rich.edges.some((e) => e.kind === 'mcp'));
+  // Hermes skills linked to hermes, not mixed as anonymous "Skills xN"
+  assert.ok(rich.nodes.some((n) => n.kind === 'skill' && (n.ownerAgent === 'hermes' || String(n.id).includes('hermes'))));
 });
 
 test('buildToolTimeline sorts newest first with timestamps', () => {

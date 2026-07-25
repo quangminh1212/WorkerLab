@@ -877,8 +877,13 @@ html:not([data-theme="light"]) .net-filters button.active{
   margin:0;color:var(--text-primary);
   word-break:break-word;overflow-wrap:anywhere;line-height:1.45;
 }
-.net-detail-links{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.net-detail-links{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
 .net-detail-links-h{width:100%;font-size:11px;font-weight:700;color:var(--text-secondary);letter-spacing:.04em;text-transform:uppercase}
+.net-detail-inventory{margin-top:10px}
+.net-detail-inv-list{
+  display:flex;flex-wrap:wrap;gap:6px;max-height:160px;overflow:auto;padding:4px 0;
+}
+.net-detail-inv-list .ctx-chip{font-size:11px;max-width:100%}
 .net-link-chip{
   border:1px solid var(--border-default);background:var(--bg-tertiary);color:var(--text-primary);
   border-radius:999px;padding:3px 9px;font:11px ui-monospace,SFMono-Regular,Menlo,monospace;

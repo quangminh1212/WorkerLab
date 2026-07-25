@@ -338,15 +338,60 @@ export function enrichNetworkWithContext(network, context) {
     return last.length > 18 ? `${last.slice(0, 17)}…` : last;
   };
 
-  const skills = grok.skills || [];
-  if (skills.length) {
-    const id = 'skill:grok';
-    addNode(id, 'skill', `Skills x${skills.length}`, {
-      detail: `user ${(grok.skillsUser || []).length} / bundled ${(grok.skillsBundled || []).length}`,
+  const itemLabel = (s) => String(s?.label || s?.id || s?.name || '').trim() || '—';
+  const shortLab = (s, n = 16) => {
+    const t = itemLabel(s);
+    return t.length > n ? `${t.slice(0, n - 1)}…` : t;
+  };
+
+  /** Skills/rules inventory: clear owner + full list for detail; expand when few. */
+  const attachInventory = (anchor, agentKey, kind, list, {
+    labelPrefix,
+    maxExpand = 8,
+    idPrefix,
+    extraDetail = '',
+  }) => {
+    if (!anchor || !list?.length) return;
+    const ownerLabel = anchor.label || labelPrefix || agentKey;
+    const names = list.map(itemLabel).filter(Boolean);
+    if (list.length <= maxExpand) {
+      for (const s of list) {
+        const raw = itemLabel(s);
+        const id = `${idPrefix}:${raw}`;
+        addNode(id, kind, shortLab(s), {
+          detail: [ownerLabel, s.scope, s.path, extraDetail].filter(Boolean).join(' · '),
+          ownerAgent: agentKey,
+          ownerLabel,
+          items: [{ id: s.id || raw, label: raw, scope: s.scope || null }],
+          active: false,
+        });
+        link(anchor.id, id, kind, false);
+      }
+      return;
+    }
+    // Aggregate when large — still owned + full roster in items for detail panel
+    const id = `${idPrefix}:${agentKey}`;
+    addNode(id, kind, `${labelPrefix} · ${kind === 'skill' ? 'Skills' : 'Rules'} ×${list.length}`, {
+      detail: [extraDetail, names.slice(0, 8).join(', ') + (names.length > 8 ? '…' : '')].filter(Boolean).join(' · '),
+      ownerAgent: agentKey,
+      ownerLabel,
+      items: list.map((s) => ({
+        id: s.id || itemLabel(s),
+        label: itemLabel(s),
+        scope: s.scope || null,
+      })),
       active: false,
     });
-    link(grokAnchor.id, id, 'skill', false);
-  }
+    link(anchor.id, id, kind, false);
+  };
+
+  const skills = grok.skills || [];
+  attachInventory(grokAnchor, 'grok', 'skill', skills, {
+    labelPrefix: grok.label || 'Grok',
+    maxExpand: 6,
+    idPrefix: 'skill:grok',
+    extraDetail: `user ${(grok.skillsUser || []).length} / bundled ${(grok.skillsBundled || []).length}`,
+  });
 
   const pluginsG = grok.plugins || [];
   const pluginGroup = (context.groups || []).find((g) => g.kind === 'plugin');
@@ -359,37 +404,42 @@ export function enrichNetworkWithContext(network, context) {
         const id = `plugin:${name}`;
         addNode(id, 'plugin', name, {
           detail: p.source || p.label || 'plugin',
+          ownerAgent: hermesAnchor ? 'hermes' : 'grok',
+          ownerLabel: (hermesAnchor || grokAnchor).label,
           active: false,
         });
         link((hermesAnchor || grokAnchor).id, id, 'plugin', false);
       }
     } else {
       const id = 'plugin:all';
-      addNode(id, 'plugin', `Plugins x${pluginsAll.length}`, { detail: 'Grok + Hermes' });
+      addNode(id, 'plugin', `Plugins ×${pluginsAll.length}`, {
+        detail: 'Grok + Hermes',
+        items: pluginsAll.map((p) => ({ id: cleanPluginName(p), label: cleanPluginName(p) })),
+      });
       link(grokAnchor.id, id, 'plugin', false);
       if (hermesAnchor) link(hermesAnchor.id, id, 'plugin', false);
     }
   }
 
   const rules = [...(grok.rulesGlobal || []), ...(grok.rulesProject || [])];
-  if (rules.length) {
-    const id = 'rule:all';
-    addNode(id, 'rule', `Rules x${rules.length}`, {
-      detail: rules.map((r) => r.label).slice(0, 6).join(', '),
-    });
-    link(grokAnchor.id, id, 'rule', false);
-  }
+  attachInventory(grokAnchor, 'grok', 'rule', rules, {
+    labelPrefix: grok.label || 'Grok',
+    maxExpand: 8,
+    idPrefix: 'rule:grok',
+    extraDetail: 'AGENTS / rules',
+  });
 
-  // --- Hermes skills aggregate ---
+  // --- Hermes skills (owned by Hermes agent) ---
   const hermes = context.hermes || {};
   const hermesSkills = hermes.skills || [];
   if (hermesSkills.length) {
     const hermesAnchor = ensureAgentHome('hermes', hermes.label || 'Hermes');
-    const id = 'skill:hermes';
-    addNode(id, 'skill', `Skills x${hermesSkills.length}`, {
-      detail: 'Hermes + custom',
+    attachInventory(hermesAnchor, 'hermes', 'skill', hermesSkills, {
+      labelPrefix: hermes.label || 'Hermes',
+      maxExpand: 6,
+      idPrefix: 'skill:hermes',
+      extraDetail: 'Hermes + custom',
     });
-    link(hermesAnchor.id, id, 'skill', false);
   }
 
   return {

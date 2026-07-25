@@ -382,10 +382,15 @@ function renderNetDetail(node, network) {
   const bits = [
     [t('detail_kind'), kind],
     [t('detail_name'), node.label || node.id],
+    node.ownerLabel || node.ownerAgent
+      ? [t('detail_owner') || 'Agent', node.ownerLabel || node.ownerAgent]
+      : null,
     phase ? [t('detail_status'), phase] : null,
     node.status ? [t('detail_info'), String(node.status).slice(0, 160)] : null,
     node.title ? [t('detail_title'), String(node.title).slice(0, 100)] : null,
-    node.detail ? [t('detail_path'), String(node.detail)] : null,
+    node.detail && !(node.items && node.items.length)
+      ? [t('detail_path'), String(node.detail).slice(0, 200)]
+      : null,
     node.sessionId ? [t('detail_session'), String(node.sessionId).slice(0, 36)] : null,
   ].filter(Boolean);
 
@@ -407,7 +412,25 @@ function renderNetDetail(node, network) {
     body.append(el('dt', '', k), el('dd', '', v));
   }
 
-  // linked neighbors
+  // Full skill / rule / plugin roster (who has what)
+  const inv = el('div', 'net-detail-inventory');
+  const items = Array.isArray(node.items) ? node.items : [];
+  if (items.length) {
+    const invH = el('div', 'net-detail-links-h', t('detail_inventory') || 'Danh sách');
+    inv.append(invH);
+    const wrap = el('div', 'net-detail-inv-list');
+    for (const it of items.slice(0, 80)) {
+      const chip = el('span', `ctx-chip kind-${node.kind || 'other'}`, it.label || it.id || '—');
+      if (it.scope) chip.title = String(it.scope);
+      wrap.append(chip);
+    }
+    if (items.length > 80) {
+      wrap.append(el('span', 'ctx-chip muted', `+${items.length - 80}`));
+    }
+    inv.append(wrap);
+  }
+
+  // linked neighbors (owner agent, etc.)
   const nbs = [];
   for (const e of network?.edges || []) {
     if (e.from === node.id) {
@@ -421,7 +444,7 @@ function renderNetDetail(node, network) {
   const links = el('div', 'net-detail-links');
   if (nbs.length) {
     links.append(el('div', 'net-detail-links-h', t('detail_links')));
-    for (const x of nbs.slice(0, 8)) {
+    for (const x of nbs.slice(0, 12)) {
       const chip = el('button', `net-link-chip kind-${x.n.kind || 'tool'}${x.active ? ' hot' : ''}`, '');
       chip.type = 'button';
       chip.textContent = `${x.dir} ${x.n.label || x.n.id}`;
@@ -434,7 +457,7 @@ function renderNetDetail(node, network) {
     }
   }
 
-  netDetail.replaceChildren(head, body, links);
+  netDetail.replaceChildren(head, body, inv, links);
 }
 
 function setNetFocus(id) {
@@ -546,17 +569,15 @@ function assignEdgeLanes(edges, map, cols, soloId, edgeKeyFn) {
 }
 
 /**
- * Drop aggregate links + same-row long-span edges that would cut through intermediate icons.
- * Keep adjacent-column links and any fan-out with Δy (MCP stack).
+ * Keep ownership edges for skill/rule/plugin so map shows who has what.
+ * Drop only same-row long-span hops that would cut through intermediate icons.
  */
 function simplifyEdgesForView(edges, map) {
-  const CONFIG_AGG = new Set(['skill', 'plugin', 'rule']);
   const out = [];
   for (const e of edges) {
     const a = map.get(e.from);
     const b = map.get(e.to);
     if (!a || !b) continue;
-    if (CONFIG_AGG.has(b.kind) || CONFIG_AGG.has(a.kind)) continue;
 
     const ia = colIndexOf(a);
     const ib = colIndexOf(b);
@@ -564,15 +585,11 @@ function simplifyEdgesForView(edges, map) {
     const sameRow = Math.abs((a.y ?? 0) - (b.y ?? 0)) < 8;
 
     // Same-row multi-column hop would draw through intermediate discs — skip
+    // (skill/rule fan uses different Y so still drawn)
     if (sameRow && span > 1) continue;
-    // Multi-column same-ish row fan still OK if different Y enough
     out.push(e);
   }
-  return out.length ? out : edges.filter((e) => {
-    const a = map.get(e.from);
-    const b = map.get(e.to);
-    return a && b && !CONFIG_AGG.has(b.kind) && !CONFIG_AGG.has(a.kind);
-  });
+  return out.length ? out : edges;
 }
 
 /**
@@ -968,7 +985,7 @@ function renderNetwork(network) {
   const focusKey = `${soloId || ''}|${netFocusId || ''}`;
   // Layout width = scroll viewport; zoom only scales CSS width (scroll when >100%)
   const shellW = netShellWidth();
-  const sig = `layout-v26-gutter|${shellW}|${netZoom}|${filterMode}|${focusKey}|${networkSignature(view)}`;
+  const sig = `layout-v27-own|${shellW}|${netZoom}|${filterMode}|${focusKey}|${networkSignature(view)}`;
   // force rebuild if legacy giant nested <svg> icons still present
   const hasLegacyGiant = Boolean(netSvg.querySelector('g.node-icon-g > svg'));
   if (sig === fpNet && !hasLegacyGiant && netSvg.querySelector('g.node-icon-g .node-icon-stroke') && netSvg.querySelector('path.net-edge, line.net-edge')) return;
