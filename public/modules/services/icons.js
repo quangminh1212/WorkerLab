@@ -163,8 +163,8 @@ export function syncNodeIcon(g, node, isAgent) {
   // strip any legacy nested SVG that caused giant icons
   for (const bad of [...wrap.querySelectorAll('svg')]) bad.remove();
 
-  // Final on-map size (viewBox units of #net 1000×580)
-  const box = isAgent ? 15 : 12;
+  // Icon ≈ 58% of disc diameter (agent r=22 → ~12.8; satellite r=17 → ~10)
+  const box = isAgent ? 13 : 10.5;
   const s = box / 24;
   wrap.setAttribute(
     'transform',

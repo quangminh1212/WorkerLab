@@ -145,33 +145,34 @@ function updateTabCounts() {
 
 /** Deterministic angle from id (stable layout). */
 
-/** Short label for spider nodes ΓÇö avoid overflow / overlap. */
+/** Short label for spider nodes — clean, no uuid noise. */
 function netLabel(node, agents = []) {
   const raw = String(node.label || node.id || '');
   const kind = node.kind || '';
   if (kind === 'agent') {
-    // Disambiguate multiple sessions of same agent (e.g. 2├ù Grok CLI)
-    const same = agents.filter((a) => a.kind === 'agent' && a.label === node.label);
+    // Multiple sessions of same agent → "Grok CLI #1", "#2" (stable by id)
+    const same = agents
+      .filter((a) => a.kind === 'agent' && a.label === node.label)
+      .slice()
+      .sort((a, b) => String(a.id).localeCompare(String(b.id)));
     let name = raw;
     if (same.length > 1) {
-          const sid = String(node.sessionId || node.id || '');
-          // prefer last 4 of uuid/session so two Grok sessions don't both show ┬╖019f
-          const bare = sid.includes(':') ? sid.split(':').pop() : sid;
-          const short = bare.includes('_')
-            ? bare.split('_').pop().slice(-4)
-            : bare.replace(/-/g, '').slice(-4);
-          name = short ? `${raw} ┬╖${short}` : raw;
-        }
-    return name.length > 18 ? `${name.slice(0, 17)}ΓÇª` : name;
+      const idx = same.findIndex((a) => a.id === node.id) + 1;
+      name = idx > 0 ? `${raw} #${idx}` : raw;
+    }
+    return name.length > 16 ? `${name.slice(0, 15)}…` : name;
   }
-  if (kind === 'process') return raw.length > 14 ? raw.slice(0, 13) : raw;
-  if (kind === 'model') return raw.length > 18 ? `${raw.slice(0, 17)}ΓÇª` : raw;
-  // tools: drop common prefixes noise
+  if (kind === 'process') {
+    // "PID 22720" / "PID ×3" already short from server
+    return raw.length > 12 ? `${raw.slice(0, 11)}…` : raw;
+  }
+  if (kind === 'model') return raw.length > 14 ? `${raw.slice(0, 13)}…` : raw;
+  if (kind === 'workspace') return raw.length > 14 ? `${raw.slice(0, 13)}…` : raw;
   let t = raw
     .replace(/^run_terminal_command$/, 'terminal')
     .replace(/^search_replace$/, 'search_replace')
     .replace(/^run_terminal$/, 'terminal');
-  if (t.length > 14) t = `${t.slice(0, 13)}ΓÇª`;
+  if (t.length > 12) t = `${t.slice(0, 11)}…`;
   return t;
 }
 
@@ -326,12 +327,13 @@ function layoutNetwork(network) {
   const edges = network?.edges || [];
   if (!nodes.length) return { placed: [], edges: [], map: new Map(), cols: null };
 
+  // Balanced columns across viewBox 1000 (even gutters ~180–200)
   const COL = {
-    agent: 120,
-    model: 320,
-    workspace: 520,
-    process: 720,
-    tool: 900,
+    agent: 130,
+    model: 330,
+    workspace: 530,
+    process: 730,
+    tool: 910,
   };
   const colX = (kind) => {
     if (kind === 'agent') return COL.agent;
@@ -367,33 +369,42 @@ function layoutNetwork(network) {
   });
 
   const placed = new Map();
-  const padT = 78;
-  const padB = 530;
-  const restGap = 18;
+  // Leave room for labels under nodes (label + phase ~ 34px below disc)
+  const padT = 88;
+  const padB = 500;
+  const restGap = 28;
   const liveAgents = agents.filter((a) => agentScore(a) < 2);
   const idleAgents = agents.filter((a) => agentScore(a) === 2);
 
-  // Live band (top), idle band (bottom compact)
   const placeStack = (list, y0, y1) => {
     if (!list.length) return;
     if (list.length === 1) {
       placed.set(list[0].id, { ...list[0], x: COL.agent, y: (y0 + y1) / 2 });
       return;
     }
-    const gap = (y1 - y0) / (list.length - 1);
+    // Even vertical rhythm (min gap so labels don't collide)
+    const minGap = 100;
+    const natural = (y1 - y0) / (list.length - 1);
+    const gap = Math.max(minGap, natural);
+    const totalH = gap * (list.length - 1);
+    const start = Math.max(y0, (y0 + y1) / 2 - totalH / 2);
     list.forEach((node, i) => {
-      placed.set(node.id, { ...node, x: COL.agent, y: y0 + i * gap });
+      placed.set(node.id, { ...node, x: COL.agent, y: start + i * gap });
     });
   };
 
-  if (liveAgents.length && idleAgents.length) {
-    const split = padT + (padB - padT) * 0.68;
+  // Few agents: one even column (avoids huge empty band between live & idle).
+  // Many idle: split live (top) / idle (bottom compact).
+  if (agents.length <= 5 || idleAgents.length <= 2) {
+    placeStack(agents, padT + 10, padB - 10);
+  } else if (liveAgents.length && idleAgents.length) {
+    const split = padT + (padB - padT) * 0.62;
     placeStack(liveAgents, padT + 8, split - restGap);
-    placeStack(idleAgents, split + restGap + 8, padB - 6);
+    placeStack(idleAgents, split + restGap, padB - 8);
   } else if (liveAgents.length) {
-    placeStack(liveAgents, padT + 12, padB - 12);
+    placeStack(liveAgents, padT + 10, padB - 10);
   } else {
-    placeStack(idleAgents, padT + 24, padB - 24);
+    placeStack(idleAgents, padT + 16, padB - 16);
   }
 
   const byOwner = new Map(agents.map((a) => [a.id, []]));
@@ -411,7 +422,7 @@ function layoutNetwork(network) {
 
   const laneOffset = (index, total) => {
     if (total <= 1) return 0;
-    const step = total > 3 ? 32 : 38;
+    const step = total > 3 ? 36 : 44;
     return (index - (total - 1) / 2) * step;
   };
 
@@ -477,7 +488,8 @@ function layoutNetwork(network) {
   }
   for (const list of byCol.values()) {
     list.sort((a, b) => a.y - b.y || String(a.id).localeCompare(String(b.id)));
-    const minGap = list.some((n) => n.kind === 'agent') ? 72 : 58;
+    // Agents need more vertical room for label + phase under disc
+    const minGap = list.some((n) => n.kind === 'agent') ? 108 : 62;
     for (let i = 1; i < list.length; i += 1) {
       const prev = list[i - 1];
       const cur = list[i];
@@ -603,7 +615,7 @@ function renderNetwork(network) {
   if (!netSvg) return;
   const filtered = filterNetwork(network, filterMode);
   const focusKey = netFocusId || '';
-  const sig = `layout-v11-iconfix|${filterMode}|${focusKey}|${networkSignature(filtered)}`;
+  const sig = `layout-v12-proportion|${filterMode}|${focusKey}|${networkSignature(filtered)}`;
   // force rebuild if legacy giant nested <svg> icons still present
   const hasLegacyGiant = Boolean(netSvg.querySelector('g.node-icon-g > svg'));
   if (sig === fpNet && !hasLegacyGiant && netSvg.querySelector('g.node-icon-g .node-icon-stroke') && netSvg.querySelector('path.net-edge, line.net-edge')) return;
@@ -761,7 +773,8 @@ function renderNetwork(network) {
 
   for (const n of placed) {
     const isAgent = n.kind === 'agent';
-    const r = isAgent ? 26 : 19;
+    // Disc vs label proportion: agent slightly larger; leave air under disc for 2 text lines
+    const r = isAgent ? 22 : 17;
     const hot = n.alive || n.active || n.processAlive || ACTIVE_PHASES.has(n.phase);
     const idle = isAgent && !hot && (n.phase === 'idle' || !n.alive);
     const isFocus = n.id === netFocusId;
@@ -786,12 +799,13 @@ function renderNetwork(network) {
             g.setAttribute('filter', 'url(#net-soft-shadow)');
             g.style.cursor = 'pointer';
             // invisible hit target so clicks on labels/icons always hit the node group
-            g.append(svgEl('circle', { r: String(r + 14), class: 'node-hit', fill: 'transparent', stroke: 'none' }));
+            g.append(svgEl('circle', { r: String(r + 12), class: 'node-hit', fill: 'transparent', stroke: 'none' }));
             g.append(svgEl('circle', { r: r, class: 'node-disc' }));
             g.append(svgEl('g', { class: 'node-icon-g' }));
-            g.append(svgEl('text', { y: r + 15, 'text-anchor': 'middle', class: 'node-label' }));
+            // Label/sub spacing tuned so text sits clear of disc (~0.7–0.8×r gap)
+            g.append(svgEl('text', { y: r + 18, 'text-anchor': 'middle', class: 'node-label' }));
             if (isAgent) {
-              g.append(svgEl('text', { y: r + 28, 'text-anchor': 'middle', class: 'node-sub' }));
+              g.append(svgEl('text', { y: r + 32, 'text-anchor': 'middle', class: 'node-sub' }));
             }
             g.append(svgEl('title'));
             nodeLayer.append(g);
