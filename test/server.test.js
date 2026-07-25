@@ -20,14 +20,16 @@ test('dashboard assets exist and wire API routes', async () => {
   assert.match(html, /WorkerLab/);
   assert.match(html, /Mạng nhện|net-svg|id="net"/);
   assert.match(html, /Lịch sử tool|id="history"/);
+  assert.match(html, /mainTabs|data-tab|class="app"/);
   assert.match(js, /api\/summary/);
   assert.match(js, /api\/agents/);
   assert.match(js, /renderNetwork/);
   assert.match(js, /renderHistory|lastTimeline/);
-  assert.match(js, /fpNet|fingerprint|refreshBusy/);
+  assert.match(js, /setTab|workerlab-tab|fpNet|fingerprint|refreshBusy/);
   assert.match(css, /data-theme="light"/);
   assert.match(css, /net-edge/);
-  assert.match(css, /\.history-row|tool.history|history-section/);
+  assert.match(css, /\.history-row|history-section|\.history\b/);
+  assert.match(css, /\.app\b|100dvh|overflow:\s*hidden/);
   // no enter-fade on poll (flicker)
   assert.match(css, /No enter-fade|animation:\s*none/);
 });

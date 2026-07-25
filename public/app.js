@@ -726,6 +726,49 @@ themeButton?.addEventListener('click', () => {
   syncThemeButton();
 });
 
+// Main tabs — one screen, no page scroll
+const mainTabs = document.querySelector('#mainTabs');
+const panels = document.querySelectorAll('.panel[data-panel]');
+/** @type {string} */
+let activeTab = localStorage.getItem('workerlab-tab') || 'flow';
+
+function setTab(name) {
+  if (!name) return;
+  activeTab = name;
+  localStorage.setItem('workerlab-tab', name);
+  mainTabs?.querySelectorAll('button[data-tab]').forEach((btn) => {
+    const on = btn.dataset.tab === name;
+    btn.classList.toggle('active', on);
+    btn.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  panels.forEach((panel) => {
+    const on = panel.dataset.panel === name;
+    panel.classList.toggle('active', on);
+    if (on) panel.removeAttribute('hidden');
+    else panel.setAttribute('hidden', '');
+  });
+  // Re-paint network when tab becomes visible (SVG may have 0 size while hidden)
+  if (name === 'net' && lastNetwork) {
+    fpNet = '';
+    renderNetwork(lastNetwork);
+  }
+}
+setTab(activeTab);
+mainTabs?.addEventListener('click', (ev) => {
+  const btn = ev.target.closest('button[data-tab]');
+  if (!btn) return;
+  setTab(btn.dataset.tab);
+});
+// Keyboard: 1-4 switch tabs
+document.addEventListener('keydown', (ev) => {
+  if (ev.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(ev.target.tagName)) return;
+  const map = { 1: 'flow', 2: 'net', 3: 'history', 4: 'board' };
+  if (map[ev.key]) {
+    ev.preventDefault();
+    setTab(map[ev.key]);
+  }
+});
+
 filterBar?.addEventListener('click', (ev) => {
   const btn = ev.target.closest('button[data-filter]');
   if (!btn) return;

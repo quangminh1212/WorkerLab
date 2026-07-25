@@ -8,83 +8,94 @@
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<header>
-  <div class="brand">
-    <h1>WorkerLab</h1>
-    <p>Mạng trạng thái agent · local only</p>
-  </div>
-  <div class="header-actions">
-    <button type="button" id="themeToggle" aria-label="Đổi giao diện">☀ Light</button>
-    <div id="clock"></div>
-  </div>
-</header>
-<main>
-  <section class="stats" id="stats" aria-live="polite"></section>
-
-  <section class="net-section">
-    <div class="section-title">
-      <div>
-        <h2>Mạng nhện kết nối</h2>
-        <p>Agent → model / workspace / tool / process · cạnh sáng = đang active</p>
-      </div>
-      <div class="meta">
+<div class="app">
+  <header class="app-header">
+    <div class="brand">
+      <h1>WorkerLab</h1>
+      <p>Local agent monitor · 2s</p>
+    </div>
+    <section class="stats" id="stats" aria-live="polite"></section>
+    <div class="header-actions">
+      <div class="live-meta">
         <i class="live-dot" id="liveDot"></i>
         <span id="health">Đang kết nối…</span>
       </div>
+      <button type="button" id="themeToggle" aria-label="Đổi giao diện">☀ Light</button>
+      <div id="clock"></div>
     </div>
-    <div class="net-shell">
-      <svg id="net" class="net-svg" viewBox="0 0 1000 560" role="img" aria-label="Agent connection network"></svg>
-      <div class="net-legend">
-        <span class="lg agent">Agent</span>
-        <span class="lg model">Model</span>
-        <span class="lg workspace">Workspace</span>
-        <span class="lg tool">Tool</span>
-        <span class="lg process">Process</span>
-      </div>
-    </div>
-  </section>
+  </header>
 
-  <section class="flow-section">
-    <div class="section-title">
-      <div>
-        <h2>Đang làm gì</h2>
-        <p>Trạng thái đúng phase · tool đang gọi · workspace</p>
-      </div>
-    </div>
-    <div class="filters" id="filters" role="tablist" aria-label="Bộ lọc phiên">
-      <button type="button" data-filter="alive" class="active" role="tab">Phiên / process</button>
-      <button type="button" data-filter="working" role="tab">Đang xử lý</button>
-      <button type="button" data-filter="all" role="tab">Tất cả</button>
-    </div>
-    <div class="flow-shell">
-      <div class="flow-legend"><span>AGENT</span><span>TRẠNG THÁI</span><span>KẾT NỐI</span></div>
-      <div id="flow" class="flow"></div>
-    </div>
-  </section>
+  <nav class="tabs" id="mainTabs" role="tablist" aria-label="Khung chính">
+    <button type="button" role="tab" data-tab="flow" class="active" aria-selected="true" aria-controls="panel-flow">Đang làm</button>
+    <button type="button" role="tab" data-tab="net" aria-selected="false" aria-controls="panel-net">Mạng nhện</button>
+    <button type="button" role="tab" data-tab="history" aria-selected="false" aria-controls="panel-history">Lịch sử tool</button>
+    <button type="button" role="tab" data-tab="board" aria-selected="false" aria-controls="panel-board">Chi tiết phiên</button>
+  </nav>
 
-  <section class="history-section">
-    <div class="section-title">
-      <div>
-        <h2>Lịch sử tool</h2>
-        <p>Thời gian · agent · công cụ đã gọi (local log, mới nhất trước)</p>
+  <main class="panels">
+    <section class="panel active" id="panel-flow" role="tabpanel" data-panel="flow">
+      <div class="panel-toolbar">
+        <div>
+          <h2>Đang làm gì</h2>
+          <p>Phase · tool · workspace</p>
+        </div>
+        <div class="filters" id="filters" role="tablist" aria-label="Bộ lọc phiên">
+          <button type="button" data-filter="alive" class="active" role="tab">Phiên / process</button>
+          <button type="button" data-filter="working" role="tab">Đang xử lý</button>
+          <button type="button" data-filter="all" role="tab">Tất cả</button>
+        </div>
       </div>
-      <div class="meta">
-        <span id="historyMeta">—</span>
+      <div class="panel-body flow-shell">
+        <div class="flow-legend"><span>AGENT</span><span>TRẠNG THÁI</span><span>KẾT NỐI</span></div>
+        <div id="flow" class="flow"></div>
       </div>
-    </div>
-    <div id="history" class="history" aria-live="polite"></div>
-  </section>
+    </section>
 
-  <section>
-    <div class="section-title">
-      <div>
-        <h2>Chi tiết phiên</h2>
-        <p>Làm mới mỗi 2 giây · chỉ đọc local process/session</p>
+    <section class="panel" id="panel-net" role="tabpanel" data-panel="net" hidden>
+      <div class="panel-toolbar">
+        <div>
+          <h2>Mạng nhện kết nối</h2>
+          <p>Agent → model / workspace / tool / process</p>
+        </div>
+        <div class="net-legend">
+          <span class="lg agent">Agent</span>
+          <span class="lg model">Model</span>
+          <span class="lg workspace">Workspace</span>
+          <span class="lg tool">Tool</span>
+          <span class="lg process">Process</span>
+        </div>
       </div>
-    </div>
-    <div id="board" class="board"></div>
-  </section>
-</main>
+      <div class="panel-body net-shell">
+        <svg id="net" class="net-svg" viewBox="0 0 1000 560" role="img" aria-label="Agent connection network"></svg>
+      </div>
+    </section>
+
+    <section class="panel" id="panel-history" role="tabpanel" data-panel="history" hidden>
+      <div class="panel-toolbar">
+        <div>
+          <h2>Lịch sử tool</h2>
+          <p>Giờ · agent · tool · thời lượng</p>
+        </div>
+        <span id="historyMeta" class="panel-meta">—</span>
+      </div>
+      <div class="panel-body">
+        <div id="history" class="history" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <section class="panel" id="panel-board" role="tabpanel" data-panel="board" hidden>
+      <div class="panel-toolbar">
+        <div>
+          <h2>Chi tiết phiên</h2>
+          <p>Card theo bộ lọc tab Đang làm</p>
+        </div>
+      </div>
+      <div class="panel-body">
+        <div id="board" class="board"></div>
+      </div>
+    </section>
+  </main>
+</div>
 
 <template id="card">
   <article>
