@@ -160,19 +160,21 @@ function netLabel(node, agents = []) {
       const idx = same.findIndex((a) => a.id === node.id) + 1;
       name = idx > 0 ? `${raw} #${idx}` : raw;
     }
-    return name.length > 16 ? `${name.slice(0, 15)}…` : name;
+    return name.length > 20 ? `${name.slice(0, 19)}…` : name;
   }
   if (kind === 'process') {
     // "PID 22720" / "PID ×3" already short from server
-    return raw.length > 12 ? `${raw.slice(0, 11)}…` : raw;
+    return raw.length > 16 ? `${raw.slice(0, 15)}…` : raw;
   }
-  if (kind === 'model') return raw.length > 14 ? `${raw.slice(0, 13)}…` : raw;
-  if (kind === 'workspace') return raw.length > 14 ? `${raw.slice(0, 13)}…` : raw;
+  if (kind === 'model') return raw.length > 18 ? `${raw.slice(0, 17)}…` : raw;
+  if (kind === 'workspace') return raw.length > 18 ? `${raw.slice(0, 17)}…` : raw;
   let t = raw
     .replace(/^run_terminal_command$/, 'terminal')
     .replace(/^search_replace$/, 'search_replace')
     .replace(/^run_terminal$/, 'terminal');
-  if (t.length > 12) t = `${t.slice(0, 11)}…`;
+  // Wider MCP column: allow longer labels (context7, mcp-hakinet…)
+  const max = (kind === 'mcp' || kind === 'skill' || kind === 'plugin' || kind === 'rule') ? 16 : 14;
+  if (t.length > max) t = `${t.slice(0, max - 1)}…`;
   return t;
 }
 
