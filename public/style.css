@@ -324,15 +324,7 @@ body{
   from{stroke-dashoffset:0}
   to{stroke-dashoffset:-32}
 }
-.net-packet{
-  fill:var(--primary);opacity:.98;
-  filter:drop-shadow(0 0 4px color-mix(in srgb,var(--primary) 75%,transparent));
-}
-.net-packet.kind-model{fill:var(--info)}
-.net-packet.kind-workspace{fill:var(--warning)}
-.net-packet.kind-process{fill:var(--success)}
-.net-packet.kind-terminal{fill:var(--tool-terminal)}
-.net-packet.kind-file{fill:var(--tool-file)}
+/* flying packet dots removed — dashed flow on .net-edge.active is enough */
 .net-node .node-disc{
   fill:var(--bg-elevated);stroke:var(--border-default);stroke-width:1.6;
 }

@@ -706,49 +706,10 @@ function renderNetwork(network) {
 
     if (active) {
       liveEdgeKeys.add(key + ':base');
-      liveEdgeKeys.add(key + ':packet');
       const baseCls = 'net-edge active-base kind-' + kind + (edgeFocus ? '' : ' faded');
       const lineCls = 'net-edge active kind-' + kind + (edgeFocus ? '' : ' faded');
       upsertEdgePath(edgeLayer, key + ':base', d, baseCls);
       upsertEdgePath(edgeLayer, key, d, lineCls);
-
-      let packet = null;
-      for (const eln of edgeLayer.querySelectorAll('circle[data-key]')) {
-        if (eln.dataset.key === key + ':packet') {
-          packet = eln;
-          break;
-        }
-      }
-      if (edgeFocus) {
-        if (!packet) {
-          packet = svgEl('circle', { r: 3.8, class: 'net-packet kind-' + kind });
-          packet.dataset.key = key + ':packet';
-          edgeLayer.append(packet);
-        } else if (packet.getAttribute('class') !== 'net-packet kind-' + kind) {
-          packet.setAttribute('class', 'net-packet kind-' + kind);
-        }
-        if (packet.dataset.path !== d) {
-          packet.dataset.path = d;
-          while (packet.firstChild) packet.removeChild(packet.firstChild);
-          packet.setAttribute('cx', a.x);
-          packet.setAttribute('cy', a.y);
-          const anim = svgEl('animateMotion', {
-            dur: '1.25s',
-            repeatCount: 'indefinite',
-            path: d,
-          });
-          packet.append(anim);
-          if (typeof anim.beginElement === 'function') {
-            try {
-              anim.beginElement();
-            } catch (err) {
-              /* ignore */
-            }
-          }
-        }
-      } else if (packet) {
-        packet.remove();
-      }
     } else {
       for (const eln of [...edgeLayer.querySelectorAll('[data-key]')]) {
         if (eln.dataset.key === key + ':base' || eln.dataset.key === key + ':packet') eln.remove();
@@ -757,8 +718,10 @@ function renderNetwork(network) {
     }
   }
 
+  // Drop legacy flying packet dots + any orphan edge layers
   for (const eln of [...edgeLayer.querySelectorAll('[data-key]')]) {
-    if (!liveEdgeKeys.has(eln.dataset.key)) eln.remove();
+    const k = eln.dataset.key || '';
+    if (k.endsWith(':packet') || !liveEdgeKeys.has(k)) eln.remove();
   }
 
   const existingNodes = new Map();
