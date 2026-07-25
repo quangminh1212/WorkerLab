@@ -1585,110 +1585,251 @@ const TAB_ALIASES = {
 };
 
 const MOD_IDS = ['flow', 'board', 'net', 'history', 'context'];
-const DEFAULT_MOD_ORDER = MOD_IDS.slice();
+const MOD_COLS = 12;
+const MOD_MIN_W = 3;
+const MOD_MIN_H = 4;
+/** Default free-grid layout (x,y,w,h in grid units). */
+const DEFAULT_MOD_LAYOUT = {
+  flow: { x: 0, y: 0, w: 12, h: 9 },
+  board: { x: 0, y: 9, w: 12, h: 9 },
+  net: { x: 0, y: 18, w: 12, h: 11 },
+  history: { x: 0, y: 29, w: 6, h: 9 },
+  context: { x: 6, y: 29, w: 6, h: 9 },
+};
+
+/** @type {'screen'|'layout'} */
+let modViewMode = (localStorage.getItem('workerlab-mod-view') === 'layout') ? 'layout' : 'screen';
+/** @type {Record<string,{x:number,y:number,w:number,h:number}>} */
+let modLayout = loadModLayout();
 
 function normalizeTab(name) {
   if (!name) return 'flow';
   const mapped = TAB_ALIASES[name] || name;
-  // legacy "more" → history module
   if (mapped === 'more') return 'history';
   return MOD_IDS.includes(mapped) ? mapped : 'flow';
 }
 
-function loadModOrder() {
+function loadModLayout() {
   try {
-    const raw = JSON.parse(localStorage.getItem('workerlab-mod-order') || 'null');
-    if (!Array.isArray(raw)) return DEFAULT_MOD_ORDER.slice();
-    const allowed = new Set(MOD_IDS);
-    const order = raw.filter((id) => allowed.has(id));
+    const raw = JSON.parse(localStorage.getItem('workerlab-mod-layout') || 'null');
+    if (!raw || typeof raw !== 'object') return structuredClone(DEFAULT_MOD_LAYOUT);
+    const out = structuredClone(DEFAULT_MOD_LAYOUT);
     for (const id of MOD_IDS) {
-      if (!order.includes(id)) order.push(id);
+      const b = raw[id];
+      if (!b || typeof b !== 'object') continue;
+      out[id] = {
+        x: clampInt(b.x, 0, MOD_COLS - MOD_MIN_W, out[id].x),
+        y: clampInt(b.y, 0, 200, out[id].y),
+        w: clampInt(b.w, MOD_MIN_W, MOD_COLS, out[id].w),
+        h: clampInt(b.h, MOD_MIN_H, 40, out[id].h),
+      };
+      if (out[id].x + out[id].w > MOD_COLS) out[id].x = Math.max(0, MOD_COLS - out[id].w);
     }
-    return order;
+    return out;
   } catch {
-    return DEFAULT_MOD_ORDER.slice();
+    return structuredClone(DEFAULT_MOD_LAYOUT);
   }
 }
 
-function currentModOrder() {
-  const board = document.getElementById('moduleBoard');
-  if (!board) return DEFAULT_MOD_ORDER.slice();
-  return [...board.querySelectorAll('.mod[data-mod]')].map((m) => m.dataset.mod).filter(Boolean);
+function clampInt(v, min, max, fallback) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, Math.round(n)));
 }
 
-function saveModOrder(order) {
+function saveModLayout() {
   try {
-    localStorage.setItem('workerlab-mod-order', JSON.stringify(order));
+    localStorage.setItem('workerlab-mod-layout', JSON.stringify(modLayout));
   } catch { /* ignore */ }
 }
 
-function applyModOrder(order) {
+function modMetrics(board) {
+  const styles = getComputedStyle(board);
+  const gap = parseFloat(styles.getPropertyValue('--mod-gap')) || 10;
+  const rowH = parseFloat(styles.getPropertyValue('--mod-row-h')) || 40;
+  const cols = MOD_COLS;
+  const width = Math.max(320, board.clientWidth || 0);
+  const colW = (width - gap * (cols - 1)) / cols;
+  return { gap, rowH, cols, colW, width };
+}
+
+function boxToPixels(box, m) {
+  const left = box.x * (m.colW + m.gap);
+  const top = box.y * (m.rowH + m.gap);
+  const width = box.w * m.colW + (box.w - 1) * m.gap;
+  const height = box.h * m.rowH + (box.h - 1) * m.gap;
+  return { left, top, width, height };
+}
+
+function applyModView() {
   const board = document.getElementById('moduleBoard');
   if (!board) return;
-  for (const id of order) {
-    const el = board.querySelector(`.mod[data-mod="${id}"]`);
-    if (el) board.appendChild(el);
+  board.classList.toggle('mode-screen', modViewMode === 'screen');
+  board.classList.toggle('mode-layout', modViewMode === 'layout');
+  const toggle = document.getElementById('layoutToggle');
+  if (toggle) {
+    toggle.classList.toggle('active', modViewMode === 'layout');
+    toggle.setAttribute('aria-pressed', modViewMode === 'layout' ? 'true' : 'false');
+  }
+
+  if (modViewMode === 'screen') {
+    board.style.minHeight = '';
+    for (const id of MOD_IDS) {
+      const el = board.querySelector(`.mod[data-mod="${id}"]`);
+      if (!el) continue;
+      el.classList.toggle('is-screen', id === activeTab);
+      el.classList.toggle('mod-focus', id === activeTab);
+      el.style.left = el.style.top = el.style.width = el.style.height = '';
+    }
+  } else {
+    const m = modMetrics(board);
+    let maxBottom = 0;
+    for (const id of MOD_IDS) {
+      const el = board.querySelector(`.mod[data-mod="${id}"]`);
+      const box = modLayout[id] || DEFAULT_MOD_LAYOUT[id];
+      if (!el || !box) continue;
+      el.classList.remove('is-screen');
+      el.classList.toggle('mod-focus', id === activeTab);
+      const px = boxToPixels(box, m);
+      el.style.left = `${px.left}px`;
+      el.style.top = `${px.top}px`;
+      el.style.width = `${px.width}px`;
+      el.style.height = `${px.height}px`;
+      maxBottom = Math.max(maxBottom, px.top + px.height);
+    }
+    board.style.minHeight = `${Math.max(board.clientHeight || 0, maxBottom + 16)}px`;
+  }
+
+  // map needs reflow when becoming visible / resized
+  if (lastNetwork && (activeTab === 'net' || modViewMode === 'layout')) {
+    fpNet = '';
+    requestAnimationFrame(() => renderNetwork(lastNetwork));
   }
 }
 
-function initModuleDnD() {
+function setModViewMode(mode) {
+  modViewMode = mode === 'layout' ? 'layout' : 'screen';
+  localStorage.setItem('workerlab-mod-view', modViewMode);
+  applyModView();
+}
+
+function initModuleLayout() {
   const board = document.getElementById('moduleBoard');
   if (!board) return;
-  applyModOrder(loadModOrder());
 
-  let dragEl = null;
+  document.getElementById('layoutToggle')?.addEventListener('click', () => {
+    setModViewMode(modViewMode === 'layout' ? 'screen' : 'layout');
+  });
+
+  board.addEventListener('click', (ev) => {
+    const maxBtn = ev.target.closest?.('.mod-max');
+    if (!maxBtn) return;
+    const mod = maxBtn.closest('.mod[data-mod]');
+    if (!mod?.dataset?.mod) return;
+    setTab(mod.dataset.mod);
+    setModViewMode('screen');
+  });
+
+  /** @type {null|{kind:'move'|'resize', id:string, startX:number, startY:number, orig:any, pointerId:number}} */
+  let gesture = null;
+
+  const onMove = (ev) => {
+    if (!gesture || modViewMode !== 'layout') return;
+    const m = modMetrics(board);
+    const box = { ...gesture.orig };
+    const dx = ev.clientX - gesture.startX;
+    const dy = ev.clientY - gesture.startY;
+    if (gesture.kind === 'move') {
+      const stepX = m.colW + m.gap;
+      const stepY = m.rowH + m.gap;
+      box.x = clampInt(gesture.orig.x + dx / stepX, 0, MOD_COLS - box.w, gesture.orig.x);
+      box.y = clampInt(gesture.orig.y + dy / stepY, 0, 200, gesture.orig.y);
+    } else {
+      const stepX = m.colW + m.gap;
+      const stepY = m.rowH + m.gap;
+      box.w = clampInt(gesture.orig.w + dx / stepX, MOD_MIN_W, MOD_COLS - box.x, gesture.orig.w);
+      box.h = clampInt(gesture.orig.h + dy / stepY, MOD_MIN_H, 40, gesture.orig.h);
+    }
+    modLayout[gesture.id] = box;
+    const el = board.querySelector(`.mod[data-mod="${gesture.id}"]`);
+    if (el) {
+      const px = boxToPixels(box, m);
+      el.style.left = `${px.left}px`;
+      el.style.top = `${px.top}px`;
+      el.style.width = `${px.width}px`;
+      el.style.height = `${px.height}px`;
+    }
+  };
+
+  const onUp = (ev) => {
+    if (!gesture) return;
+    const el = board.querySelector(`.mod[data-mod="${gesture.id}"]`);
+    el?.classList.remove('dragging', 'resizing');
+    try { board.releasePointerCapture?.(gesture.pointerId); } catch { /* ignore */ }
+    gesture = null;
+    saveModLayout();
+    applyModView();
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', onUp);
+    window.removeEventListener('pointercancel', onUp);
+  };
 
   for (const mod of board.querySelectorAll('.mod[data-mod]')) {
-    mod.setAttribute('draggable', 'false');
+    const id = mod.dataset.mod;
     const head = mod.querySelector('.mod-head');
     head?.addEventListener('pointerdown', (ev) => {
-      if (ev.target.closest('button, a, input, select, .net-legend')) return;
-      mod.setAttribute('draggable', 'true');
-    });
-    mod.addEventListener('dragstart', (ev) => {
-      if (mod.getAttribute('draggable') !== 'true') {
-        ev.preventDefault();
-        return;
-      }
-      if (ev.target.closest('.mod-body')) {
-        ev.preventDefault();
-        return;
-      }
-      dragEl = mod;
+      if (modViewMode !== 'layout') return;
+      if (ev.button != null && ev.button !== 0) return;
+      if (ev.target.closest('button, a, input, select, .net-legend, .mod-resize')) return;
+      const box = modLayout[id] || DEFAULT_MOD_LAYOUT[id];
+      gesture = {
+        kind: 'move',
+        id,
+        startX: ev.clientX,
+        startY: ev.clientY,
+        orig: { ...box },
+        pointerId: ev.pointerId,
+      };
       mod.classList.add('dragging');
-      ev.dataTransfer.effectAllowed = 'move';
-      try { ev.dataTransfer.setData('text/plain', mod.dataset.mod || ''); } catch { /* ignore */ }
+      try { board.setPointerCapture?.(ev.pointerId); } catch { /* ignore */ }
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onUp);
+      ev.preventDefault();
     });
-    mod.addEventListener('dragend', () => {
-      mod.classList.remove('dragging');
-      mod.setAttribute('draggable', 'false');
-      board.querySelectorAll('.mod').forEach((m) => m.classList.remove('drag-over'));
-      dragEl = null;
-      saveModOrder(currentModOrder());
-      fpNet = '';
-      if (lastNetwork) renderNetwork(lastNetwork);
+
+    const handle = mod.querySelector('.mod-resize');
+    handle?.addEventListener('pointerdown', (ev) => {
+      if (modViewMode !== 'layout') return;
+      if (ev.button != null && ev.button !== 0) return;
+      const box = modLayout[id] || DEFAULT_MOD_LAYOUT[id];
+      gesture = {
+        kind: 'resize',
+        id,
+        startX: ev.clientX,
+        startY: ev.clientY,
+        orig: { ...box },
+        pointerId: ev.pointerId,
+      };
+      mod.classList.add('resizing');
+      try { board.setPointerCapture?.(ev.pointerId); } catch { /* ignore */ }
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onUp);
+      ev.preventDefault();
+      ev.stopPropagation();
     });
   }
 
-  board.addEventListener('dragover', (ev) => {
-    if (!dragEl) return;
-    ev.preventDefault();
-    ev.dataTransfer.dropEffect = 'move';
-    const over = ev.target.closest?.('.mod');
-    if (!over || over === dragEl || !board.contains(over)) return;
-    board.querySelectorAll('.mod').forEach((m) => m.classList.toggle('drag-over', m === over));
-    const rect = over.getBoundingClientRect();
-    const before = ev.clientY < rect.top + rect.height / 2;
-    if (before) board.insertBefore(dragEl, over);
-    else board.insertBefore(dragEl, over.nextSibling);
-  });
+  // Reflow tiles when board width changes
+  if (typeof ResizeObserver === 'function') {
+    const ro = new ResizeObserver(() => {
+      if (modViewMode === 'layout') applyModView();
+    });
+    ro.observe(board);
+  }
 
-  board.addEventListener('drop', (ev) => {
-    if (!dragEl) return;
-    ev.preventDefault();
-    board.querySelectorAll('.mod').forEach((m) => m.classList.remove('drag-over'));
-    saveModOrder(currentModOrder());
-  });
+  applyModView();
 }
 
 function setTab(name) {
@@ -1701,17 +1842,12 @@ function setTab(name) {
     btn.classList.toggle('active', on);
     btn.setAttribute('aria-selected', on ? 'true' : 'false');
   });
-  document.querySelectorAll('.mod[data-mod]').forEach((mod) => {
-    mod.classList.toggle('mod-focus', mod.dataset.mod === name);
-  });
-  const target = document.getElementById(`mod-${name}`);
-  if (target) {
-    target.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  // Tab always opens that module as full screen
+  if (modViewMode !== 'screen') {
+    modViewMode = 'screen';
+    localStorage.setItem('workerlab-mod-view', 'screen');
   }
-  if (name === 'net' && lastNetwork) {
-    fpNet = '';
-    renderNetwork(lastNetwork);
-  }
+  applyModView();
 }
 renderNetLegend();
 // netFilters removed — map uses same Live filter
@@ -1747,7 +1883,7 @@ netSvg?.addEventListener('keydown', (ev) => {
   setNetFocus(g.dataset.id === netFocusId ? null : g.dataset.id);
 });
 
-initModuleDnD();
+initModuleLayout();
 setTab(normalizeTab(activeTab));
 mainTabs?.addEventListener('click', (ev) => {
   const btn = ev.target.closest('button[data-tab]');

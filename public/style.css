@@ -396,7 +396,7 @@ html[data-theme="light"] .live-dot:not(.off){box-shadow:0 0 0 2px rgba(0,0,0,.06
   color:var(--text-secondary);border-color:transparent;
 }
 
-/* Module chrome (tabs + filter) + draggable module board */
+/* Module chrome: tabs = screens · Bố cục = move/resize widgets */
 .mod-chrome{
   flex-shrink:0;display:flex;flex-direction:column;gap:0;
   border-bottom:1px solid var(--header-border);
@@ -405,6 +405,15 @@ html[data-theme="light"] .live-dot:not(.off){box-shadow:0 0 0 2px rgba(0,0,0,.06
   display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
   padding:8px 0 10px;
 }
+.mod-actions{display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap}
+.mod-action-btn{
+  border:1px solid var(--border-default);background:var(--bg-tertiary);color:var(--text-secondary);
+  border-radius:8px;padding:5px 10px;font:12px inherit;font-weight:600;cursor:pointer;
+}
+.mod-action-btn:hover{color:var(--text-primary);border-color:var(--border-strong)}
+.mod-action-btn.active{
+  background:var(--bg-elevated);color:var(--text-primary);border-color:var(--border-strong);
+}
 .mod-hint{
   margin:0;font-size:11px;color:var(--text-tertiary);font-weight:500;
   white-space:nowrap;
@@ -412,39 +421,52 @@ html[data-theme="light"] .live-dot:not(.off){box-shadow:0 0 0 2px rgba(0,0,0,.06
 .tabs-simple button{padding:10px 12px}
 .panel-meta{font-size:11px;color:var(--text-tertiary);font-weight:400}
 
+/* Board: screen mode (1 màn) or layout mode (free grid) */
 .module-board{
+  --mod-cols:12;
+  --mod-row-h:40px;
+  --mod-gap:10px;
+  position:relative;
   min-height:0;flex:1;overflow:auto;min-width:0;
-  display:grid;
-  grid-template-columns:repeat(2,minmax(0,1fr));
-  gap:10px;
   padding:10px 0 12px;
-  align-content:start;
   scrollbar-gutter:stable;
+}
+.module-board.mode-screen{
+  display:flex;flex-direction:column;
+}
+.module-board.mode-layout{
+  display:block;
 }
 .mod{
   min-width:0;min-height:0;
-  display:flex;flex-direction:column;
+  display:none;flex-direction:column;
   background:var(--bg-secondary);
   border:1px solid var(--border-subtle);
   border-radius:12px;
   overflow:hidden;
-  transition:border-color .15s,box-shadow .15s,opacity .15s;
+  transition:border-color .12s,box-shadow .12s;
+  z-index:1;
 }
-.mod.mod-span-full{grid-column:1/-1}
-.mod.mod-span-half{grid-column:span 1}
-.mod.mod-focus{
-  border-color:var(--border-strong);
-  box-shadow:0 0 0 1px color-mix(in srgb,var(--text-secondary) 18%,transparent);
+/* Screen mode: only active module fills the panel */
+.module-board.mode-screen .mod.is-screen{
+  display:flex;flex:1;min-height:0;width:100%;height:100%;
+  position:relative;left:auto;top:auto;
 }
-.mod.dragging{
-  opacity:.55;
+.module-board.mode-screen .mod-resize{display:none}
+/* Layout mode: absolute tiles on grid */
+.module-board.mode-layout .mod{
+  display:flex;position:absolute;
+  box-shadow:0 1px 0 color-mix(in srgb,var(--border-subtle) 80%,transparent);
+}
+.module-board.mode-layout .mod.dragging,
+.module-board.mode-layout .mod.resizing{
+  z-index:5;opacity:.96;
   border-color:var(--text-tertiary);
-  box-shadow:0 8px 24px rgba(0,0,0,.25);
+  box-shadow:0 10px 28px rgba(0,0,0,.28);
 }
-.mod.drag-over{
-  border-color:var(--text-secondary);
-  outline:1px dashed color-mix(in srgb,var(--text-secondary) 45%,transparent);
-  outline-offset:-2px;
+.module-board.mode-layout .mod.mod-focus{
+  border-color:var(--border-strong);
+  box-shadow:0 0 0 1px color-mix(in srgb,var(--text-secondary) 20%,transparent);
 }
 .mod-head{
   display:flex;align-items:center;gap:8px;flex-wrap:wrap;
@@ -452,9 +474,9 @@ html[data-theme="light"] .live-dot:not(.off){box-shadow:0 0 0 2px rgba(0,0,0,.06
   border-bottom:1px solid var(--border-subtle);
   background:color-mix(in srgb,var(--bg-tertiary) 55%,var(--bg-secondary));
   user-select:none;
-  cursor:grab;
 }
-.mod-head:active{cursor:grabbing}
+.module-board.mode-layout .mod-head{cursor:grab}
+.module-board.mode-layout .mod-head:active{cursor:grabbing}
 .mod-drag{
   display:inline-flex;align-items:center;justify-content:center;
   width:22px;height:22px;border-radius:6px;
@@ -463,15 +485,18 @@ html[data-theme="light"] .live-dot:not(.off){box-shadow:0 0 0 2px rgba(0,0,0,.06
   flex-shrink:0;
 }
 .mod-drag:hover{color:var(--text-primary);background:var(--bg-selected)}
+.mod-max{
+  border:0;background:transparent;color:var(--text-tertiary);
+  width:26px;height:26px;border-radius:6px;cursor:pointer;
+  font-size:13px;line-height:1;flex-shrink:0;
+}
+.mod-max:hover{color:var(--text-primary);background:var(--bg-selected)}
 .mod-head h2{
   margin:0;font-size:13px;font-weight:600;color:var(--text-primary);
   letter-spacing:-0.01em;flex:1;min-width:0;
 }
 .mod-head .tab-count,.mod-head .panel-meta{flex-shrink:0}
-/* Map module: no title — legend is the top row (column kinds) */
-.mod-head-net{
-  gap:10px;
-}
+.mod-head-net{gap:10px}
 .mod-head-net .net-legend{
   flex:1;min-width:0;
   display:flex;flex-wrap:wrap;align-items:center;
@@ -479,24 +504,33 @@ html[data-theme="light"] .live-dot:not(.off){box-shadow:0 0 0 2px rgba(0,0,0,.06
   max-width:none;max-height:none;overflow:visible;
 }
 .mod-head-net .net-legend .lg{
-  font-size:11.5px;font-weight:600;color:var(--text-secondary);
-  gap:5px;
+  font-size:11.5px;font-weight:600;color:var(--text-secondary);gap:5px;
 }
-.mod-head-net .net-legend .lg-badge{
-  width:20px;height:20px;
-}
+.mod-head-net .net-legend .lg-badge{width:20px;height:20px}
 .mod-body{
   min-height:0;flex:1;overflow:auto;
   padding:8px 10px 10px;
   -webkit-overflow-scrolling:touch;
 }
-#mod-flow .mod-body{max-height:min(42vh,380px)}
-#mod-board .mod-body{max-height:min(46vh,420px);padding:8px 10px 10px}
-#mod-net .mod-body{
-  max-height:min(58vh,560px);padding:8px 12px 12px;
+.module-board.mode-screen #mod-flow .mod-body,
+.module-board.mode-screen #mod-board .mod-body,
+.module-board.mode-screen #mod-net .mod-body,
+.module-board.mode-screen #mod-history .mod-body,
+.module-board.mode-screen #mod-context .mod-body{
+  max-height:none;
+}
+.module-board.mode-layout #mod-net .mod-body{
   overflow-x:hidden;overflow-y:auto;position:relative;
 }
-#mod-history .mod-body,#mod-context .mod-body{max-height:min(40vh,360px)}
+.mod-resize{
+  position:absolute;right:2px;bottom:2px;
+  width:14px;height:14px;border-radius:2px;
+  cursor:nwse-resize;
+  background:
+    linear-gradient(135deg,transparent 50%,var(--text-tertiary) 50%) bottom right/10px 10px no-repeat;
+  opacity:.55;
+}
+.mod-resize:hover{opacity:1}
 .live-board{background:transparent;padding:0}
 .live-board .board{padding:0}
 .flow-shell{padding:0;background:transparent;border:0}
@@ -513,9 +547,8 @@ html[data-theme="light"] .live-dot:not(.off){box-shadow:0 0 0 2px rgba(0,0,0,.06
   min-width:0;overflow:visible;
 }
 @media (max-width:900px){
-  .module-board{grid-template-columns:1fr}
-  .mod.mod-span-half{grid-column:1/-1}
   .mod-hint{display:none}
+  .module-board{--mod-row-h:36px;--mod-gap:8px}
 }
 /* Column bands — whisper tint per lane (minimal) */
 .net-col-band{fill:color-mix(in srgb,var(--bg-tertiary) 70%,transparent);stroke:none;opacity:.5}

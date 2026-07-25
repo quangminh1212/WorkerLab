@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@450;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/style.css?v=mods3">
+  <link rel="stylesheet" href="/style.css?v=mods4">
 </head>
 <body>
 <div class="app">
@@ -80,7 +80,7 @@
   </header>
 
   <div class="mod-chrome">
-    <nav class="tabs tabs-simple" id="mainTabs" role="tablist" data-i18n-aria="tabs_aria" aria-label="Chọn khung xem">
+    <nav class="tabs tabs-simple" id="mainTabs" role="tablist" data-i18n-aria="tabs_aria" aria-label="Chọn màn">
       <button type="button" role="tab" data-tab="flow" class="active" aria-selected="true" aria-controls="mod-flow" title="1">
         <span class="tab-label" data-i18n="tab_flow">Live</span><em class="tab-count" data-count="flow">0</em>
       </button>
@@ -103,16 +103,20 @@
         <button type="button" data-filter="working" role="tab" data-i18n="filter_working" data-i18n-title="filter_working_title">Đang làm</button>
         <button type="button" data-filter="all" role="tab" data-i18n="filter_all" data-i18n-title="filter_all_title">Tất cả</button>
       </div>
-      <p class="mod-hint" data-i18n="mod_hint">Kéo ⋮⋮ để sắp xếp module</p>
+      <div class="mod-actions">
+        <button type="button" id="layoutToggle" class="mod-action-btn" data-i18n="mod_layout" data-i18n-title="mod_layout_title" title="Bố cục: kéo + đổi kích thước">Bố cục</button>
+        <p class="mod-hint" data-i18n="mod_hint">Tab = 1 màn · Bố cục = kéo/resize module</p>
+      </div>
     </div>
   </div>
 
-  <main class="module-board" id="moduleBoard" aria-label="Modules">
-    <section class="mod mod-span-full" id="mod-flow" data-mod="flow" draggable="true">
+  <main class="module-board mode-screen" id="moduleBoard" aria-label="Modules">
+    <section class="mod is-screen" id="mod-flow" data-mod="flow">
       <header class="mod-head">
-        <span class="mod-drag" data-i18n-title="mod_drag" title="Kéo để sắp xếp" aria-hidden="true">⋮⋮</span>
+        <span class="mod-drag" data-i18n-title="mod_drag" title="Kéo đổi vị trí" aria-hidden="true">⋮⋮</span>
         <h2 data-i18n="flow_h2">Live</h2>
         <em class="tab-count" data-count="flow">0</em>
+        <button type="button" class="mod-max" data-i18n-title="mod_max" title="Mở full màn" aria-label="Full">⛶</button>
       </header>
       <div class="mod-body flow-shell">
         <div class="flow-legend" aria-hidden="true">
@@ -122,50 +126,59 @@
         </div>
         <div id="flow" class="flow"></div>
       </div>
+      <i class="mod-resize" aria-hidden="true" title="Đổi kích thước"></i>
     </section>
 
-    <section class="mod mod-span-full" id="mod-board" data-mod="board" draggable="true">
+    <section class="mod" id="mod-board" data-mod="board">
       <header class="mod-head">
-        <span class="mod-drag" data-i18n-title="mod_drag" title="Kéo để sắp xếp" aria-hidden="true">⋮⋮</span>
+        <span class="mod-drag" data-i18n-title="mod_drag" title="Kéo đổi vị trí" aria-hidden="true">⋮⋮</span>
         <h2 data-i18n="board_h2">Phiên</h2>
         <em class="tab-count" data-count="board">0</em>
+        <button type="button" class="mod-max" data-i18n-title="mod_max" title="Mở full màn" aria-label="Full">⛶</button>
       </header>
       <div class="mod-body live-board">
         <div id="board" class="board"></div>
       </div>
+      <i class="mod-resize" aria-hidden="true" title="Đổi kích thước"></i>
     </section>
 
-    <section class="mod mod-span-full" id="mod-net" data-mod="net" draggable="true">
+    <section class="mod" id="mod-net" data-mod="net">
       <header class="mod-head mod-head-net">
-        <span class="mod-drag" data-i18n-title="mod_drag" title="Kéo để sắp xếp" aria-hidden="true">⋮⋮</span>
+        <span class="mod-drag" data-i18n-title="mod_drag" title="Kéo đổi vị trí" aria-hidden="true">⋮⋮</span>
         <div class="net-legend" role="list" data-i18n-aria="net_svg_aria" aria-label="Sơ đồ"></div>
+        <button type="button" class="mod-max" data-i18n-title="mod_max" title="Mở full màn" aria-label="Full">⛶</button>
       </header>
       <div class="mod-body net-shell">
         <svg id="net" class="net-svg" viewBox="0 0 1100 560" preserveAspectRatio="xMidYMin meet" role="img" data-i18n-aria="net_svg_aria" aria-label="Sơ đồ"></svg>
         <aside id="netDetail" class="net-detail" hidden aria-live="polite"></aside>
       </div>
+      <i class="mod-resize" aria-hidden="true" title="Đổi kích thước"></i>
     </section>
 
-    <section class="mod mod-span-half" id="mod-history" data-mod="history" draggable="true">
+    <section class="mod" id="mod-history" data-mod="history">
       <header class="mod-head">
-        <span class="mod-drag" data-i18n-title="mod_drag" title="Kéo để sắp xếp" aria-hidden="true">⋮⋮</span>
+        <span class="mod-drag" data-i18n-title="mod_drag" title="Kéo đổi vị trí" aria-hidden="true">⋮⋮</span>
         <h2 data-i18n="history_h2">Lịch sử tool</h2>
         <span id="historyMeta" class="panel-meta">—</span>
+        <button type="button" class="mod-max" data-i18n-title="mod_max" title="Mở full màn" aria-label="Full">⛶</button>
       </header>
       <div class="mod-body">
         <div id="history" class="history" aria-live="polite"></div>
       </div>
+      <i class="mod-resize" aria-hidden="true" title="Đổi kích thước"></i>
     </section>
 
-    <section class="mod mod-span-half" id="mod-context" data-mod="context" draggable="true">
+    <section class="mod" id="mod-context" data-mod="context">
       <header class="mod-head">
-        <span class="mod-drag" data-i18n-title="mod_drag" title="Kéo để sắp xếp" aria-hidden="true">⋮⋮</span>
+        <span class="mod-drag" data-i18n-title="mod_drag" title="Kéo đổi vị trí" aria-hidden="true">⋮⋮</span>
         <h2 data-i18n="context_h2">Tham chiếu CLI</h2>
         <span id="contextMeta" class="panel-meta">—</span>
+        <button type="button" class="mod-max" data-i18n-title="mod_max" title="Mở full màn" aria-label="Full">⛶</button>
       </header>
       <div class="mod-body">
         <div id="context" class="context-board" aria-live="polite"></div>
       </div>
+      <i class="mod-resize" aria-hidden="true" title="Đổi kích thước"></i>
     </section>
   </main>
 </div>
@@ -180,6 +193,6 @@
     <footer><span class="badge"></span><time></time></footer>
   </article>
 </template>
-<script type="module" src="/app.js?v=mods3"></script>
+<script type="module" src="/app.js?v=mods4"></script>
 </body>
 </html>
