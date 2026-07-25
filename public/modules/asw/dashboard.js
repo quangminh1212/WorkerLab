@@ -410,14 +410,14 @@ function layoutNetwork(network) {
   const edges = network?.edges || [];
   if (!nodes.length) return { placed: [], edges: [], map: new Map(), cols: null };
 
-  // 6 columns — gutters ≥ side-label (~110px) so columns never collide
+  // 6 columns — tighter pitch (~180–200px); side labels still fit in gutters
   const COL = {
-    agent: 100,
-    model: 360,
-    workspace: 620,
-    process: 880,
-    tool: 1160,
-    mcp: 1480,
+    agent: 68,
+    model: 248,
+    workspace: 428,
+    process: 608,
+    tool: 808,
+    mcp: 1028,
   };
   const colX = (kind) => {
     if (kind === 'agent') return COL.agent;
@@ -455,8 +455,8 @@ function layoutNetwork(network) {
   });
 
   const placed = new Map();
-  // Wide canvas (+ right margin for MCP side labels); height grows with content
-  const MAP_W = 1780;
+  // Compact canvas (+ right margin for MCP side labels); height grows with content
+  const MAP_W = 1260;
   const padT = 72;
   const restGap = 32;
   // Soft floor — expands after placement based on max Y
@@ -627,8 +627,8 @@ function layoutNetwork(network) {
   }
 
   for (const p of placed.values()) {
-    // leave right room for side labels (~120px past disc center)
-    p.x = Math.min(MAP_W - 140, Math.max(70, p.x));
+    // leave right room for side labels (~110px past disc center)
+    p.x = Math.min(MAP_W - 120, Math.max(56, p.x));
     p.y = Math.max(padT, p.y);
     if (p.y > padB) padB = p.y;
   }
@@ -697,17 +697,17 @@ function ensureNetChrome(cols, mapH = 520) {
       { key: 'workspace', label: t('col_workspace'), x: cols.workspace },
       { key: 'process', label: t('col_process'), x: cols.process },
       { key: 'tool', label: t('col_tool'), x: cols.tool },
-      { key: 'mcp', label: t('col_mcp') || 'MCP / REF', x: cols.mcp || 1480 },
+      { key: 'mcp', label: t('col_mcp') || 'MCP / REF', x: cols.mcp || 1028 },
     ];
   for (const b of bands) {
-    // Bands cover disc + side-label area without overlapping next column
-    const half = b.key === 'mcp' || b.key === 'tool' ? 110 : 90;
+    // Narrower bands match tighter column pitch
+    const half = b.key === 'mcp' || b.key === 'tool' ? 88 : 72;
     chrome.append(svgEl('rect', {
       x: b.x - half,
       y: 12,
       width: half * 2,
       height: bandH,
-      rx: 18,
+      rx: 14,
       class: 'net-col-band band-' + b.key,
     }));
     const label = svgEl('text', {
@@ -771,11 +771,12 @@ function renderNetwork(network) {
   const mapH = laid.mapH || 520;
   const mapW = laid.mapW || 1040;
   const COL = laid.cols || {
-    agent: 120,
-    model: 320,
-    workspace: 520,
-    process: 720,
-    tool: 900,
+    agent: 68,
+    model: 248,
+    workspace: 428,
+    process: 608,
+    tool: 808,
+    mcp: 1028,
   };
   const neighbors = netNeighborIds(view, soloId);
   const focusing = Boolean(soloId);
@@ -864,8 +865,8 @@ function renderNetwork(network) {
     const kind = e.kind || 'tool';
     const active = Boolean(e.active);
     // Attach to disc rim (not center) so lines don't run through icons
-    const rA = a.kind === 'agent' ? 20 : 16;
-    const rB = b.kind === 'agent' ? 20 : 16;
+    const rA = a.kind === 'agent' ? 22 : 18;
+    const rB = b.kind === 'agent' ? 22 : 18;
     const x1 = a.x + rA + 2;
     const x2 = b.x - rB - 2;
     const d = edgePath(x1, a.y, x2, b.y, edgeMidShift.get(key) || 0);
@@ -904,7 +905,8 @@ function renderNetwork(network) {
 
   for (const n of placed) {
     const isAgent = n.kind === 'agent';
-    const r = isAgent ? 20 : 16;
+    // Slightly larger discs than before so icons read clearly
+    const r = isAgent ? 22 : 18;
     const hot = n.alive || n.active || n.processAlive || ACTIVE_PHASES.has(n.phase);
     const idle = isAgent && !hot && (n.phase === 'idle' || !n.alive);
     const isSolo = isAgent && n.id === soloId;
