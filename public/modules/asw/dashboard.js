@@ -225,6 +225,59 @@ function netNeighborIds(network, focusId) {
   return out;
 }
 
+/**
+ * Pick the single agent whose edges/satellites are drawn.
+ * Prefer requested agent (or owner of a satellite), else working → alive → any.
+ */
+function resolveSoloAgentId(network, requestedId) {
+  const agents = (network?.nodes || []).filter((n) => n.kind === 'agent');
+  if (!agents.length) return null;
+  const byId = new Map(agents.map((a) => [a.id, a]));
+  if (requestedId && byId.has(requestedId)) return requestedId;
+  if (requestedId) {
+    for (const e of network.edges || []) {
+      if (e.to === requestedId && byId.has(e.from)) return e.from;
+      if (e.from === requestedId && byId.has(e.to)) return e.to;
+    }
+  }
+  const score = (a) => {
+    if (ACTIVE_PHASES.has(a.phase) && (a.alive || a.processAlive)) return 0;
+    if (a.alive || a.processAlive) return 1;
+    return 2;
+  };
+  return agents
+    .slice()
+    .sort((a, b) => score(a) - score(b)
+      || String(a.label || a.id).localeCompare(String(b.label || b.id)))[0].id;
+}
+
+/**
+ * Map shows all agents (to switch), but only 1-hop edges/nodes of the solo agent.
+ */
+function soloAgentView(network, soloId) {
+  if (!network || !soloId) return network;
+  const nodes = network.nodes || [];
+  const edges = network.edges || [];
+  const keep = new Set();
+  for (const n of nodes) {
+    if (n.kind === 'agent') keep.add(n.id);
+  }
+  keep.add(soloId);
+  const soloEdges = [];
+  for (const e of edges) {
+    if (e.from === soloId || e.to === soloId) {
+      soloEdges.push(e);
+      keep.add(e.from);
+      keep.add(e.to);
+    }
+  }
+  return {
+    nodes: nodes.filter((n) => keep.has(n.id)),
+    edges: soloEdges,
+    updatedAt: network.updatedAt,
+  };
+}
+
 function renderNetDetail(node, network) {
   if (!netDetail) return;
   if (!node) {
@@ -656,8 +709,15 @@ function upsertEdgePath(layer, key, d, cls) {
 function renderNetwork(network) {
   if (!netSvg) return;
   const filtered = filterNetwork(network, filterMode);
-  const focusKey = netFocusId || '';
-  const sig = `layout-v13-mcp|${filterMode}|${focusKey}|${networkSignature(filtered)}`;
+  // Drop focus if node vanished after filter
+  if (netFocusId && !(filtered.nodes || []).some((n) => n.id === netFocusId)) {
+    netFocusId = null;
+  }
+  // One agent at a time: only that agent's edges + satellites
+  const soloId = resolveSoloAgentId(filtered, netFocusId);
+  const view = soloAgentView(filtered, soloId) || filtered;
+  const focusKey = `${soloId || ''}|${netFocusId || ''}`;
+  const sig = `layout-v14-solo|${filterMode}|${focusKey}|${networkSignature(view)}`;
   // force rebuild if legacy giant nested <svg> icons still present
   const hasLegacyGiant = Boolean(netSvg.querySelector('g.node-icon-g > svg'));
   if (sig === fpNet && !hasLegacyGiant && netSvg.querySelector('g.node-icon-g .node-icon-stroke') && netSvg.querySelector('path.net-edge, line.net-edge')) return;
@@ -669,12 +729,7 @@ function renderNetwork(network) {
     }
   }
 
-  // Drop focus if node vanished after filter
-  if (netFocusId && !(filtered.nodes || []).some((n) => n.id === netFocusId)) {
-    netFocusId = null;
-  }
-
-  const laid = layoutNetwork(filtered);
+  const laid = layoutNetwork(view);
   const placed = laid.placed;
   const edges = laid.edges;
   const map = laid.map;
@@ -685,8 +740,9 @@ function renderNetwork(network) {
     process: 720,
     tool: 900,
   };
-  const neighbors = netNeighborIds(filtered, netFocusId);
-  const focusing = Boolean(netFocusId);
+  const neighbors = netNeighborIds(view, soloId);
+  const focusing = Boolean(soloId);
+  const detailId = netFocusId || soloId;
 
   let edgeLayer = netSvg.querySelector('g.net-edges');
   let nodeLayer = netSvg.querySelector('g.net-nodes');
@@ -736,27 +792,23 @@ function renderNetwork(network) {
     const a = map.get(e.from);
     const b = map.get(e.to);
     if (!a || !b) continue;
+    // only solo agent's edges (view already filtered; keep guard)
+    if (soloId && e.from !== soloId && e.to !== soloId) continue;
     const key = edgeKey(e);
     const kind = e.kind || 'tool';
     const active = Boolean(e.active);
     const d = edgePath(a.x, a.y, b.x, b.y);
-    const onPath = !focusing || (neighbors.has(e.from) && neighbors.has(e.to)
-      && (e.from === netFocusId || e.to === netFocusId || (neighbors.has(e.from) && neighbors.has(e.to))));
-    // When focusing: keep edges touching the focus node bright; dim the rest
-    const edgeFocus = !focusing || e.from === netFocusId || e.to === netFocusId;
     liveEdgeKeys.add(key);
 
     if (active) {
       liveEdgeKeys.add(key + ':base');
-      const baseCls = 'net-edge active-base kind-' + kind + (edgeFocus ? '' : ' faded');
-      const lineCls = 'net-edge active kind-' + kind + (edgeFocus ? '' : ' faded');
-      upsertEdgePath(edgeLayer, key + ':base', d, baseCls);
-      upsertEdgePath(edgeLayer, key, d, lineCls);
+      upsertEdgePath(edgeLayer, key + ':base', d, 'net-edge active-base kind-' + kind);
+      upsertEdgePath(edgeLayer, key, d, 'net-edge active kind-' + kind);
     } else {
       for (const eln of [...edgeLayer.querySelectorAll('[data-key]')]) {
         if (eln.dataset.key === key + ':base' || eln.dataset.key === key + ':packet') eln.remove();
       }
-      upsertEdgePath(edgeLayer, key, d, 'net-edge dim kind-' + kind + (edgeFocus ? '' : ' faded'));
+      upsertEdgePath(edgeLayer, key, d, 'net-edge dim kind-' + kind);
     }
   }
 
@@ -782,9 +834,11 @@ function renderNetwork(network) {
     const r = isAgent ? 22 : 17;
     const hot = n.alive || n.active || n.processAlive || ACTIVE_PHASES.has(n.phase);
     const idle = isAgent && !hot && (n.phase === 'idle' || !n.alive);
-    const isFocus = n.id === netFocusId;
+    const isSolo = isAgent && n.id === soloId;
+    const isFocus = n.id === detailId || isSolo;
     const isNeighbor = focusing && neighbors.has(n.id);
-    const isFaded = focusing && !isFocus && !isNeighbor;
+    // Other agents stay visible but dimmed (click to switch); only solo has links
+    const isFaded = isAgent ? n.id !== soloId : false;
     const clsParts = ['net-node', 'kind-' + (n.kind || 'tool'), hot ? 'hot' : 'cool'];
     if (idle) clsParts.push('idle');
     if (isFocus) clsParts.push('focus');
@@ -880,8 +934,10 @@ function renderNetwork(network) {
     );
   }
 
-  const focusNode = netFocusId ? map.get(netFocusId) || (filtered.nodes || []).find((n) => n.id === netFocusId) : null;
-  renderNetDetail(focusNode || null, filtered);
+  const focusNode = detailId
+    ? map.get(detailId) || (view.nodes || []).find((n) => n.id === detailId)
+    : null;
+  renderNetDetail(focusNode || null, view);
 }
 
 function connectionChips(item) {
@@ -1409,10 +1465,11 @@ function netNodeFromEvent(ev) {
 netSvg?.addEventListener('click', (ev) => {
   const g = netNodeFromEvent(ev);
   if (g?.dataset?.id) {
+    // re-click same node → back to auto solo (working agent)
     setNetFocus(g.dataset.id === netFocusId ? null : g.dataset.id);
     return;
   }
-  // background click clears focus
+  // background → auto-pick working agent
   if (netFocusId) setNetFocus(null);
 });
 netSvg?.addEventListener('keydown', (ev) => {
