@@ -6,7 +6,7 @@
   <meta name="color-scheme" content="dark light">
   <title>WorkerLab — Theo dõi agent</title>
   <!-- System font stack only — CSP style-src 'self' (no third-party fonts) -->
-  <link rel="stylesheet" href="/style.css?v=mods11">
+  <link rel="stylesheet" href="/style.css?v=mods12">
 </head>
 <body>
 <div class="app">
@@ -152,10 +152,12 @@
         <button type="button" class="mod-max" data-i18n-title="mod_max" data-i18n-aria="mod_max" title="Mở full màn" aria-label="Mở full màn">⛶</button>
       </header>
       <div class="mod-body net-shell">
-        <!-- Legend shares width with map scroll area for column alignment -->
-        <div class="net-legend" id="netLegend" role="list" data-i18n-aria="net_svg_aria" aria-label="Sơ đồ"></div>
+        <!-- Scroll viewport; stage (legend + svg) scales together with zoom -->
         <div class="net-scroll" id="netScroll">
-          <svg id="net" class="net-svg" viewBox="0 0 1100 560" preserveAspectRatio="xMinYMin meet" role="img" data-i18n-aria="net_svg_aria" aria-label="Sơ đồ"></svg>
+          <div class="net-zoom-stage" id="netZoomStage">
+            <div class="net-legend" id="netLegend" role="list" data-i18n-aria="net_svg_aria" aria-label="Sơ đồ"></div>
+            <svg id="net" class="net-svg" viewBox="0 0 1100 560" preserveAspectRatio="xMinYMin meet" role="img" data-i18n-aria="net_svg_aria" aria-label="Sơ đồ"></svg>
+          </div>
         </div>
         <aside id="netDetail" class="net-detail" hidden aria-live="polite"></aside>
       </div>
@@ -200,6 +202,6 @@
     <footer><span class="badge"></span><time></time></footer>
   </article>
 </template>
-<script type="module" src="/app.js?v=mods11"></script>
+<script type="module" src="/app.js?v=mods12"></script>
 </body>
 </html>

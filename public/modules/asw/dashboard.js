@@ -209,13 +209,20 @@ let netZoom = (() => {
 })();
 
 function applyNetZoom() {
-  if (!netSvg) return;
   const pct = Math.round(netZoom * 100);
-  // >100% → horizontal scroll; <100% → shrink whole map
-  netSvg.style.width = `${pct}%`;
-  netSvg.style.minWidth = `${pct}%`;
-  netSvg.style.maxWidth = 'none';
-  netSvg.style.height = 'auto';
+  // Scale legend + SVG together so header columns stay aligned when zooming
+  const stage = document.getElementById('netZoomStage');
+  if (stage) {
+    stage.style.width = `${pct}%`;
+    stage.style.minWidth = `${pct}%`;
+    stage.style.maxWidth = 'none';
+  }
+  if (netSvg) {
+    netSvg.style.width = '100%';
+    netSvg.style.minWidth = '100%';
+    netSvg.style.maxWidth = 'none';
+    netSvg.style.height = 'auto';
+  }
   const label = document.getElementById('netZoomReset');
   if (label) label.textContent = `${pct}%`;
 }

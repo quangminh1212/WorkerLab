@@ -545,22 +545,37 @@ html[data-theme="light"] .live-dot:not(.off){box-shadow:0 0 0 2px rgba(0,0,0,.06
 .live-board .board{padding:0}
 .flow-shell{padding:0;background:transparent;border:0}
 
-/* Network graph: legend aligned to columns + scroll/zoom viewport */
+/* Network: one zoom stage = legend + svg (scale together) */
 .net-shell{
   display:flex;flex-direction:column;gap:0;
   padding:0;overflow:hidden;
   position:relative;background:transparent;
   border:0;border-radius:0;min-width:0;min-height:0;flex:1;
 }
+.net-scroll{
+  flex:1;min-height:0;min-width:0;
+  overflow:auto;
+  padding:0 0 8px;
+  scrollbar-gutter:stable;
+  -webkit-overflow-scrolling:touch;
+}
+/* Stage width = zoom% of viewport; legend + map share same width */
+.net-zoom-stage{
+  display:flex;flex-direction:column;
+  width:100%;min-width:100%;
+  box-sizing:border-box;
+}
 .net-legend{
   position:relative;
   flex-shrink:0;
   height:42px;
+  width:100%;
   margin:0;
   padding:4px 0 2px;
   border-bottom:1px solid var(--border-subtle);
   background:color-mix(in srgb,var(--bg-tertiary) 40%,var(--bg-secondary));
   overflow:visible;
+  box-sizing:border-box;
 }
 .net-legend.net-legend-aligned{display:block}
 .net-legend .lg{
@@ -574,13 +589,6 @@ html[data-theme="light"] .live-dot:not(.off){box-shadow:0 0 0 2px rgba(0,0,0,.06
 .net-legend .lg-badge{width:22px;height:22px;flex-shrink:0}
 .net-legend .lg-text{
   max-width:100%;overflow:hidden;text-overflow:ellipsis;line-height:1.15;
-}
-.net-scroll{
-  flex:1;min-height:0;min-width:0;
-  overflow:auto;
-  padding:6px 0 8px;
-  scrollbar-gutter:stable;
-  -webkit-overflow-scrolling:touch;
 }
 .net-svg{
   display:block;position:relative;z-index:1;
