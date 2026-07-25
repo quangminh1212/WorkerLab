@@ -1,18 +1,18 @@
 ---
 name: workerlab
-description: Durable file-backed worker jobs for Hermes — enqueue, run, track status.
+description: Live monitor for coding agents on this machine (thinking/tools/phase) plus durable file-backed jobs.
 ---
 
 # WorkerLab
 
-File-backed worker queue with status lifecycle `queued|running|ok|error|skipped`.
-
-External OpenWork / OpenWorker projects are documentation references only (not submodules).
+1. **Live monitor** — who is thinking, doing, calling which tools (Grok CLI, Hermes, Codex, Claude, Cursor, …).
+2. **Job queue** — file-backed `queued|running|ok|error|skipped` for batch work.
 
 ## When to use
 
-- Background / batch jobs that should survive chat restarts
-- Hermes skill `/workerlab` or CLI `workerlab`
+- User asks “agent nào đang chạy / đang call tool gì / đang nghĩ gì”
+- Multi-agent desktop: Grok + Hermes side by side
+- Background jobs that should survive chat restarts
 
 ## CLI
 
@@ -20,19 +20,21 @@ External OpenWork / OpenWorker projects are documentation references only (not s
 cd C:\Dev\WorkerLab
 python -m pip install -e .
 workerlab smoke
-workerlab sources
+workerlab agents
+workerlab live
+workerlab live --agent grok,hermes --alive
+workerlab watch --interval 2
 workerlab init runs\demo --name demo
-workerlab enqueue runs\demo --title "do work" --instructions "finish deliverable" --payload "{\"step\":1}"
-workerlab list runs\demo
+workerlab enqueue runs\demo --title "do work" --instructions "finish deliverable"
 workerlab run runs\demo --once
 workerlab status runs\demo
 ```
 
 ## Rules
 
-1. One job → one `run_id`
-2. Claim then finish (no silent drop)
-3. Prefer project dir under `runs/` for local experiments
+1. Live data is **local only** (sessions/logs/process) — no cloud scrape
+2. Prefer `workerlab live --agent grok,hermes` for the two hosts on this machine
+3. One job → one `run_id`; claim then finish
 
 ## Attach
 

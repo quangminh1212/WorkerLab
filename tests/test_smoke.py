@@ -1,14 +1,23 @@
 from pathlib import Path
 
 from workerlab import __version__
+from workerlab.cli import main
+from workerlab.live import (
+    AgentSnapshot,
+    collect_all,
+    format_live_report,
+    format_snapshot,
+    probe_grok,
+    probe_hermes,
+)
 from workerlab.sources import check_catalog, format_catalog, load_catalog
 from workerlab.state import enqueue_job, init_project, load_state, status_report
-from workerlab.cli import main
 from workerlab.upstream import probe_self
 
 
 def test_version():
     assert __version__
+    assert __version__.startswith("0.")
 
 
 def test_cli_smoke():
@@ -21,7 +30,10 @@ def test_sources_catalog():
     # External references only — not vendored submodules
     assert "openwork" in ids
     assert "openworker" in ids
-    assert all(e.status == "referenced" or e.id == "hermes-agent" for e in entries)
+    assert all(
+        e.status == "referenced" or e.id in ("hermes-agent", "grok-cli")
+        for e in entries
+    )
     text = format_catalog()
     assert "different-ai/openwork" in text
     assert "andrewyng/openworker" in text
@@ -47,3 +59,44 @@ def test_job_lifecycle(tmp_path: Path):
     assert state["jobs"][0]["status"] == "ok"
     report = status_report(project)
     assert "ok=1" in report
+
+
+def test_live_collect_no_crash():
+    snaps = collect_all(include_idle_installed=True)
+    assert isinstance(snaps, list)
+    for s in snaps:
+        assert isinstance(s, AgentSnapshot)
+        assert s.agent
+        assert s.label
+    text = format_live_report(snaps)
+    assert "WorkerLab live" in text
+    assert main(["live"]) == 0
+    assert main(["agents"]) == 0
+
+
+def test_live_format_snapshot():
+    s = AgentSnapshot(
+        agent="grok",
+        label="Grok CLI",
+        alive=True,
+        phase="tool_running",
+        current_tools=["read_file"],
+        thinking="probe paths",
+        session_id="sess-1",
+    )
+    out = format_snapshot(s)
+    assert "Grok CLI" in out
+    assert "read_file" in out
+    assert "probe paths" in out
+
+
+def test_probe_grok_and_hermes_shapes():
+    # Must return list (empty OK if agent not installed on CI)
+    g = probe_grok([])
+    h = probe_hermes([])
+    assert isinstance(g, list)
+    assert isinstance(h, list)
+    for s in g + h:
+        assert s.agent in ("grok", "hermes")
+        assert isinstance(s.recent_tools, list)
+        assert isinstance(s.current_tools, list)

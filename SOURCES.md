@@ -2,14 +2,16 @@
 
 Machine-readable: [`sources/catalog.yaml`](sources/catalog.yaml) · CLI: `workerlab sources`
 
-WorkerLab is a **thin own-code** job queue for Hermes. External OpenWork / OpenWorker repos are listed as **references only** (not git submodules).
+WorkerLab is a **live coding-agent monitor** (own code) plus a thin job queue.
+External OpenWork / OpenWorker repos are **references only** (not git submodules).
 
 | Upstream | Stars (approx) | License | Integration |
 |----------|----------------|---------|-------------|
 | [different-ai/openwork](https://github.com/different-ai/openwork) | **~17.1k** | MIT (+ Fair Source `/ee`) | **referenced** — not vendored |
 | [andrewyng/openworker](https://github.com/andrewyng/openworker) | ~3.5k | MIT | **referenced** — not vendored |
 | [andrewyng/aisuite](https://github.com/andrewyng/aisuite) | — | MIT | referenced |
-| [NousResearch/hermes-agent](https://github.com/NousResearch/hermes-agent) | — | MIT | **integrated** — skill junction host |
+| [NousResearch/hermes-agent](https://github.com/NousResearch/hermes-agent) | — | MIT | **integrated** — skill + `state.db` live probe |
+| Grok CLI (`~/.grok`) | — | proprietary | **integrated** — active_sessions + chat + unified log |
 
 ## Rule
 

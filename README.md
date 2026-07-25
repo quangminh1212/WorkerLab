@@ -1,12 +1,13 @@
 # WorkerLab
 
-Hermes-facing **worker lab**: thin file-backed job queue + skill attach.
+**Live coding-agent activity monitor** for this machine: see who is thinking,
+what they are doing, and which tools they are calling — plus a thin file-backed
+job queue for Hermes.
 
 SoT: `C:\Dev\WorkerLab`. Hermes attaches via **skill junction only**.
 
-Third-party projects (OpenWork / OpenWorker) are **referenced only** in `sources/catalog.yaml` — not vendored as submodules.
-
-See [SOURCES.md](./SOURCES.md) and `workerlab sources`.
+Third-party OpenWork / OpenWorker projects are **references only** in
+`sources/catalog.yaml` — not vendored as submodules.
 
 ## Quick start
 
@@ -14,7 +15,38 @@ See [SOURCES.md](./SOURCES.md) and `workerlab sources`.
 cd C:\Dev\WorkerLab
 python -m pip install -e ".[dev]"
 workerlab smoke
-workerlab sources
+workerlab agents          # inventory
+workerlab live            # snapshot: phase / thinking / tools
+workerlab live --agent grok,hermes
+workerlab live --alive --json
+workerlab watch --interval 2
+```
+
+## Live monitor (main feature)
+
+Captures local agents by reading process list + session/log stores (no network):
+
+| Agent | How activity is read |
+|-------|----------------------|
+| **Grok CLI** | `~/.grok/active_sessions.json`, `sessions/*/chat_history.jsonl` (reasoning + tool_calls), `logs/unified.jsonl` (phase) |
+| **Hermes** | `%LOCALAPPDATA%\hermes\state.db` (sessions + messages.reasoning/tool_*), `logs/agent.log` |
+| **Codex** | process + `~/.codex/logs_2.sqlite` |
+| Claude / Cursor / OpenCode / Aider / Windsurf / Gemini / Qwen / Copilot / Continue | process name + known home dirs |
+
+Phases: `thinking` · `tool_running` · `waiting_model` · `running` · `idle` · `unknown`.
+
+```powershell
+workerlab live --agent grok,hermes
+# [Grok CLI] ALIVE phase=tool_running
+#   tools.now=run_terminal_command
+#   thinking: …
+# [Hermes] ALIVE phase=waiting_model
+#   tools.recent=terminal,read_file,web_search
+```
+
+## Job queue (secondary)
+
+```powershell
 workerlab init runs\demo --name demo
 workerlab enqueue runs\demo --title "hello job" --instructions "do the work"
 workerlab list runs\demo
@@ -22,16 +54,7 @@ workerlab run runs\demo --once
 workerlab status runs\demo
 ```
 
-## Job model
-
-Queue jobs:
-
-- `run_id` (`run-…`)
-- `status`: `queued | running | ok | error | skipped`
-- `trigger`: `manual | schedule | catchup`
-- `instructions`, `result_text`, `artifacts`, `session_id`
-
-Local runner is lightweight (no LLM, no third-party engine).
+Statuses: `queued | running | ok | error | skipped`.
 
 ## Hermes attach
 
@@ -45,7 +68,10 @@ powershell -File C:\Dev\WorkerLab\scripts\install.ps1
 
 ```
 WorkerLab/
-├── workerlab/          # thin CLI + adapter
+├── workerlab/
+│   ├── live.py     # agent discovery + activity probes
+│   ├── cli.py
+│   └── state.py    # file-backed jobs
 ├── sources/catalog.yaml
 ├── skills/workerlab/
 └── scripts/install.ps1

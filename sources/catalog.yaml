@@ -28,7 +28,15 @@ entries:
     url: https://github.com/NousResearch/hermes-agent
     license: MIT
     status: integrated
-    role: Host runtime — skill junction attach
+    role: Host runtime — skill junction + live probe via HERMES_HOME/state.db
     evidence:
       - scripts/install.ps1
       - skills/workerlab/SKILL.md
+      - workerlab/live.py
+  - id: grok-cli
+    url: https://x.ai
+    license: proprietary
+    status: integrated
+    role: Live probe via ~/.grok active_sessions + chat_history + unified.jsonl
+    evidence:
+      - workerlab/live.py
