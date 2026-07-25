@@ -495,26 +495,63 @@ function enrichNodeFromContext(node) {
   return node;
 }
 
-function inventoryForNode(node) {
-  if (Array.isArray(node.items) && node.items.length) return node.items;
-  const ctx = lastContext;
-  if (!ctx) return [];
-  const mapItem = (s) => ({
+function mapInventoryItem(s) {
+  return {
     id: s?.id || s?.name || s?.label || String(s),
     label: s?.label || s?.id || s?.name || String(s),
     scope: s?.scope || null,
     path: s?.path || null,
-  });
-  if (node.kind === 'skill') {
-    const hermes = String(node.id || '').includes('hermes') || node.ownerAgent === 'hermes';
-    return (hermes ? (ctx.hermes?.skills || []) : (ctx.grok?.skills || [])).map(mapItem);
+    source: s?.source || null,
+    hasSkillMd: s?.hasSkillMd,
+  };
+}
+
+/** Merge thin node.items with full /api/context skill rows (path, scope, hasSkillMd). */
+function enrichSkillInventory(items, node) {
+  const ctx = lastContext;
+  if (!ctx || !items?.length) return items || [];
+  const hermes = String(node?.id || '').includes('hermes') || node?.ownerAgent === 'hermes';
+  const full = hermes ? (ctx.hermes?.skills || []) : (ctx.grok?.skills || []);
+  const byKey = new Map();
+  for (const s of full) {
+    const m = mapInventoryItem(s);
+    if (m.id) byKey.set(String(m.id).toLowerCase(), m);
+    if (m.label) byKey.set(String(m.label).toLowerCase(), m);
   }
+  return items.map((it) => {
+    const key = String(it.id || it.label || '').toLowerCase();
+    const f = byKey.get(key);
+    if (!f) return it;
+    return {
+      ...it,
+      path: it.path || f.path,
+      scope: it.scope || f.scope,
+      source: it.source || f.source,
+      hasSkillMd: it.hasSkillMd ?? f.hasSkillMd,
+      label: it.label || f.label,
+      id: it.id || f.id,
+    };
+  });
+}
+
+function inventoryForNode(node) {
+  const ctx = lastContext;
+  if (node.kind === 'skill') {
+    if (Array.isArray(node.items) && node.items.length) {
+      return enrichSkillInventory(node.items, node);
+    }
+    if (!ctx) return [];
+    const hermes = String(node.id || '').includes('hermes') || node.ownerAgent === 'hermes';
+    return (hermes ? (ctx.hermes?.skills || []) : (ctx.grok?.skills || [])).map(mapInventoryItem);
+  }
+  if (Array.isArray(node.items) && node.items.length) return node.items.map(mapInventoryItem);
+  if (!ctx) return [];
   if (node.kind === 'rule') {
-    return [...(ctx.grok?.rulesGlobal || []), ...(ctx.grok?.rulesProject || [])].map(mapItem);
+    return [...(ctx.grok?.rulesGlobal || []), ...(ctx.grok?.rulesProject || [])].map(mapInventoryItem);
   }
   if (node.kind === 'plugin') {
     const pg = (ctx.groups || []).find((g) => g.kind === 'plugin');
-    return (pg?.items || ctx.grok?.plugins || []).map(mapItem);
+    return (pg?.items || ctx.grok?.plugins || []).map(mapInventoryItem);
   }
   if (node.kind === 'mcp' && String(node.id) === 'mcp:__more__') {
     return (ctx.grok?.mcp || [])
@@ -549,18 +586,19 @@ let filePreviewSeq = 0;
 
 /**
  * Mount async file body under detail panel. Uses /api/local-file (allowlisted).
+ * Works with empty initial path (skill aggregate → pick chip).
  * @param {HTMLElement} parent
  * @param {string|null} filePath
  * @param {{ auto?: boolean, title?: string }} [opts]
  */
 function mountFilePreview(parent, filePath, opts = {}) {
-  if (!filePath) return null;
   const sec = el('div', 'net-detail-file');
   const head = el('div', 'net-detail-links-h', opts.title || t('detail_file_content') || 'Nội dung file');
   sec.append(head);
-  const meta = el('div', 'net-detail-file-meta mono', filePath);
+  const meta = el('div', 'net-detail-file-meta mono', filePath || '');
+  if (!filePath) meta.hidden = true;
   sec.append(meta);
-  const pre = el('pre', 'net-detail-pre', opts.auto === false
+  const pre = el('pre', 'net-detail-pre', (!filePath || opts.auto === false)
     ? (t('detail_file_click') || 'Chọn mục để xem nội dung')
     : (t('detail_file_loading') || 'Đang tải…'));
   sec.append(pre);
@@ -569,6 +607,7 @@ function mountFilePreview(parent, filePath, opts = {}) {
   const load = (path) => {
     if (!path) return;
     const seq = ++filePreviewSeq;
+    meta.hidden = false;
     meta.textContent = path;
     pre.textContent = t('detail_file_loading') || 'Đang tải…';
     pre.classList.remove('is-error');
@@ -581,11 +620,14 @@ function mountFilePreview(parent, filePath, opts = {}) {
           pre.textContent = data.error || `HTTP ${r.status}`;
           return;
         }
+        const title = data.name
+          ? `${t('detail_file_content') || 'Nội dung file'} · ${data.name}`
+          : (opts.title || t('detail_file_content') || 'Nội dung file');
+        head.textContent = title;
         pre.textContent = data.text ?? '';
         if (data.truncated) {
           const note = el('div', 'net-detail-file-note',
             `${t('detail_file_truncated') || 'Đã cắt'} · ${data.bytes} bytes`);
-          // replace prior note
           sec.querySelectorAll('.net-detail-file-note').forEach((n) => n.remove());
           sec.append(note);
         } else {
@@ -599,19 +641,59 @@ function mountFilePreview(parent, filePath, opts = {}) {
       });
   };
 
-  if (opts.auto !== false) load(filePath);
-  return { sec, pre, meta, load };
+  if (filePath && opts.auto !== false) load(filePath);
+  return { sec, pre, meta, head, load };
+}
+
+/** Dynamic skill meta (id / scope / path / source) when user picks a skill chip. */
+function mountSkillPick(parent) {
+  const sec = el('div', 'net-detail-skill-pick');
+  sec.append(el('div', 'net-detail-links-h', t('detail_skill_selected') || 'Skill đã chọn'));
+  const dl = el('dl', 'net-detail-body net-detail-skill-dl');
+  const empty = el('div', 'net-detail-file-meta', t('detail_skill_pick_hint') || 'Bấm một skill trong danh sách để xem chi tiết');
+  sec.append(empty, dl);
+  dl.hidden = true;
+  parent.append(sec);
+
+  const fill = (it) => {
+    if (!it) return;
+    empty.hidden = true;
+    dl.hidden = false;
+    dl.replaceChildren();
+    const yn = (v) => {
+      if (v === true) return t('detail_yes') || 'Có';
+      if (v === false) return t('detail_no') || 'Không';
+      return null;
+    };
+    const rows = [
+      [t('detail_name'), it.label || it.id],
+      [t('detail_id') || 'ID', it.id],
+      [t('detail_scope') || 'Scope', it.scope],
+      [t('detail_path') || 'Path', it.path],
+      [t('detail_source') || 'Source', it.source],
+      [t('detail_has_skill_md') || 'SKILL.md', yn(it.hasSkillMd)],
+    ];
+    for (const [k, v] of rows) {
+      if (v == null || v === '') continue;
+      const dd = el('dd', '', String(v));
+      if (k === (t('detail_path') || 'Path') || k === (t('detail_id') || 'ID')) dd.classList.add('mono');
+      dl.append(el('dt', '', k), dd);
+    }
+  };
+  return { sec, fill };
 }
 
 function appendChipList(parent, title, items, kindClass, onItemClick) {
-  if (!items?.length) return;
+  if (!items?.length) return null;
   const sec = el('div', 'net-detail-inventory');
   sec.append(el('div', 'net-detail-links-h', `${title} · ${items.length}`));
   const wrap = el('div', 'net-detail-inv-list');
+  const chips = [];
   for (const it of items) {
     const label = typeof it === 'string' ? it : (it.label || it.id || '—');
     const hasPath = typeof it === 'object' && it.path;
-    const chip = hasPath && onItemClick
+    const clickable = Boolean(onItemClick) && (hasPath || typeof it === 'object');
+    const chip = clickable
       ? el('button', `ctx-chip kind-${kindClass || 'other'} is-file`, label)
       : el('span', `ctx-chip kind-${kindClass || 'other'}`, label);
     if (chip.tagName === 'BUTTON') {
@@ -619,15 +701,24 @@ function appendChipList(parent, title, items, kindClass, onItemClick) {
       chip.addEventListener('click', (ev) => {
         ev.preventDefault();
         ev.stopPropagation();
-        onItemClick(it);
+        for (const c of chips) c.classList.remove('is-active');
+        chip.classList.add('is-active');
+        onItemClick(it, chip);
       });
     }
-    const tip = [it.scope, it.path, it.id && it.id !== label ? it.id : null].filter(Boolean).join(' · ');
+    const tip = [
+      it.scope,
+      it.path,
+      it.hasSkillMd === true ? 'SKILL.md' : (it.hasSkillMd === false ? 'no SKILL.md' : null),
+      it.id && it.id !== label ? it.id : null,
+    ].filter(Boolean).join(' · ');
     if (tip) chip.title = tip;
+    chips.push(chip);
     wrap.append(chip);
   }
   sec.append(wrap);
   parent.append(sec);
+  return { sec, chips };
 }
 
 function renderNetDetail(node, network) {
@@ -725,32 +816,60 @@ function renderNetDetail(node, network) {
   // Inventory: skills / rules / plugins / mcp lists
   const items = inventoryForNode(node);
   const primaryFile = filePathForNode(node, items);
-  // Auto-load file content for rule / single-file plugin nodes
-  const autoFile = (node.kind === 'rule' || node.kind === 'plugin') ? primaryFile : null;
-  const multiFile = items.filter((it) => it && it.path).length > 1;
+  const isSkillNode = node.kind === 'skill';
+  const pathItems = items.filter((it) => it && it.path);
+  // Auto-load single file for rule / plugin / single skill
+  const autoFile = (node.kind === 'rule' || node.kind === 'plugin' || (isSkillNode && pathItems.length === 1))
+    ? primaryFile
+    : null;
+  const needPicker = isSkillNode || pathItems.length > 1 || Boolean(autoFile);
+
+  let skillPick = null;
   let fileHost = null;
-  if (autoFile || multiFile || (node.kind === 'skill' && items.some((it) => it.path))) {
-    fileHost = mountFilePreview(
+  let chipHost = null;
+
+  const selectItem = (it) => {
+    if (!it) return;
+    if (skillPick) skillPick.fill(it);
+    if (fileHost && it.path) fileHost.load(String(it.path));
+  };
+
+  // Skills: list first → pick → show meta + SKILL.md body
+  if (isSkillNode) {
+    skillPick = mountSkillPick(scroll);
+    chipHost = appendChipList(
       scroll,
-      autoFile,
-      {
-        auto: Boolean(autoFile),
-        title: multiFile && !autoFile
-          ? (t('detail_file_pick') || 'Nội dung (chọn mục)')
-          : (t('detail_file_content') || 'Nội dung file'),
-      },
+      t('detail_inventory') || 'Danh sách skill',
+      items,
+      'skill',
+      (it) => selectItem(it),
+    );
+    fileHost = mountFilePreview(scroll, autoFile, {
+      auto: Boolean(autoFile),
+      title: t('detail_skill_body') || 'Nội dung SKILL.md',
+    });
+    // Auto-open first skill so click-aggregate still shows something useful
+    if (pathItems.length === 1) {
+      selectItem(pathItems[0]);
+      if (chipHost?.chips?.[0]) chipHost.chips[0].classList.add('is-active');
+    }
+  } else if (needPicker || items.length) {
+    fileHost = mountFilePreview(scroll, autoFile, {
+      auto: Boolean(autoFile),
+      title: pathItems.length > 1
+        ? (t('detail_file_pick') || 'Nội dung (chọn mục)')
+        : (t('detail_file_content') || 'Nội dung file'),
+    });
+    chipHost = appendChipList(
+      scroll,
+      t('detail_inventory') || 'Danh sách',
+      items,
+      node.kind || 'other',
+      pathItems.length
+        ? (it) => { if (it?.path && fileHost) fileHost.load(String(it.path)); }
+        : null,
     );
   }
-
-  appendChipList(
-    scroll,
-    t('detail_inventory') || 'Danh sách',
-    items,
-    node.kind || 'other',
-    fileHost
-      ? (it) => { if (it?.path) fileHost.load(String(it.path)); }
-      : null,
-  );
 
   // Agent tool lists
   const cur = Array.isArray(node.currentTools) ? node.currentTools : [];

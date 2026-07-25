@@ -910,6 +910,14 @@ html:not([data-theme="light"]) .net-filters button.active{
 .net-detail-inv-list .ctx-chip.is-file:hover{
   background:var(--bg-selected);border-color:var(--border-strong);
 }
+.net-detail-inv-list .ctx-chip.is-file.is-active{
+  border-color:var(--primary);
+  background:color-mix(in srgb,var(--primary) 18%,var(--bg-tertiary));
+  color:var(--text-primary);
+  box-shadow:0 0 0 1px color-mix(in srgb,var(--primary) 35%,transparent);
+}
+.net-detail-skill-pick{margin-top:12px}
+.net-detail-skill-dl{margin-bottom:8px!important}
 .net-detail-file{margin-top:14px}
 .net-detail-file-meta{
   font-size:11px;color:var(--text-tertiary);margin:4px 0 8px;
