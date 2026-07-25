@@ -36,8 +36,8 @@ function isStaticAllowed(name) {
 }
 
 
-// Domain layer (pure)
-export {
+// Domain layer (pure) — import for local use + re-export for tests
+import {
   ACTIVE_PHASES,
   MAX_ACTIVITY_AGE_MS,
   isRunning,
@@ -48,6 +48,23 @@ export {
   buildWorkflows,
   buildSummary,
 } from './server/domain.js';
+
+export {
+  ACTIVE_PHASES,
+  MAX_ACTIVITY_AGE_MS,
+  isRunning,
+  cleanConnectionsForNet,
+  toWorkflow,
+  buildToolTimeline,
+  buildNetwork,
+  buildWorkflows,
+  buildSummary,
+};
+
+/** @type {{ at: number, data: any, error: any, inflight: Promise<any>|null }} */
+let cache = { at: 0, data: null, error: null, inflight: null };
+/** @type {{ at: number, data: any, error: any, inflight: Promise<any>|null }} */
+let contextCache = { at: 0, data: null, error: null, inflight: null };
 
 export function clearSnapshotCache() {
   cache = { at: 0, data: null, error: null, inflight: null };
