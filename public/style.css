@@ -180,9 +180,20 @@ body{
 }
 
 /* Spider network */
-.net-shell{padding:8px;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.net-shell{padding:8px;overflow:hidden;display:flex;align-items:center;justify-content:center;position:relative}
 .net-svg{width:100%;height:100%;min-height:0;max-height:100%;display:block}
-.net-hub{fill:var(--primary);opacity:.35}
+/* subtle column guides for scientific layout */
+.net-shell::before{
+  content:'';position:absolute;inset:12px 8% 28px;pointer-events:none;opacity:.06;
+  background:
+    linear-gradient(90deg,var(--primary) 0 1px,transparent 1px) 14% 0/1px 100% no-repeat,
+    linear-gradient(90deg,var(--info) 0 1px,transparent 1px) 36% 0/1px 100% no-repeat,
+    linear-gradient(90deg,var(--warning) 0 1px,transparent 1px) 56% 0/1px 100% no-repeat,
+    linear-gradient(90deg,var(--success) 0 1px,transparent 1px) 80% 0/1px 100% no-repeat;
+  z-index:0;
+}
+.net-svg{position:relative;z-index:1}
+.net-hub{fill:var(--primary);opacity:0;pointer-events:none}
 .net-empty{fill:var(--text-secondary);font-size:15px;font-weight:500}
 /* inactive link */
 .net-edge{
