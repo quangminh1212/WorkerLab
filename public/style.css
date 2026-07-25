@@ -528,23 +528,36 @@ html:not([data-theme="light"]) .net-filters button.active{
 .net-shell{position:relative}
 .net-detail{
   position:absolute;left:12px;bottom:12px;z-index:8;
-  width:min(300px,calc(100% - 24px));max-height:min(240px,40%);
-  overflow:auto;padding:12px 14px;border-radius:12px;
+  /* Wide horizontal card — less wrap on title / session / links */
+  width:min(560px,calc(100% - 24px));
+  max-width:calc(100% - 24px);
+  max-height:min(280px,42%);
+  overflow:auto;padding:14px 18px;border-radius:12px;
   background:color-mix(in srgb,var(--bg-elevated) 96%,transparent);
   border:1px solid var(--border-strong);box-shadow:var(--shadow);
   backdrop-filter:blur(12px);
   pointer-events:auto;
 }
-.net-detail-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
-.net-detail-head strong{font-size:13px;color:var(--text-primary)}
+.net-detail-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.net-detail-head strong{font-size:14px;color:var(--text-primary)}
 .net-detail-close{
   border:0;background:var(--bg-tertiary);color:var(--text-secondary);
   width:28px;height:28px;border-radius:8px;cursor:pointer;font-size:18px;line-height:1;
+  flex-shrink:0;
 }
 .net-detail-close:hover{background:var(--bg-selected);color:var(--text-primary)}
-.net-detail-body{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;margin:0 0 10px;font-size:12px}
-.net-detail-body dt{color:var(--text-tertiary);font-weight:600}
-.net-detail-body dd{margin:0;color:var(--text-primary);word-break:break-word}
+/* Label | value pairs in a readable wide grid */
+.net-detail-body{
+  display:grid;
+  grid-template-columns:minmax(88px,auto) minmax(0,1fr);
+  gap:6px 16px;margin:0 0 12px;font-size:12.5px;
+  align-items:start;
+}
+.net-detail-body dt{color:var(--text-tertiary);font-weight:600;white-space:nowrap}
+.net-detail-body dd{
+  margin:0;color:var(--text-primary);
+  word-break:break-word;overflow-wrap:anywhere;line-height:1.45;
+}
 .net-detail-links{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .net-detail-links-h{width:100%;font-size:11px;font-weight:700;color:var(--text-secondary);letter-spacing:.04em;text-transform:uppercase}
 .net-link-chip{
@@ -915,7 +928,7 @@ article,.stat,.flow-row,.tool-node{animation:none}
   .lg-badge{width:20px;height:20px}
   .net-detail{
     left:8px;right:8px;bottom:8px;width:auto;
-    max-width:none;max-height:min(260px,42%);
+    max-width:none;max-height:min(280px,44%);
   }
   .net-shell{padding:6px}
 }
