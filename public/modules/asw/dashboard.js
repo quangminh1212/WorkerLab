@@ -599,46 +599,37 @@ function layoutNetwork(network, availW) {
 
   const placed = new Map();
   // Height grows with content; width already set from shell
-  // Tighter vertical packing — less empty air between agents
   const padT = 28;
-  const restGap = 24;
-  // Soft floor — expands after placement based on max Y
-  let padB = Math.max(420, 72 + agents.length * 88);
+  // Soft floor — grows with satellites later
+  let padB = padT + 200;
   const liveAgents = agents.filter((a) => agentScore(a) < 2);
   const idleAgents = agents.filter((a) => agentScore(a) === 2);
 
-  const placeStack = (list, y0, y1) => {
+  /**
+   * Compact agent stack (fixed gap) — never stretch to fill the band.
+   * Final vertical centering happens after all satellites are placed.
+   */
+  const placeStack = (list, y0) => {
     if (!list.length) return;
+    const minGap = 100;
     if (list.length === 1) {
-      placed.set(list[0].id, { ...list[0], x: COL.agent, y: (y0 + y1) / 2 });
+      placed.set(list[0].id, { ...list[0], x: COL.agent, y: y0 });
       return;
     }
-    // Agent + 2-line labels under disc
-    const minGap = 96;
-    const natural = (y1 - y0) / (list.length - 1);
-    const gap = Math.max(minGap, natural);
-    const totalH = gap * (list.length - 1);
-    let start = (y0 + y1) / 2 - totalH / 2;
-    if (start < y0) start = y0;
     list.forEach((node, i) => {
-      placed.set(node.id, { ...node, x: COL.agent, y: start + i * gap });
+      placed.set(node.id, { ...node, x: COL.agent, y: y0 + i * minGap });
     });
-    const lastY = start + totalH;
+    const lastY = y0 + minGap * (list.length - 1);
     if (lastY > padB) padB = lastY;
   };
 
-  // Few agents: one even column (avoids huge empty band between live & idle).
-  // Many idle: split live (top) / idle (bottom compact).
-  if (agents.length <= 5 || idleAgents.length <= 2) {
-    placeStack(agents, padT + 10, padB - 10);
-  } else if (liveAgents.length && idleAgents.length) {
-    const split = padT + (padB - padT) * 0.62;
-    placeStack(liveAgents, padT + 8, split - restGap);
-    placeStack(idleAgents, split + restGap, padB - 8);
-  } else if (liveAgents.length) {
-    placeStack(liveAgents, padT + 10, padB - 10);
+  // Live agents first (top of compact block), then idle — block later centered as a whole
+  if (liveAgents.length && idleAgents.length && agents.length > 5) {
+    placeStack(liveAgents, padT + 20);
+    const liveLast = placed.get(liveAgents[liveAgents.length - 1].id)?.y ?? padT;
+    placeStack(idleAgents, liveLast + 120);
   } else {
-    placeStack(idleAgents, padT + 16, padB - 16);
+    placeStack(agents, padT + 20);
   }
 
   const byOwner = new Map(agents.map((a) => [a.id, []]));
@@ -776,8 +767,45 @@ function layoutNetwork(network, availW) {
     if (p.y > padB) padB = p.y;
   }
 
-  // Extra bottom room for agent captions / last side-label
-  const MAP_H = Math.max(360, Math.ceil(padB + 56));
+  // --- Vertical center: put agent column (and whole graph) in the middle of the canvas ---
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const p of placed.values()) {
+    minY = Math.min(minY, p.y);
+    maxY = Math.max(maxY, p.y);
+  }
+  if (!Number.isFinite(minY)) {
+    minY = padT;
+    maxY = padT;
+  }
+  const contentH = Math.max(0, maxY - minY);
+  // Prefer primary (first scored = live) agent at the vertical center of content block
+  const primary = placed.get(agents[0]?.id);
+  const contentMid = minY + contentH / 2;
+  // If primary is near top of content (spine + MCP fan), re-anchor so primary sits on contentMid
+  // by shifting the whole graph — keeps relative satellite layout
+  let focusY = primary?.y ?? contentMid;
+  // Target: focus agent at geometric center of map
+  const marginY = 64;
+  const MAP_H = Math.max(400, Math.ceil(contentH + marginY * 2));
+  const targetFocusY = MAP_H / 2;
+  const shiftY = targetFocusY - focusY;
+  for (const p of placed.values()) {
+    p.y += shiftY;
+  }
+  // Ensure nothing above pad after shift
+  let minY2 = Infinity;
+  let maxY2 = -Infinity;
+  for (const p of placed.values()) {
+    minY2 = Math.min(minY2, p.y);
+    maxY2 = Math.max(maxY2, p.y);
+  }
+  if (minY2 < padT) {
+    const fix = padT - minY2;
+    for (const p of placed.values()) p.y += fix;
+    maxY2 += fix;
+  }
+  const mapHFinal = Math.max(MAP_H, Math.ceil(maxY2 + marginY));
 
   const live = new Set(nodes.map((n) => n.id));
   for (const id of [...netPos.keys()]) {
@@ -789,7 +817,7 @@ function layoutNetwork(network, availW) {
     edges,
     map: placed,
     cols: COL,
-    mapH: MAP_H,
+    mapH: mapHFinal,
     mapW: MAP_W,
     colStep: step,
     hasIdleBand: liveAgents.length > 0 && idleAgents.length > 0,
@@ -871,7 +899,7 @@ function renderNetwork(network) {
   const focusKey = `${soloId || ''}|${netFocusId || ''}`;
   // Layout width = scroll viewport; zoom only scales CSS width (scroll when >100%)
   const shellW = netShellWidth();
-  const sig = `layout-v23-clean|${shellW}|${netZoom}|${filterMode}|${focusKey}|${networkSignature(view)}`;
+  const sig = `layout-v24-agent-mid|${shellW}|${netZoom}|${filterMode}|${focusKey}|${networkSignature(view)}`;
   // force rebuild if legacy giant nested <svg> icons still present
   const hasLegacyGiant = Boolean(netSvg.querySelector('g.node-icon-g > svg'));
   if (sig === fpNet && !hasLegacyGiant && netSvg.querySelector('g.node-icon-g .node-icon-stroke') && netSvg.querySelector('path.net-edge, line.net-edge')) return;
