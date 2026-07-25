@@ -283,6 +283,7 @@ body{
 .net-col-band.band-workspace{fill:color-mix(in srgb,var(--warning) 7%,transparent)}
 .net-col-band.band-process{fill:color-mix(in srgb,var(--success) 7%,transparent)}
 .net-col-band.band-tool{fill:color-mix(in srgb,var(--accent) 6%,transparent)}
+.net-col-band.band-mcp{fill:color-mix(in srgb,var(--tool-mcp) 8%,transparent)}
 .net-col-label{
   fill:var(--text-tertiary);font-size:10px;font-weight:700;letter-spacing:.08em;
   font-family:inherit;opacity:.9;
@@ -292,6 +293,7 @@ body{
 .net-col-label.lab-workspace{fill:var(--warning)}
 .net-col-label.lab-process{fill:var(--success)}
 .net-col-label.lab-tool{fill:var(--accent)}
+.net-col-label.lab-mcp{fill:var(--tool-mcp)}
 .net-hub{display:none}
 .net-empty{fill:var(--text-secondary);font-size:15px;font-weight:500}
 .net-edge{
@@ -340,7 +342,10 @@ body{
 .net-node.kind-file .node-disc,
 .net-node.kind-terminal .node-disc,
 .net-node.kind-web .node-disc,
-.net-node.kind-mcp .node-disc,
+.net-node.kind-mcp .node-disc{fill:color-mix(in srgb,var(--tool-mcp) 16%,var(--bg-secondary));stroke:var(--tool-mcp)}
+.net-node.kind-skill .node-disc{fill:color-mix(in srgb,var(--primary) 14%,var(--bg-secondary));stroke:var(--primary)}
+.net-node.kind-plugin .node-disc{fill:color-mix(in srgb,var(--info) 14%,var(--bg-secondary));stroke:var(--info)}
+.net-node.kind-rule .node-disc{fill:color-mix(in srgb,var(--warning) 14%,var(--bg-secondary));stroke:var(--warning)}
 .net-node.kind-browser .node-disc{fill:color-mix(in srgb,var(--accent) 14%,var(--bg-secondary));stroke:var(--accent)}
 .net-node.hot.kind-agent .node-disc{
   filter:drop-shadow(0 0 8px color-mix(in srgb,var(--primary) 45%,transparent));
@@ -370,7 +375,10 @@ body{
 .net-node.kind-terminal .node-icon-g{color:var(--tool-terminal)}
 .net-node.kind-file .node-icon-g{color:var(--tool-file)}
 .net-node.kind-web .node-icon-g{color:var(--tool-web)}
-.net-node.kind-mcp .node-icon-g{color:var(--tool-mcp)}
+.net-node.kind-mcp .node-icon-g,.lg.kind-mcp,.lg-badge.kind-mcp{color:var(--tool-mcp)}
+.net-node.kind-skill .node-icon-g,.lg.kind-skill,.lg-badge.kind-skill{color:var(--primary)}
+.net-node.kind-plugin .node-icon-g{color:var(--info)}
+.net-node.kind-rule .node-icon-g{color:var(--warning)}
 .net-node.kind-browser .node-icon-g{color:var(--tool-browser)}
 .net-node.kind-tool .node-icon-g,.net-node.kind-other .node-icon-g,
 .lg.kind-tool,.lg-badge.kind-tool{color:var(--accent)}

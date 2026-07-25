@@ -182,6 +182,9 @@ function filterNetwork(network, mode = filterMode) {
   const edges = [...(network?.edges || [])];
   if (!nodes.length || mode === 'all') return { nodes, edges, updatedAt: network?.updatedAt };
 
+  // Inventory refs always stay on the map (MCP / skill / plugin / rule)
+  const CONFIG_KINDS = new Set(['mcp', 'skill', 'plugin', 'rule']);
+
   const agents = nodes.filter((n) => n.kind === 'agent');
   const keepAgent = (a) => {
     if (mode === 'working') {
@@ -191,13 +194,19 @@ function filterNetwork(network, mode = filterMode) {
     return Boolean(a.alive || a.processAlive);
   };
   const keepAgents = new Set(agents.filter(keepAgent).map((a) => a.id));
-  if (!keepAgents.size) return { nodes: [], edges: [], updatedAt: network?.updatedAt };
+  const configNodes = nodes.filter((n) => CONFIG_KINDS.has(n.kind));
+  // No live agents: still show inventory column alone
+  if (!keepAgents.size && !configNodes.length) {
+    return { nodes: [], edges: [], updatedAt: network?.updatedAt };
+  }
 
   const keep = new Set(keepAgents);
+  for (const n of configNodes) keep.add(n.id);
   for (const e of edges) {
     if (keepAgents.has(e.from)) keep.add(e.to);
     if (keepAgents.has(e.to)) keep.add(e.from);
   }
+  // Keep edges agent→config when agent is kept; drop orphan agent↔agent only
   return {
     nodes: nodes.filter((n) => keep.has(n.id)),
     edges: edges.filter((e) => keep.has(e.from) && keep.has(e.to)),
@@ -327,25 +336,28 @@ function layoutNetwork(network) {
   const edges = network?.edges || [];
   if (!nodes.length) return { placed: [], edges: [], map: new Map(), cols: null };
 
-  // Balanced columns across viewBox 1000 (even gutters ~180–200)
+  // 6 columns: live stack + MCP/skill/plugin/rule refs on the right
   const COL = {
-    agent: 130,
-    model: 330,
-    workspace: 530,
-    process: 730,
-    tool: 910,
+    agent: 90,
+    model: 250,
+    workspace: 410,
+    process: 570,
+    tool: 730,
+    mcp: 910,
   };
   const colX = (kind) => {
     if (kind === 'agent') return COL.agent;
     if (kind === 'model') return COL.model;
     if (kind === 'workspace') return COL.workspace;
     if (kind === 'process') return COL.process;
+    if (kind === 'mcp' || kind === 'skill' || kind === 'plugin' || kind === 'rule') return COL.mcp;
     return COL.tool;
   };
 
   const kindRank = {
     agent: 0, model: 1, workspace: 2, process: 3,
-    terminal: 4, file: 5, web: 6, mcp: 7, browser: 8, tool: 9,
+    terminal: 4, file: 5, web: 6, browser: 7, tool: 8,
+    mcp: 9, skill: 10, plugin: 11, rule: 12,
   };
 
   const owners = new Map();
@@ -409,10 +421,18 @@ function layoutNetwork(network) {
 
   const byOwner = new Map(agents.map((a) => [a.id, []]));
   const shared = [];
+  const orphanConfig = [];
   for (const n of others) {
-    const oids = owners.get(n.id) || [];
-    if (oids.length <= 1) {
-      const oid = oids[0] || liveAgents[0]?.id || agents[0]?.id;
+    const oids = (owners.get(n.id) || []).filter((id) => placed.has(id));
+    if (oids.length === 0) {
+      // Inventory (MCP/skill/…) without a kept agent — stack in MCP column
+      if (n.kind === 'mcp' || n.kind === 'skill' || n.kind === 'plugin' || n.kind === 'rule') {
+        orphanConfig.push(n);
+      } else {
+        shared.push(n);
+      }
+    } else if (oids.length === 1) {
+      const oid = oids[0];
       if (!byOwner.has(oid)) byOwner.set(oid, []);
       byOwner.get(oid).push(n);
     } else {
@@ -431,9 +451,9 @@ function layoutNetwork(network) {
     if (!agent) continue;
     const buckets = new Map();
     for (const n of list) {
-      const k = n.kind === 'model' || n.kind === 'workspace' || n.kind === 'process'
-        ? n.kind
-        : 'tool';
+      let k = 'tool';
+      if (n.kind === 'model' || n.kind === 'workspace' || n.kind === 'process') k = n.kind;
+      else if (n.kind === 'mcp' || n.kind === 'skill' || n.kind === 'plugin' || n.kind === 'rule') k = 'mcp';
       if (!buckets.has(k)) buckets.set(k, []);
       buckets.get(k).push(n);
     }
@@ -443,11 +463,32 @@ function layoutNetwork(network) {
         || String(a.label || a.id).localeCompare(String(b.label || b.id)),
       );
       items.forEach((node, i) => {
-        const x = colX(bucket === 'tool' ? (node.kind || 'tool') : bucket);
+        const x = colX(bucket === 'tool' ? (node.kind || 'tool') : bucket === 'mcp' ? (node.kind || 'mcp') : bucket);
         const y = agent.y + laneOffset(i, items.length);
         placed.set(node.id, { ...node, x, y });
       });
     }
+  }
+
+  // Orphan MCP/skill/plugin/rule: even vertical stack in MCP column
+  if (orphanConfig.length) {
+    orphanConfig.sort((a, b) =>
+      (kindRank[a.kind] ?? 9) - (kindRank[b.kind] ?? 9)
+      || String(a.label || a.id).localeCompare(String(b.label || b.id)),
+    );
+    const y0 = padT + 24;
+    const y1 = padB - 24;
+    const n = orphanConfig.length;
+    const gap = n <= 1 ? 0 : Math.max(52, (y1 - y0) / (n - 1));
+    const totalH = gap * Math.max(0, n - 1);
+    const start = n <= 1 ? (y0 + y1) / 2 : Math.max(y0, (y0 + y1) / 2 - totalH / 2);
+    orphanConfig.forEach((node, i) => {
+      placed.set(node.id, {
+        ...node,
+        x: COL.mcp,
+        y: n <= 1 ? start : start + i * gap,
+      });
+    });
   }
 
   shared.sort((a, b) =>
@@ -570,6 +611,7 @@ function ensureNetChrome(cols) {
       { key: 'workspace', label: t('col_workspace'), x: cols.workspace },
       { key: 'process', label: t('col_process'), x: cols.process },
       { key: 'tool', label: t('col_tool'), x: cols.tool },
+      { key: 'mcp', label: t('col_mcp') || 'MCP / REF', x: cols.mcp || 910 },
     ];
   for (const b of bands) {
     chrome.append(svgEl('rect', {
@@ -615,7 +657,7 @@ function renderNetwork(network) {
   if (!netSvg) return;
   const filtered = filterNetwork(network, filterMode);
   const focusKey = netFocusId || '';
-  const sig = `layout-v12-proportion|${filterMode}|${focusKey}|${networkSignature(filtered)}`;
+  const sig = `layout-v13-mcp|${filterMode}|${focusKey}|${networkSignature(filtered)}`;
   // force rebuild if legacy giant nested <svg> icons still present
   const hasLegacyGiant = Boolean(netSvg.querySelector('g.node-icon-g > svg'));
   if (sig === fpNet && !hasLegacyGiant && netSvg.querySelector('g.node-icon-g .node-icon-stroke') && netSvg.querySelector('path.net-edge, line.net-edge')) return;

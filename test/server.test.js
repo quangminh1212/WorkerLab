@@ -8,6 +8,7 @@ import {
   buildWorkflows,
   buildSummary,
   buildNetwork,
+  enrichNetworkWithContext,
   buildToolTimeline,
 } from '../server.js';
 
@@ -155,6 +156,52 @@ test('buildNetwork spider edges agent→model/workspace/tool', () => {
   const wf = toWorkflow(agents[0]);
   assert.ok(wf.connections.length >= 3);
   assert.equal(wf.statusText, 'Đang gọi read_file');
+});
+
+test('enrichNetworkWithContext adds enabled MCP and skill aggregates', () => {
+  const agents = [
+    {
+      agent: 'grok',
+      label: 'Grok CLI',
+      alive: true,
+      phase: 'idle',
+      session_id: 's1',
+      model: 'grok-4.5',
+      cwd: 'C:\\\\Dev\\\\AgentLab',
+      pids: [1],
+      updated_at: new Date().toISOString(),
+    },
+  ];
+  const net = buildNetwork(agents);
+  const ctx = {
+    grok: {
+      label: 'Grok CLI',
+      mcp: [
+        { id: 'context7', label: 'context7', enabled: true, transport: 'http' },
+        { id: 'drawio', label: 'drawio', enabled: false },
+        { id: 'git', label: 'git', enabled: true, transport: 'stdio' },
+      ],
+      skills: [{ id: 'a' }, { id: 'b' }],
+      skillsUser: [{ id: 'a' }],
+      skillsBundled: [{ id: 'b' }],
+      plugins: [],
+      rulesGlobal: [{ id: 'AGENTS.md', label: 'AGENTS.md' }],
+      rulesProject: [],
+    },
+    hermes: { label: 'Hermes', skills: [{ id: 'h1' }] },
+    groups: [],
+  };
+  const rich = enrichNetworkWithContext(net, ctx);
+  const kinds = new Set(rich.nodes.map((n) => n.kind));
+  assert.equal(kinds.has('mcp'), true);
+  assert.equal(kinds.has('skill'), true);
+  assert.equal(kinds.has('rule'), true);
+  // only enabled MCP
+  assert.ok(rich.nodes.some((n) => n.label === 'context7'));
+  assert.ok(rich.nodes.some((n) => n.label === 'git'));
+  assert.equal(rich.nodes.some((n) => n.label === 'drawio'), false);
+  assert.ok(rich.nodes.some((n) => String(n.label).startsWith('Skills')));
+  assert.ok(rich.edges.some((e) => e.kind === 'mcp'));
 });
 
 test('buildToolTimeline sorts newest first with timestamps', () => {

@@ -73,6 +73,19 @@ export const UI_ICONS = {
     { tag: 'path', d: 'M9 18h6' },
     { tag: 'path', d: 'M10 22h4' },
   ],
+  plugin: [
+    { tag: 'path', d: 'M12 22v-5' },
+    { tag: 'path', d: 'M9 8V2' },
+    { tag: 'path', d: 'M15 8V2' },
+    { tag: 'path', d: 'M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z' },
+  ],
+  rule: [
+    { tag: 'path', d: 'M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z' },
+    { tag: 'path', d: 'M14 2v4a2 2 0 0 0 2 2h4' },
+    { tag: 'path', d: 'M10 9H8' },
+    { tag: 'path', d: 'M16 13H8' },
+    { tag: 'path', d: 'M16 17H8' },
+  ],
   other: [
     { tag: 'circle', cx: 12, cy: 12, r: 1 },
     { tag: 'circle', cx: 19, cy: 12, r: 1 },
@@ -106,12 +119,19 @@ export const NET_LEGEND_ITEMS = () => [
   { kind: 'workspace', label: t('legend_workspace') },
   { kind: 'tool', label: t('legend_tool') },
   { kind: 'process', label: t('legend_process') },
+  { kind: 'mcp', label: t('legend_mcp') || 'MCP' },
+  { kind: 'skill', label: t('legend_skill') || 'Skill' },
+  { kind: 'plugin', label: t('legend_plugin') || 'Plugin' },
+  { kind: 'rule', label: t('legend_rule') || 'Rule' },
 ];
 
 
 
 export function netIconKey(node) {
   const kind = node.kind || 'tool';
+  if (kind === 'plugin') return 'plugin';
+  if (kind === 'rule') return 'rule';
+  if (kind === 'skill') return 'skill';
   if (UI_ICONS[kind]) return kind;
   const meta = toolMeta(node.label || kind);
   return meta.iconKey || 'tool';

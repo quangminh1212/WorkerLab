@@ -45,6 +45,7 @@ import {
   toWorkflow,
   buildToolTimeline,
   buildNetwork,
+  enrichNetworkWithContext,
   buildWorkflows,
   buildSummary,
 } from './server/domain.js';
@@ -57,6 +58,7 @@ export {
   toWorkflow,
   buildToolTimeline,
   buildNetwork,
+  enrichNetworkWithContext,
   buildWorkflows,
   buildSummary,
 };
@@ -238,13 +240,21 @@ export async function handleRequest(req, res) {
     }
 
     if (req.method === 'GET' && path === '/api/summary') {
-      const agents = await getSnapshots({ force: url.searchParams.get('fresh') === '1' });
+      const force = url.searchParams.get('fresh') === '1';
+      const agents = await getSnapshots({ force });
       const workflows = buildWorkflows(agents);
       const includeIdle = url.searchParams.get('all') === '1';
+      let network = buildNetwork(agents, { includeIdle });
+      try {
+        const ctx = await getContext({ force });
+        network = enrichNetworkWithContext(network, ctx);
+      } catch {
+        /* context optional — keep live network */
+      }
       return sendJson(res, 200, {
         summary: buildSummary(agents, workflows),
         workflows,
-        network: buildNetwork(agents, { includeIdle }),
+        network,
         timeline: buildToolTimeline(agents, 80),
       });
     }
@@ -261,9 +271,17 @@ export async function handleRequest(req, res) {
     }
 
     if (req.method === 'GET' && path === '/api/network') {
-      const agents = await getSnapshots({ force: url.searchParams.get('fresh') === '1' });
+      const force = url.searchParams.get('fresh') === '1';
+      const agents = await getSnapshots({ force });
       const includeIdle = url.searchParams.get('all') === '1';
-      return sendJson(res, 200, buildNetwork(agents, { includeIdle }));
+      let network = buildNetwork(agents, { includeIdle });
+      try {
+        const ctx = await getContext({ force });
+        network = enrichNetworkWithContext(network, ctx);
+      } catch {
+        /* optional */
+      }
+      return sendJson(res, 200, network);
     }
 
     if (req.method !== 'GET' && req.method !== 'HEAD') {

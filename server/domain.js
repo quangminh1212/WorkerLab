@@ -247,6 +247,159 @@ export function buildNetwork(agents, { includeIdle = false, clean = true } = {})
 }
 
 /**
+ * Attach CLI references (MCP / skills / plugins / rules) onto the network map.
+ * Keeps map readable: only enabled MCP + compact aggregate nodes for skills/plugins/rules.
+ * @param {{ nodes: object[], edges: object[] }} network
+ * @param {object|null} context from workerlab context --json
+ */
+export function enrichNetworkWithContext(network, context) {
+  if (!network || !context) return network;
+  const nodes = new Map((network.nodes || []).map((n) => [n.id, { ...n }]));
+  const edges = [...(network.edges || [])];
+  const edgeKey = (f, t) => `${f}=>${t}`;
+  const edgeSet = new Set(edges.map((e) => edgeKey(e.from, e.to)));
+
+  const pickAnchor = (agentId) => {
+    const list = [...nodes.values()].filter(
+      (n) => n.kind === 'agent' && String(n.agentId || '').toLowerCase() === agentId,
+    );
+    if (!list.length) return null;
+    return list.find((n) => n.alive || ACTIVE_PHASES.has(n.phase)) || list[0];
+  };
+
+  const ensureAgentHome = (agentId, label) => {
+    let a = pickAnchor(agentId);
+    if (a) return a;
+    const id = `agent:${agentId}:home`;
+    a = {
+      id,
+      kind: 'agent',
+      agentId,
+      label,
+      phase: 'idle',
+      alive: false,
+      processAlive: false,
+      title: 'config',
+    };
+    nodes.set(id, a);
+    return a;
+  };
+
+  const link = (fromId, toId, kind, active = false) => {
+    const k = edgeKey(fromId, toId);
+    if (edgeSet.has(k)) return;
+    edgeSet.add(k);
+    edges.push({ from: fromId, to: toId, active: Boolean(active), kind });
+  };
+
+  const addNode = (id, kind, label, extra = {}) => {
+    if (!nodes.has(id)) {
+      nodes.set(id, {
+        id,
+        kind,
+        label,
+        active: Boolean(extra.active),
+        detail: extra.detail || null,
+        ...extra,
+      });
+    } else if (extra.active) {
+      nodes.get(id).active = true;
+    }
+    return nodes.get(id);
+  };
+
+  // --- Grok: enabled MCP (individual) + skill/plugin/rule aggregates ---
+  const grok = context.grok || {};
+  const grokAnchor = ensureAgentHome('grok', grok.label || 'Grok CLI');
+  const mcpOn = (grok.mcp || []).filter((m) => m && m.enabled);
+  const mcpCap = 8;
+  mcpOn.slice(0, mcpCap).forEach((m) => {
+    const id = `mcp:${m.id}`;
+    addNode(id, 'mcp', m.label || m.id, {
+      active: true,
+      detail: [m.transport, m.detail].filter(Boolean).join(' · '),
+    });
+    link(grokAnchor.id, id, 'mcp', true);
+  });
+  if (mcpOn.length > mcpCap) {
+    const id = 'mcp:__more__';
+    addNode(id, 'mcp', `MCP +${mcpOn.length - mcpCap}`, {
+      active: true,
+      detail: 'more enabled MCP servers',
+    });
+    link(grokAnchor.id, id, 'mcp', true);
+  }
+
+  const cleanPluginName = (p) => {
+    const raw = String(p.label || p.id || '').trim();
+    // Hermes manifest lines: "enabled  user  1.0.0  name" → last token
+    const parts = raw.split(/\s+/).filter(Boolean);
+    const last = parts[parts.length - 1] || raw;
+    return last.length > 18 ? `${last.slice(0, 17)}…` : last;
+  };
+
+  const skills = grok.skills || [];
+  if (skills.length) {
+    const id = 'skill:grok';
+    addNode(id, 'skill', `Skills x${skills.length}`, {
+      detail: `user ${(grok.skillsUser || []).length} / bundled ${(grok.skillsBundled || []).length}`,
+      active: false,
+    });
+    link(grokAnchor.id, id, 'skill', false);
+  }
+
+  const pluginsG = grok.plugins || [];
+  const pluginGroup = (context.groups || []).find((g) => g.kind === 'plugin');
+  const pluginsAll = pluginGroup?.items || pluginsG;
+  if (pluginsAll.length) {
+    const hermesAnchor = pickAnchor('hermes');
+    if (pluginsAll.length <= 6) {
+      for (const p of pluginsAll) {
+        const name = cleanPluginName(p);
+        const id = `plugin:${name}`;
+        addNode(id, 'plugin', name, {
+          detail: p.source || p.label || 'plugin',
+          active: false,
+        });
+        link((hermesAnchor || grokAnchor).id, id, 'plugin', false);
+      }
+    } else {
+      const id = 'plugin:all';
+      addNode(id, 'plugin', `Plugins x${pluginsAll.length}`, { detail: 'Grok + Hermes' });
+      link(grokAnchor.id, id, 'plugin', false);
+      if (hermesAnchor) link(hermesAnchor.id, id, 'plugin', false);
+    }
+  }
+
+  const rules = [...(grok.rulesGlobal || []), ...(grok.rulesProject || [])];
+  if (rules.length) {
+    const id = 'rule:all';
+    addNode(id, 'rule', `Rules x${rules.length}`, {
+      detail: rules.map((r) => r.label).slice(0, 6).join(', '),
+    });
+    link(grokAnchor.id, id, 'rule', false);
+  }
+
+  // --- Hermes skills aggregate ---
+  const hermes = context.hermes || {};
+  const hermesSkills = hermes.skills || [];
+  if (hermesSkills.length) {
+    const hermesAnchor = ensureAgentHome('hermes', hermes.label || 'Hermes');
+    const id = 'skill:hermes';
+    addNode(id, 'skill', `Skills x${hermesSkills.length}`, {
+      detail: 'Hermes + custom',
+    });
+    link(hermesAnchor.id, id, 'skill', false);
+  }
+
+  return {
+    nodes: [...nodes.values()],
+    edges,
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+/**
  * @param {object[]} agents
  * @param {number} [now]
  */
