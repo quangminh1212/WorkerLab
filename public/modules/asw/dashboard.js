@@ -351,14 +351,16 @@ function setNetFocus(id) {
   if (lastNetwork) renderNetwork(lastNetwork);
 }
 
-/** Smooth cubic edge path between two points (horizontal flow left→right). */
+/** Orthogonal edge: straight segments at right angles (Manhattan / elbow). */
 function edgePath(x1, y1, x2, y2) {
-  const dx = Math.abs(x2 - x1);
-  const c = Math.max(36, Math.min(120, dx * 0.42));
-  const midY = (y1 + y2) / 2;
-  // slight vertical bias keeps parallel edges from stacking
-  const bias = Math.sign(y2 - y1 || 1) * Math.min(18, Math.abs(y2 - y1) * 0.08);
-  return `M ${x1.toFixed(1)} ${y1.toFixed(1)} C ${(x1 + c).toFixed(1)} ${(y1 + bias).toFixed(1)}, ${(x2 - c).toFixed(1)} ${(y2 - bias).toFixed(1)}, ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+  const f = (n) => n.toFixed(1);
+  // Same row or column → single straight segment
+  if (Math.abs(y1 - y2) < 0.5 || Math.abs(x1 - x2) < 0.5) {
+    return `M ${f(x1)} ${f(y1)} L ${f(x2)} ${f(y2)}`;
+  }
+  // Horizontal → vertical → horizontal (column layout left → right)
+  const midX = (x1 + x2) / 2;
+  return `M ${f(x1)} ${f(y1)} L ${f(midX)} ${f(y1)} L ${f(midX)} ${f(y2)} L ${f(x2)} ${f(y2)}`;
 }
 
 /**
@@ -717,7 +719,7 @@ function renderNetwork(network) {
   const soloId = resolveSoloAgentId(filtered, netFocusId);
   const view = soloAgentView(filtered, soloId) || filtered;
   const focusKey = `${soloId || ''}|${netFocusId || ''}`;
-  const sig = `layout-v14-solo|${filterMode}|${focusKey}|${networkSignature(view)}`;
+  const sig = `layout-v15-ortho|${filterMode}|${focusKey}|${networkSignature(view)}`;
   // force rebuild if legacy giant nested <svg> icons still present
   const hasLegacyGiant = Boolean(netSvg.querySelector('g.node-icon-g > svg'));
   if (sig === fpNet && !hasLegacyGiant && netSvg.querySelector('g.node-icon-g .node-icon-stroke') && netSvg.querySelector('path.net-edge, line.net-edge')) return;
