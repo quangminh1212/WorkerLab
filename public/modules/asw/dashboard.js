@@ -300,7 +300,7 @@ function renderNetDetail(node, network) {
 
   const head = el('div', 'net-detail-head');
   head.append(el('strong', '', kind));
-  const close = el('button', 'net-detail-close', '├ù');
+  const close = el('button', 'net-detail-close', '×');
   close.type = 'button';
   close.title = t('detail_clear');
   close.addEventListener('click', (ev) => {
