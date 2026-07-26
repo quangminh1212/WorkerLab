@@ -1,11 +1,28 @@
 {
   "name": "workerlab-dashboard",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "private": true,
   "description": "Local dashboard for coding-agent activity and workflows",
   "type": "module",
+  "bin": {
+    "workerlab-dash": "./bin/workerlab-dash.mjs"
+  },
+  "files": [
+    "bin",
+    "public",
+    "server",
+    "server.js",
+    "workerlab",
+    "pyproject.toml",
+    "run.bat"
+  ],
   "scripts": {
     "start": "node server.js",
+    "start:headless": "node bin/workerlab-dash.mjs start --headless",
+    "stop": "node bin/workerlab-dash.mjs stop",
+    "status": "node bin/workerlab-dash.mjs status",
+    "install:local": "node bin/workerlab-dash.mjs install",
+    "uninstall:local": "node bin/workerlab-dash.mjs uninstall",
     "dev": "node --watch server.js",
     "test": "node --test test/**/*.js",
     "test:e2e": "node scripts/full_e2e_test.mjs",
