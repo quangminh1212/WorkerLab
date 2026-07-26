@@ -2035,10 +2035,106 @@ function renderHistory(timeline) {
   historyEl.replaceChildren(head, ...body);
 }
 
+/** Map context group kind → network detail kind for sidebar panel. */
+function contextGroupKind(groupKind) {
+  const k = String(groupKind || '');
+  if (k === 'mcp') return 'mcp';
+  if (k === 'skill' || k === 'skill-hermes') return 'skill';
+  if (k === 'rule') return 'rule';
+  if (k === 'plugin') return 'plugin';
+  if (k === 'workflow') return 'tool';
+  if (k === 'subagent') return 'agent';
+  if (k === 'project') return 'workspace';
+  return 'tool';
+}
+
+/** Build detail node from a context chip (+ group meta). */
+function contextItemToNode(it, group) {
+  const kind = contextGroupKind(group?.kind);
+  const label = it.label || it.id || '—';
+  const path = it.path || null;
+  const detail = [it.transport, it.detail, it.command, path, it.projectName]
+    .filter(Boolean)
+    .join(' · ') || null;
+  const en = it.enabled;
+  return {
+    id: `ctx:${group?.kind || 'item'}:${it.id || label}`,
+    kind,
+    label,
+    detail,
+    filePath: path,
+    transport: it.transport || null,
+    enabled: en,
+    active: it.active === true || en === true,
+    ownerLabel: group?.title || group?.kind || null,
+    ownerAgent: group?.kind === 'skill-hermes' ? 'hermes' : (group?.kind === 'skill' ? 'grok' : null),
+    status: en === true ? (t('ctx_on') || 'Bật') : en === false ? (t('ctx_off') || 'Tắt') : null,
+    title: group?.hint || null,
+    scope: it.scope || null,
+    source: it.source || null,
+    items: path || it.hasSkillMd != null
+      ? [{
+        id: it.id || label,
+        label,
+        path,
+        scope: it.scope || null,
+        hasSkillMd: it.hasSkillMd,
+        source: it.source || null,
+      }]
+      : null,
+    count: path ? 1 : null,
+  };
+}
+
+/** Find matching map node for highlight when opening context detail. */
+function findNetworkNodeForContextItem(it, group) {
+  const nodes = lastNetwork?.nodes || [];
+  if (!nodes.length || !it) return null;
+  const id = String(it.id || '');
+  const label = String(it.label || it.id || '');
+  const kind = contextGroupKind(group?.kind);
+  // Prefer exact ids used by domain network builder
+  const prefer = [
+    kind === 'mcp' ? `mcp:${id}` : null,
+    kind === 'rule' ? `rule:${label}` : null,
+    kind === 'rule' ? `rule:${id}` : null,
+    kind === 'plugin' ? `plugin:${label}` : null,
+    kind === 'skill' ? `skill:${id}` : null,
+  ].filter(Boolean);
+  for (const pid of prefer) {
+    const hit = nodes.find((n) => n.id === pid);
+    if (hit) return hit;
+  }
+  return nodes.find((n) => (
+    n.kind === kind
+    && (n.label === label || n.id.endsWith(`:${id}`) || n.id.includes(id))
+  )) || null;
+}
+
+/** Click context chip → sidebar DETAILS (and map focus if linked). */
+function openContextItemDetail(it, group) {
+  if (!it || it.muted) return;
+  const mapNode = findNetworkNodeForContextItem(it, group);
+  if (mapNode) {
+    setNetFocus(mapNode.id);
+    // Ensure sidebar shows even if already focused same node
+    if (netFocusId === mapNode.id) {
+      renderNetDetail(
+        enrichNodeFromContext(enrichNodeFromAgents(mapNode)),
+        lastNetwork,
+      );
+    }
+    return;
+  }
+  // No map node — still open full detail in sidebar
+  netFocusId = null;
+  renderNetDetail(contextItemToNode(it, group), lastNetwork);
+}
+
 function renderContext(ctx) {
   if (!contextEl) return;
   const groups = ctx?.groups || [];
-  const sig = stableJson(groups.map((g) => [g.kind, g.count, g.enabled, (g.items || []).map((i) => [i.id, i.enabled, i.label])]));
+  const sig = stableJson(groups.map((g) => [g.kind, g.count, g.enabled, (g.items || []).map((i) => [i.id, i.enabled, i.label, i.path])]));
   if (sig === fpContext && contextEl.children.length) {
     if (contextMeta && ctx?.summary) {
       const s = ctx.summary;
@@ -2082,7 +2178,8 @@ function renderContext(ctx) {
       body.append(el('span', 'ctx-chip muted', t('ctx_empty_chip')));
     } else {
       for (const it of items) {
-        const chip = el('span', 'ctx-chip');
+        const chip = el('button', 'ctx-chip is-clickable', '');
+        chip.type = 'button';
         if (it.enabled === true || it.active === true) chip.classList.add('on');
         if (it.enabled === false) chip.classList.add('off');
         if (it.scope) chip.classList.add(`scope-${it.scope}`);
@@ -2095,8 +2192,14 @@ function renderContext(ctx) {
           it.projectName,
           it.detail,
           it.path,
+          t('ctx_click_detail') || 'Click để xem chi tiết',
         ].filter(Boolean);
         chip.title = bits.join(' · ');
+        chip.addEventListener('click', (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          openContextItemDetail(it, g);
+        });
         body.append(chip);
       }
     }

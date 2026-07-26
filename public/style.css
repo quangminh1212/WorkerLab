@@ -1497,6 +1497,19 @@ article footer .badge{padding:3px 8px;border-radius:6px;font-weight:700;letter-s
   font:12px inherit;font-weight:500;padding:4px 9px;border-radius:999px;
   border:1px solid var(--border-default);background:var(--bg-secondary);color:var(--text-primary);
   max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  display:inline-flex;align-items:center;line-height:1.25;
+}
+button.ctx-chip.is-clickable{
+  cursor:pointer;
+  transition:background .12s,border-color .12s,box-shadow .12s,color .12s;
+}
+button.ctx-chip.is-clickable:hover{
+  background:var(--bg-selected);
+  border-color:var(--border-strong);
+  box-shadow:0 0 0 1px color-mix(in srgb,var(--primary) 28%,transparent);
+}
+button.ctx-chip.is-clickable:focus-visible{
+  outline:1px solid var(--primary);outline-offset:1px;
 }
 .ctx-chip.on{
   border-color:color-mix(in srgb,var(--success) 45%,var(--border-default));

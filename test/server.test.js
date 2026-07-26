@@ -77,7 +77,7 @@ test('dashboard assets exist and wire API routes', async () => {
   assert.match(dash, /renderContext|lastContext/);
   assert.match(dash, /setTab|workerlab-tab|fpNet|refreshBusy/);
   assert.match(dash, /\.\.\/bsw\/|\.\.\/services\//);
-  assert.match(dash, /api\/local-file|mountFilePreview|filePathForNode|mountSkillPick|enrichSkillInventory/);
+  assert.match(dash, /api\/local-file|mountFilePreview|filePathForNode|mountSkillPick|enrichSkillInventory|openContextItemDetail/);
   assert.match(css, /data-theme="light"/);
   assert.match(css, /net-edge/);
   assert.match(css, /\.history-row|history-section|\.history\b/);
