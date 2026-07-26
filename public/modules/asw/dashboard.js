@@ -402,13 +402,15 @@ function sidebarDetailEmptyEl() {
 function setSidebarDetailOpen(open) {
   const empty = sidebarDetailEmptyEl();
   const panel = document.getElementById('sidebarDetailPanel');
+  const explorer = document.getElementById('sidebarExplorer');
   const side = document.getElementById('sidebar');
-  // When detail is on: show panel above EXPLORER; when off: hide whole panel
+  // When detail is on: show DETAILS only (hide EXPLORER entirely)
   if (panel) {
     panel.hidden = !open;
     panel.classList.toggle('has-detail', Boolean(open));
   }
-  if (empty) empty.hidden = true; // only used as fallback, not shown empty state on top
+  if (explorer) explorer.hidden = Boolean(open);
+  if (empty) empty.hidden = true;
   if (side) side.classList.toggle('detail-open', Boolean(open));
   if (netDetail) netDetail.hidden = !open;
 }

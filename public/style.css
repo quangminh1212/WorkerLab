@@ -524,33 +524,29 @@ html[data-theme="light"] .sidebar .has-tip[data-tip]::after{
   color:color-mix(in srgb,var(--sidebar-fg) 55%,transparent);
   padding:6px 4px 6px;
 }
-/* Explorer block (filters / layout / metrics) — below DETAILS when open */
+/* Explorer block (filters / layout / metrics) */
 .sidebar-explorer{
   flex:1 1 auto;min-height:0;min-width:0;
   display:flex;flex-direction:column;
   overflow:auto;
 }
-/* Node detail — ABOVE explorer when a map node is selected */
+.sidebar-explorer[hidden]{display:none!important}
+/* Node detail — when open, fills sidebar (EXPLORER hidden) */
 .sidebar-detail-panel{
-  flex:0 1 auto;
-  max-height:min(55vh,420px);
+  flex:1 1 auto;
   min-height:0;min-width:0;
   display:flex;flex-direction:column;
-  order:-1; /* ensure top of sidebar column */
   margin:0;
-  border-bottom:1px solid var(--border-subtle);
-  background:color-mix(in srgb,var(--sidebar-bg) 88%,#000);
+  border-bottom:0;
+  background:var(--sidebar-bg);
   overflow:hidden;
 }
 .sidebar-detail-panel[hidden]{display:none!important}
-.sidebar-detail-panel.has-detail{
-  flex:1 1 55%;
-  max-height:min(62vh,520px);
+.sidebar.detail-open .sidebar-detail-panel.has-detail{
+  flex:1 1 auto;
+  max-height:none;
 }
-.sidebar.detail-open .sidebar-explorer{
-  flex:0 1 45%;
-  border-top:0;
-}
+.sidebar.detail-open .sidebar-explorer{display:none!important}
 .sidebar-detail-bar{
   flex-shrink:0;padding:2px 8px 0;
 }
@@ -581,7 +577,11 @@ html[data-theme="light"] .sidebar .has-tip[data-tip]::after{
 }
 .net-detail.net-detail-sidebar .net-detail-scroll{
   flex:1;min-height:0;overflow:auto;
-  padding:8px 10px 12px;
+  padding:8px 10px 14px;
+}
+/* Detail fills remaining sidebar height when explorer is hidden */
+.sidebar.detail-open .net-detail.net-detail-sidebar{
+  flex:1;min-height:0;height:100%;
 }
 .net-detail.net-detail-sidebar .net-detail-body{
   grid-template-columns:minmax(64px,78px) minmax(0,1fr);
