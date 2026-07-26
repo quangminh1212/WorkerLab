@@ -229,7 +229,11 @@ const LOCAL_FILE_EXTS = new Set([
 const DIR_FALLBACK_NAMES = ['SKILL.md', 'skill.md', 'README.md', 'readme.md', 'AGENTS.md', 'rule.md'];
 
 function pathUnderRoot(fileAbs, rootAbs) {
-  const rel = relative(rootAbs, fileAbs);
+  // Windows: compare case-insensitively so C:\Users\.. matches c:\users\..
+  const file = process.platform === 'win32' ? resolve(fileAbs).toLowerCase() : resolve(fileAbs);
+  const root = process.platform === 'win32' ? resolve(rootAbs).toLowerCase() : resolve(rootAbs);
+  if (file === root) return true;
+  const rel = relative(root, file);
   return Boolean(rel) && !rel.startsWith('..') && !isAbsolute(rel);
 }
 

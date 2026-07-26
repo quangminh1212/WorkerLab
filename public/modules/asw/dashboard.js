@@ -561,17 +561,37 @@ function inventoryForNode(node) {
   return [];
 }
 
+/** Pull a real filesystem path out of mixed detail strings (· separators, labels). */
+function extractFsPath(text) {
+  if (text == null || text === '') return null;
+  const s = String(text).trim();
+  if (!s) return null;
+  // Already a clean path
+  if (/^[A-Za-z]:\\[^\n·*?"<>|]+$/.test(s) || /^\/[^\n·]+$/.test(s)) return s;
+  // Windows path embedded in "Owner · scope · C:\foo\bar.md · note"
+  const win = s.match(/[A-Za-z]:\\(?:[^\\/:*?"<>|\r\n·]+\\)*[^\\/:*?"<>|\r\n·]+/);
+  if (win) return win[0].trim();
+  // Unix path
+  const unix = s.match(/\/(?:[\w.-]+\/)+[\w.-]+/);
+  if (unix) return unix[0].trim();
+  return null;
+}
+
 /** Resolve filesystem path for rule/plugin/skill nodes (or single inventory item). */
 function filePathForNode(node, items = []) {
-  if (node?.filePath) return String(node.filePath);
-  if (items.length === 1 && items[0]?.path) return String(items[0].path);
-  if (node?.kind === 'plugin' && typeof node.detail === 'string' && /[\\/]/.test(node.detail)) {
-    return node.detail;
+  const candidates = [
+    node?.filePath,
+    ...(Array.isArray(items) ? items.map((it) => it?.path) : []),
+    node?.detail,
+    node?.cwd,
+  ];
+  for (const c of candidates) {
+    const p = extractFsPath(c);
+    if (p) return p;
   }
-  // detail often ends with "… · C:\path\file.md · …"
-  if (node?.kind === 'rule' && typeof node.detail === 'string') {
-    const m = node.detail.match(/([A-Za-z]:\\[^\s·]+|\/[^\s·]+\.(?:md|txt|json|ya?ml))/);
-    if (m) return m[1];
+  // Bare path-like detail (plugin source file)
+  if (node?.kind === 'plugin' && typeof node.detail === 'string' && /[\\/]/.test(node.detail) && !node.detail.includes(' · ')) {
+    return String(node.detail).trim();
   }
   return null;
 }
@@ -598,8 +618,13 @@ function mountFilePreview(parent, filePath, opts = {}) {
   sec.append(pre);
   parent.append(sec);
 
-  const load = (path) => {
-    if (!path) return;
+  const load = (rawPath) => {
+    const path = extractFsPath(rawPath) || (rawPath && !String(rawPath).includes(' · ') ? String(rawPath).trim() : null);
+    if (!path) {
+      pre.classList.add('is-error');
+      pre.textContent = t('detail_file_bad_path') || 'Không tìm thấy đường dẫn file hợp lệ';
+      return;
+    }
     const seq = ++filePreviewSeq;
     meta.hidden = false;
     meta.textContent = path;
@@ -628,10 +653,14 @@ function mountFilePreview(parent, filePath, opts = {}) {
           sec.querySelectorAll('.net-detail-file-note').forEach((n) => n.remove());
         }
       })
-      .catch(() => {
+      .catch((err) => {
         if (seq !== filePreviewSeq) return;
         pre.classList.add('is-error');
-        pre.textContent = t('detail_file_error') || 'Không đọc được file';
+        // Network/server down vs other errors
+        const msg = err?.message || '';
+        pre.textContent = msg.includes('Failed to fetch') || msg.includes('NetworkError')
+          ? (t('detail_file_offline') || 'Không kết nối được server (kiểm tra WorkerLab đang chạy)')
+          : (t('detail_file_error') || 'Không đọc được file');
       });
   };
 
@@ -772,6 +801,11 @@ function renderNetDetail(node, network) {
   push(t('detail_source') || 'Source', node.source);
   push(t('detail_updated') || 'Updated', node.updatedAt);
 
+  // Resolve file path before building the field list
+  const items = inventoryForNode(node);
+  const primaryFile = filePathForNode(node, items);
+  if (primaryFile) push(t('detail_filepath') || 'File', primaryFile);
+
   const head = el('div', 'net-detail-head');
   head.append(el('strong', '', `${kind}${node.label ? ` · ${node.label}` : ''}`));
   const actions = el('div', 'net-detail-actions');
@@ -791,21 +825,17 @@ function renderNetDetail(node, network) {
   const body = el('dl', 'net-detail-body');
   for (const [k, v] of bits) {
     const dd = el('dd', '', v);
-    if (k === (t('detail_id') || 'ID') || k === (t('detail_session'))) dd.classList.add('mono');
+    if (k === (t('detail_id') || 'ID') || k === (t('detail_session')) || k === (t('detail_filepath') || 'File')) {
+      dd.classList.add('mono');
+    }
     body.append(el('dt', '', k), dd);
   }
   scroll.append(body);
 
-  // Inventory: skills / rules / plugins / mcp lists
-  const items = inventoryForNode(node);
-  const primaryFile = filePathForNode(node, items);
   const isSkillNode = node.kind === 'skill';
-  const pathItems = items.filter((it) => it && it.path);
-  // Auto-load single file for rule / plugin / single skill
-  const autoFile = (node.kind === 'rule' || node.kind === 'plugin' || (isSkillNode && pathItems.length === 1))
-    ? primaryFile
-    : null;
-  const needPicker = isSkillNode || pathItems.length > 1 || Boolean(autoFile);
+  const pathItems = items.filter((it) => it && extractFsPath(it.path));
+  // Auto-load whenever we resolve a file path (rule.md, AGENTS.md, plugin, skill…)
+  const autoFile = primaryFile && pathItems.length <= 1 ? primaryFile : (primaryFile || null);
 
   let skillPick = null;
   let fileHost = null;
@@ -814,7 +844,8 @@ function renderNetDetail(node, network) {
   const selectItem = (it) => {
     if (!it) return;
     if (skillPick) skillPick.fill(it);
-    if (fileHost && it.path) fileHost.load(String(it.path));
+    const p = extractFsPath(it.path) || it.path;
+    if (fileHost && p) fileHost.load(String(p));
   };
 
   // Skills: list first → pick → show meta + SKILL.md body
@@ -831,27 +862,31 @@ function renderNetDetail(node, network) {
       auto: Boolean(autoFile),
       title: t('detail_skill_body') || 'Nội dung SKILL.md',
     });
-    // Auto-open first skill so click-aggregate still shows something useful
     if (pathItems.length === 1) {
       selectItem(pathItems[0]);
       if (chipHost?.chips?.[0]) chipHost.chips[0].classList.add('is-active');
     }
-  } else if (needPicker || items.length) {
-    fileHost = mountFilePreview(scroll, autoFile, {
-      auto: Boolean(autoFile),
+  } else if (primaryFile || items.length) {
+    fileHost = mountFilePreview(scroll, primaryFile, {
+      auto: Boolean(primaryFile),
       title: pathItems.length > 1
         ? (t('detail_file_pick') || 'Nội dung (chọn mục)')
         : (t('detail_file_content') || 'Nội dung file'),
     });
-    chipHost = appendChipList(
-      scroll,
-      t('detail_inventory') || 'Danh sách',
-      items,
-      node.kind || 'other',
-      pathItems.length
-        ? (it) => { if (it?.path && fileHost) fileHost.load(String(it.path)); }
-        : null,
-    );
+    if (items.length) {
+      chipHost = appendChipList(
+        scroll,
+        t('detail_inventory') || 'Danh sách',
+        items,
+        node.kind || 'other',
+        pathItems.length
+          ? (it) => {
+            const p = extractFsPath(it.path) || it.path;
+            if (p && fileHost) fileHost.load(String(p));
+          }
+          : null,
+      );
+    }
   }
 
   // Agent tool lists
