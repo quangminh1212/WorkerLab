@@ -2802,9 +2802,20 @@ function startPoll() {
 // Language (vi / en)
 function refreshStaticI18n() {
   applyDomI18n(document);
-  // tab keyboard titles
-  mainTabs?.querySelectorAll('button[data-tab]').forEach((btn, i) => {
-    btn.title = `${t('tab_key')} ${i + 1}`;
+  // Activity bar: hover tip = button name (not "phím 1…5")
+  const tabNameKey = {
+    flow: 'tab_flow',
+    board: 'tab_board',
+    net: 'tab_net',
+    history: 'tab_history',
+    context: 'tab_context',
+  };
+  mainTabs?.querySelectorAll('button[data-tab]').forEach((btn) => {
+    const key = tabNameKey[btn.dataset.tab] || 'tab_flow';
+    const name = t(key);
+    btn.title = name;
+    btn.setAttribute('data-tip', name);
+    btn.setAttribute('aria-label', name);
   });
   // filter option labels already data-i18n
   if (defaultFilterSelect) {
