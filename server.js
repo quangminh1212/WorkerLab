@@ -10,9 +10,18 @@ import { promisify } from 'node:util';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, join, resolve, relative, isAbsolute, extname, basename } from 'node:path';
 import { homedir } from 'node:os';
+import { initLogging, getLogDir } from './server/logger.js';
 
 const exec = promisify(execFile);
 const __dirname = dirname(fileURLToPath(import.meta.url));
+
+/** Per-process loggers under %LOCALAPPDATA%\WorkerLab\logs */
+const logs = initLogging();
+const log = logs.server;
+const logHttp = logs.http;
+const logErr = logs.error;
+const logLive = logs.pythonLive;
+const logCtx = logs.pythonContext;
 
 function integerEnv(name, fallback, { min, max }) {
   const raw = process.env[name];
@@ -119,24 +128,34 @@ export function clearSnapshotCache() {
 }
 
 async function runContextJson() {
-  const { stdout, stderr } = await exec(
-    pythonBin,
-    ['-m', 'workerlab', 'context', '--json'],
-    {
-      cwd: __dirname,
-      timeout: 25_000,
-      windowsHide: true,
-      maxBuffer: 8 * 1024 * 1024,
-      env: { ...process.env, PYTHONUTF8: '1', PYTHONIOENCODING: 'utf-8' },
-    },
-  );
-  const text = String(stdout || '').trim();
-  if (!text) throw new Error(stderr?.trim() || 'workerlab context returned empty');
-  const start = text.indexOf('{');
-  const payload = start >= 0 ? text.slice(start) : text;
-  const data = JSON.parse(payload);
-  if (!data || typeof data !== 'object') throw new Error('context json not an object');
-  return data;
+  const t0 = Date.now();
+  logCtx.info('spawn', { cmd: pythonBin, args: ['-m', 'workerlab', 'context', '--json'] });
+  try {
+    const { stdout, stderr } = await exec(
+      pythonBin,
+      ['-m', 'workerlab', 'context', '--json'],
+      {
+        cwd: __dirname,
+        timeout: 25_000,
+        windowsHide: true,
+        maxBuffer: 8 * 1024 * 1024,
+        env: { ...process.env, PYTHONUTF8: '1', PYTHONIOENCODING: 'utf-8' },
+      },
+    );
+    if (stderr?.trim()) logCtx.warn('stderr', { text: String(stderr).slice(0, 2000) });
+    const text = String(stdout || '').trim();
+    if (!text) throw new Error(stderr?.trim() || 'workerlab context returned empty');
+    const start = text.indexOf('{');
+    const payload = start >= 0 ? text.slice(start) : text;
+    const data = JSON.parse(payload);
+    if (!data || typeof data !== 'object') throw new Error('context json not an object');
+    logCtx.info('ok', { ms: Date.now() - t0, bytes: Buffer.byteLength(text) });
+    return data;
+  } catch (err) {
+    logCtx.error('fail', { ms: Date.now() - t0, message: err?.message || String(err) });
+    logErr.error('python-context', { message: err?.message || String(err) });
+    throw err;
+  }
 }
 
 export async function getContext({ force = false } = {}) {
@@ -160,29 +179,39 @@ export async function getContext({ force = false } = {}) {
 }
 
 async function runLiveJson() {
-  const { stdout, stderr } = await exec(
-    pythonBin,
-    ['-m', 'workerlab', 'live', '--json'],
-    {
-      cwd: __dirname,
-      timeout: 20_000,
-      windowsHide: true,
-      maxBuffer: 8 * 1024 * 1024,
-      env: { ...process.env, PYTHONUTF8: '1', PYTHONIOENCODING: 'utf-8' },
-    },
-  );
-  const text = String(stdout || '').trim();
-  if (!text) {
-    throw new Error(stderr?.trim() || 'workerlab live returned empty output');
+  const t0 = Date.now();
+  logLive.info('spawn', { cmd: pythonBin, args: ['-m', 'workerlab', 'live', '--json'] });
+  try {
+    const { stdout, stderr } = await exec(
+      pythonBin,
+      ['-m', 'workerlab', 'live', '--json'],
+      {
+        cwd: __dirname,
+        timeout: 20_000,
+        windowsHide: true,
+        maxBuffer: 8 * 1024 * 1024,
+        env: { ...process.env, PYTHONUTF8: '1', PYTHONIOENCODING: 'utf-8' },
+      },
+    );
+    if (stderr?.trim()) logLive.warn('stderr', { text: String(stderr).slice(0, 2000) });
+    const text = String(stdout || '').trim();
+    if (!text) {
+      throw new Error(stderr?.trim() || 'workerlab live returned empty output');
+    }
+    // tolerate stray log lines before JSON array
+    const start = text.indexOf('[');
+    const payload = start >= 0 ? text.slice(start) : text;
+    const data = JSON.parse(payload);
+    if (!Array.isArray(data)) {
+      throw new Error('workerlab live --json did not return an array');
+    }
+    logLive.info('ok', { ms: Date.now() - t0, agents: data.length, bytes: Buffer.byteLength(text) });
+    return data;
+  } catch (err) {
+    logLive.error('fail', { ms: Date.now() - t0, message: err?.message || String(err) });
+    logErr.error('python-live', { message: err?.message || String(err) });
+    throw err;
   }
-  // tolerate stray log lines before JSON array
-  const start = text.indexOf('[');
-  const payload = start >= 0 ? text.slice(start) : text;
-  const data = JSON.parse(payload);
-  if (!Array.isArray(data)) {
-    throw new Error('workerlab live --json did not return an array');
-  }
-  return data;
 }
 
 export async function getSnapshots({ force = false } = {}) {
@@ -394,6 +423,33 @@ async function serveStatic(res, name) {
 }
 
 export async function handleRequest(req, res) {
+  const t0 = Date.now();
+  let statusForLog = 500;
+  const originalWriteHead = res.writeHead.bind(res);
+  res.writeHead = (code, ...rest) => {
+    statusForLog = Number(code) || statusForLog;
+    return originalWriteHead(code, ...rest);
+  };
+  const done = () => {
+    try {
+      const url = req.url || '/';
+      const pathOnly = String(url).split('?')[0];
+      // skip noisy static poll spam at debug level only
+      const isStatic = !pathOnly.startsWith('/api/');
+      if (isStatic && statusForLog < 400) {
+        logHttp.debug('req', { method: req.method, path: pathOnly, status: statusForLog, ms: Date.now() - t0 });
+      } else {
+        logHttp.info('req', { method: req.method, path: pathOnly, status: statusForLog, ms: Date.now() - t0 });
+      }
+    } catch {
+      /* ignore */
+    }
+  };
+  if (typeof res.on === 'function') {
+    res.on('finish', done);
+    res.on('close', done);
+  }
+
   try {
     const url = new URL(req.url || '/', 'http://localhost');
     const path = url.pathname;
@@ -406,7 +462,8 @@ export async function handleRequest(req, res) {
         const snaps = await getSnapshots();
         pythonOk = true;
         agentViews = snaps.length;
-      } catch {
+      } catch (err) {
+        log.warn('health python unavailable', { message: err?.message || String(err) });
       }
       return sendJson(res, pythonOk ? 200 : 503, {
         ok: pythonOk,
@@ -416,6 +473,7 @@ export async function handleRequest(req, res) {
         agentViews,
         cacheAgeMs: cache.data ? Date.now() - cache.at : null,
         error: pythonOk ? null : 'Upstream unavailable',
+        logDir: getLogDir(),
       });
     }
 
@@ -502,7 +560,8 @@ export async function handleRequest(req, res) {
       return sendJson(res, 400, { error: 'Bad path' });
     }
     return await serveStatic(res, name);
-  } catch {
+  } catch (err) {
+    logErr.error('handleRequest', { message: err?.message || String(err), stack: err?.stack });
     sendJson(res, 500, { error: 'Internal server error' });
   }
 }
@@ -512,9 +571,16 @@ export function startServer(listenPort = port, listenHost = host) {
   const server = createServer((req, res) => {
     handleRequest(req, res);
   });
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
+    server.on('error', (err) => {
+      logErr.error('server listen error', { message: err?.message || String(err) });
+      reject(err);
+    });
     server.listen(listenPort, listenHost, () => {
-      console.log(`WorkerLab dashboard: http://${listenHost}:${listenPort}`);
+      const url = `http://${listenHost}:${listenPort}`;
+      log.info('listening', { url, logDir: getLogDir(), pid: process.pid });
+      console.log(`WorkerLab dashboard: ${url}`);
+      console.log(`WorkerLab logs: ${getLogDir()}`);
       resolve(server);
     });
   });
@@ -535,7 +601,19 @@ function isMainModule() {
 }
 
 if (isMainModule()) {
+  process.on('uncaughtException', (err) => {
+    logErr.error('uncaughtException', { message: err?.message || String(err), stack: err?.stack });
+    console.error(err);
+    process.exit(1);
+  });
+  process.on('unhandledRejection', (reason) => {
+    logErr.error('unhandledRejection', {
+      message: reason instanceof Error ? reason.message : String(reason),
+      stack: reason instanceof Error ? reason.stack : undefined,
+    });
+  });
   startServer().catch((err) => {
+    logErr.error('startServer failed', { message: err?.message || String(err) });
     console.error(err);
     process.exit(1);
   });

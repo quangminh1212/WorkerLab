@@ -26,6 +26,7 @@ python -c "import workerlab" >nul 2>nul || (
 )
 
 echo Starting WorkerLab dashboard on http://127.0.0.1:4173
+echo Logs: %%LOCALAPPDATA%%\WorkerLab\logs  (per-process, auto-rotate)
 start "" http://127.0.0.1:4173
 node server.js
 if errorlevel 1 pause

@@ -22,9 +22,16 @@ import {
 function responseCapture() {
   let resolve;
   const done = new Promise((r) => { resolve = r; });
+  const listeners = { finish: [], close: [] };
   return { done, res: {
     writeHead(status, headers) { this.status = status; this.headers = headers; },
-    end(body) { this.body = body; resolve(this); },
+    on(ev, fn) { if (listeners[ev]) listeners[ev].push(fn); },
+    end(body) {
+      this.body = body;
+      for (const fn of listeners.finish) fn();
+      for (const fn of listeners.close) fn();
+      resolve(this);
+    },
   } };
 }
 
