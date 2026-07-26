@@ -403,8 +403,12 @@ function setSidebarDetailOpen(open) {
   const empty = sidebarDetailEmptyEl();
   const panel = document.getElementById('sidebarDetailPanel');
   const side = document.getElementById('sidebar');
-  if (empty) empty.hidden = Boolean(open);
-  if (panel) panel.classList.toggle('has-detail', Boolean(open));
+  // When detail is on: show panel above EXPLORER; when off: hide whole panel
+  if (panel) {
+    panel.hidden = !open;
+    panel.classList.toggle('has-detail', Boolean(open));
+  }
+  if (empty) empty.hidden = true; // only used as fallback, not shown empty state on top
   if (side) side.classList.toggle('detail-open', Boolean(open));
   if (netDetail) netDetail.hidden = !open;
 }
@@ -878,8 +882,8 @@ function renderNetDetail(node, network) {
   }
 
   netDetail.replaceChildren(head, scroll);
-  // Scroll sidebar detail into view when a node is selected
-  document.getElementById('sidebarDetailPanel')?.scrollIntoView?.({ block: 'nearest' });
+  // Detail is docked above EXPLORER — scroll panel into view
+  document.getElementById('sidebarDetailPanel')?.scrollIntoView?.({ block: 'start' });
 }
 
 function initNetDetailHost() {

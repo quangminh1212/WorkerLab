@@ -7,7 +7,7 @@
   <title>WorkerLab — Theo dõi agent</title>
   <!-- System font stack only — CSP style-src 'self' (no third-party fonts) -->
   <link rel="icon" href="/images/logos/xlab-mark.png" type="image/png">
-  <link rel="stylesheet" href="/style.css?v=mods32">
+  <link rel="stylesheet" href="/style.css?v=mods33">
 </head>
 <body>
 <div class="app">
@@ -101,35 +101,37 @@
       </button>
     </nav>
 
-    <!-- VS Code side bar -->
+    <!-- VS Code side bar: DETAILS (top when open) → EXPLORER below -->
     <aside class="sidebar" id="sidebar" aria-label="Sidebar">
-      <div class="sidebar-title" data-i18n="sidebar_title">EXPLORER</div>
-      <div class="sidebar-section">
-        <div class="sidebar-section-label" data-i18n="filters_aria">Lọc</div>
-        <div class="filters" id="filters" role="tablist" data-i18n-aria="filters_aria" aria-label="Lọc">
-          <button type="button" data-filter="alive" class="active" role="tab" data-i18n="filter_alive" data-i18n-title="filter_alive_title">Đang mở</button>
-          <button type="button" data-filter="working" role="tab" data-i18n="filter_working" data-i18n-title="filter_working_title">Đang làm</button>
-          <button type="button" data-filter="all" role="tab" data-i18n="filter_all" data-i18n-title="filter_all_title">Tất cả</button>
-        </div>
-      </div>
-      <div class="sidebar-section">
-        <div class="sidebar-section-label" data-i18n="mod_layout">Bố cục</div>
-        <div class="mod-actions">
-          <button type="button" id="layoutToggle" class="mod-action-btn" data-i18n="mod_layout" data-i18n-title="mod_layout_title" title="Bố cục: kéo + đổi kích thước">Bố cục</button>
-        </div>
-        <p class="mod-hint" data-i18n="mod_hint">Tab = 1 màn · Bố cục = kéo/resize</p>
-      </div>
-      <div class="sidebar-section sidebar-stats">
-        <div class="sidebar-section-label" data-i18n="sidebar_metrics">METRICS</div>
-        <section class="stats" id="stats" aria-live="polite"></section>
-      </div>
-      <!-- Node detail dock (click map node → here) -->
-      <div class="sidebar-detail-panel" id="sidebarDetailPanel">
+      <!-- Node detail — above EXPLORER when a map node is selected -->
+      <div class="sidebar-detail-panel" id="sidebarDetailPanel" hidden>
         <div class="sidebar-detail-bar">
           <span class="sidebar-section-label" data-i18n="sidebar_details">DETAILS</span>
         </div>
-        <div id="sidebarDetailEmpty" class="sidebar-detail-empty" data-i18n="sidebar_detail_empty">Chọn một node trên sơ đồ</div>
+        <div id="sidebarDetailEmpty" class="sidebar-detail-empty" hidden data-i18n="sidebar_detail_empty">Chọn một node trên sơ đồ</div>
         <aside id="netDetail" class="net-detail net-detail-sidebar" hidden aria-live="polite"></aside>
+      </div>
+      <div class="sidebar-explorer" id="sidebarExplorer">
+        <div class="sidebar-title" data-i18n="sidebar_title">EXPLORER</div>
+        <div class="sidebar-section">
+          <div class="sidebar-section-label" data-i18n="filters_aria">Lọc</div>
+          <div class="filters" id="filters" role="tablist" data-i18n-aria="filters_aria" aria-label="Lọc">
+            <button type="button" data-filter="alive" class="active" role="tab" data-i18n="filter_alive" data-i18n-title="filter_alive_title">Đang mở</button>
+            <button type="button" data-filter="working" role="tab" data-i18n="filter_working" data-i18n-title="filter_working_title">Đang làm</button>
+            <button type="button" data-filter="all" role="tab" data-i18n="filter_all" data-i18n-title="filter_all_title">Tất cả</button>
+          </div>
+        </div>
+        <div class="sidebar-section">
+          <div class="sidebar-section-label" data-i18n="mod_layout">Bố cục</div>
+          <div class="mod-actions">
+            <button type="button" id="layoutToggle" class="mod-action-btn" data-i18n="mod_layout" data-i18n-title="mod_layout_title" title="Bố cục: kéo + đổi kích thước">Bố cục</button>
+          </div>
+          <p class="mod-hint" data-i18n="mod_hint">Tab = 1 màn · Bố cục = kéo/resize</p>
+        </div>
+        <div class="sidebar-section sidebar-stats">
+          <div class="sidebar-section-label" data-i18n="sidebar_metrics">METRICS</div>
+          <section class="stats" id="stats" aria-live="polite"></section>
+        </div>
       </div>
       <!-- Collapse / expand sidebar (bottom of left sidebar) -->
       <div class="sidebar-footer">
@@ -257,6 +259,6 @@
     <footer><span class="badge"></span><time></time></footer>
   </article>
 </template>
-<script type="module" src="/app.js?v=mods32"></script>
+<script type="module" src="/app.js?v=mods33"></script>
 </body>
 </html>
