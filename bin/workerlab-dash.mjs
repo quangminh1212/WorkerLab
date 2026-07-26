@@ -73,9 +73,56 @@ function isPidAlive(pid) {
   try {
     process.kill(pid, 0);
     return true;
-  } catch {
-    return false;
+  } catch (err) {
+    // EPERM = process exists but access denied (still running)
+    return err && err.code === 'EPERM';
   }
+}
+
+/** Escape single-quoted PowerShell string literals. */
+function psQuote(s) {
+  return `'${String(s).replace(/'/g, "''")}'`;
+}
+
+/**
+ * Windows: Start-Process breaks away from Job Objects so the dashboard
+ * survives after the CLI / shell that launched it exits.
+ */
+function spawnDetachedWindows({ port, host, headless }) {
+  const node = process.execPath;
+  const ps = [
+    `$env:HOST=${psQuote(host)}`,
+    `$env:PORT=${psQuote(String(port))}`,
+    `$env:WORKERLAB_HEADLESS=${psQuote(headless ? '1' : '0')}`,
+    `$p = Start-Process -FilePath ${psQuote(node)} -ArgumentList ${psQuote(SERVER_JS)} -WorkingDirectory ${psQuote(ROOT)} -WindowStyle Hidden -PassThru`,
+    `Write-Output $p.Id`,
+  ].join('; ');
+  const out = execFileSync(
+    'powershell.exe',
+    ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', ps],
+    { encoding: 'utf8', windowsHide: true },
+  );
+  const pid = Number(String(out).trim().split(/\r?\n/).filter(Boolean).pop());
+  if (!Number.isSafeInteger(pid) || pid <= 0) {
+    throw new Error(`Start-Process failed to return pid: ${JSON.stringify(out)}`);
+  }
+  return pid;
+}
+
+function spawnDetachedUnix({ port, host, headless, outFd, errFd }) {
+  const child = spawn(process.execPath, [SERVER_JS], {
+    cwd: ROOT,
+    detached: true,
+    stdio: ['ignore', outFd, errFd],
+    env: {
+      ...process.env,
+      HOST: host,
+      PORT: String(port),
+      WORKERLAB_HEADLESS: headless ? '1' : '0',
+    },
+  });
+  child.unref();
+  return child.pid;
 }
 
 function sleep(ms) {
@@ -214,44 +261,47 @@ async function cmdStart({ headless, port, host, open }) {
 
   ensurePythonPackage();
   ensureStateDir();
-  const outLog = join(STATE_DIR, 'dashboard.out.log');
-  const errLog = join(STATE_DIR, 'dashboard.err.log');
-  const outFd = openSync(outLog, 'a');
-  const errFd = openSync(errLog, 'a');
+  const headlessMode = Boolean(headless || !open);
+  let pid;
+  try {
+    if (process.platform === 'win32') {
+      pid = spawnDetachedWindows({ port, host, headless: headlessMode });
+    } else {
+      const outLog = join(STATE_DIR, 'dashboard.out.log');
+      const errLog = join(STATE_DIR, 'dashboard.err.log');
+      const outFd = openSync(outLog, 'a');
+      const errFd = openSync(errLog, 'a');
+      pid = spawnDetachedUnix({
+        port,
+        host,
+        headless: headlessMode,
+        outFd,
+        errFd,
+      });
+    }
+  } catch (err) {
+    console.error(`Start failed: ${err.message}`);
+    return 1;
+  }
+  writePid(pid);
 
-  const child = spawn(process.execPath, [SERVER_JS], {
-    cwd: ROOT,
-    detached: true,
-    stdio: ['ignore', outFd, errFd],
-    env: {
-      ...process.env,
-      HOST: host,
-      PORT: String(port),
-      WORKERLAB_HEADLESS: headless || !open ? '1' : '0',
-    },
-    windowsHide: true,
-  });
-  child.unref();
-  writePid(child.pid);
-
-  console.log(`Started WorkerLab dashboard (pid ${child.pid})`);
+  console.log(`Started WorkerLab dashboard (pid ${pid})`);
   console.log(`  url:  http://${host}:${port}`);
-  console.log(`  mode: ${headless || !open ? 'headless' : 'interactive'}`);
+  console.log(`  mode: ${headlessMode ? 'headless' : 'interactive'}`);
   console.log(`  logs: ${logDir()}`);
-  console.log(`  out:  ${outLog}`);
 
-  for (let i = 0; i < 30; i += 1) {
+  for (let i = 0; i < 40; i += 1) {
     if (await portOpen(port, host, 400)) break;
     await sleep(200);
   }
   if (!(await portOpen(port, host))) {
-    console.warn('Warning: port not open yet — check dashboard.err.log / LocalAppData logs');
+    console.warn('Warning: port not open yet — check LocalAppData WorkerLab logs');
   }
-  if (open && !headless) openBrowser(`http://${host}:${port}`);
+  if (open && !headlessMode) openBrowser(`http://${host}:${port}`);
   return 0;
 }
 
-function cmdInstall() {
+async function cmdInstall() {
   console.log('== WorkerLab local npm install + auto-start ==');
   console.log(`Root: ${ROOT}`);
 
@@ -299,6 +349,7 @@ function cmdInstall() {
         );
         mkdirSync(startup, { recursive: true });
         const bat = join(startup, 'WorkerLab-Dashboard.bat');
+        // CLI uses Start-Process so dashboard survives bat exit
         writeFileSync(
           bat,
           `@echo off\r\n"${node}" "${script}" start --headless\r\n`,

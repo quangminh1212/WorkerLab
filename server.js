@@ -468,7 +468,7 @@ export async function handleRequest(req, res) {
       return sendJson(res, pythonOk ? 200 : 503, {
         ok: pythonOk,
         service: 'workerlab-dashboard',
-        version: '0.4.1',
+        version: '0.4.3',
         python: pythonOk,
         agentViews,
         cacheAgeMs: cache.data ? Date.now() - cache.at : null,
