@@ -284,17 +284,18 @@ function filterNetwork(network, mode = filterMode) {
   const CONFIG_KINDS = new Set(['mcp', 'skill', 'plugin', 'rule']);
 
   const agents = nodes.filter((n) => n.kind === 'agent');
+  /** Agent still “on the board” — process/session, even after Hermes stops working. */
+  const isPresent = (a) => Boolean(
+    a.alive
+    || a.processAlive
+    || a.sessionId
+    || (Array.isArray(a.pids) && a.pids.length),
+  );
   const keepAgent = (a) => {
-    if (mode === 'working') {
-      return Boolean(a.alive || a.processAlive) && ACTIVE_PHASES.has(a.phase);
-    }
-    // Đang mở: process online OR session còn (giữ phiên gần nhất khi Hermes nghỉ)
-    return Boolean(
-      a.alive
-      || a.processAlive
-      || a.sessionId
-      || (Array.isArray(a.pids) && a.pids.length),
-    );
+    // Map always keeps present agents (last Hermes session stays visible).
+    // "working" only affects auto-solo priority elsewhere — not hide on stop.
+    if (mode === 'working' || mode === 'alive') return isPresent(a);
+    return true;
   };
   const keepAgents = new Set(agents.filter(keepAgent).map((a) => a.id));
   const configNodes = nodes.filter((n) => CONFIG_KINDS.has(n.kind));

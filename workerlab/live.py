@@ -1305,6 +1305,28 @@ def probe_hermes(procs: list[dict[str, Any]] | None = None) -> list[AgentSnapsho
             if not s.last_action and log_info.get("last_action"):
                 s.last_action = log_info["last_action"]
             refresh_derived(s)
+
+    # Map: one primary Hermes + any still-working sessions (drop idle subagent clutter).
+    # Primary is always kept so "dừng làm" still shows phiên gần nhất.
+    if len(snaps) > 1:
+        primary = snaps[0]
+        active_phases = {
+            "thinking",
+            "tool_running",
+            "waiting_model",
+            "running",
+            "responding",
+        }
+        kept: list[AgentSnapshot] = [primary]
+        seen = {str(primary.session_id or "")}
+        for s in snaps[1:]:
+            ph = normalize_phase(s.phase)
+            if s.alive and ph in active_phases:
+                sid = str(s.session_id or "")
+                if sid and sid not in seen:
+                    kept.append(s)
+                    seen.add(sid)
+        snaps = kept
     return snaps
 
 
