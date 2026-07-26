@@ -39,6 +39,28 @@ function shortProcessLabel(pids) {
   return `PID ×${list.length}`;
 }
 
+/**
+ * Unique tools used in this session: current → recent → tool_history.
+ * @returns {{ name: string, now: boolean }[]}
+ */
+function sessionTools(a) {
+  const seen = new Set();
+  const out = [];
+  const add = (raw, now = false) => {
+    const name = String(raw || '').trim();
+    if (!name || seen.has(name)) return;
+    seen.add(name);
+    out.push({ name, now: Boolean(now) });
+  };
+  for (const t of a.current_tools || []) add(t, true);
+  for (const t of a.recent_tools || []) add(t, false);
+  for (const h of a.tool_history || []) {
+    add(h?.tool || h?.name || h?.label, false);
+  }
+  // If connections already list tools, keep order preference via later merge
+  return out;
+}
+
 function deriveConnections(a) {
   if (Array.isArray(a.connections) && a.connections.length) return a.connections;
   const out = [];
@@ -47,13 +69,17 @@ function deriveConnections(a) {
     const parts = String(a.cwd).replace(/\\/g, '/').split('/');
     out.push({ kind: 'workspace', id: `ws:${a.cwd}`, label: parts[parts.length - 1] || a.cwd, detail: a.cwd, active: Boolean(a.alive) });
   }
-  const now = new Set(a.current_tools || []);
-  for (const t of a.current_tools || []) {
-    out.push({ kind: 'tool', id: `tool:${t}`, label: t, active: true, now: true });
-  }
-  for (const t of a.recent_tools || []) {
-    if (now.has(t)) continue;
-    out.push({ kind: 'tool', id: `tool:${t}`, label: t, active: false, now: false });
+  // Full session tool set (not only "đang dùng")
+  const nowSet = new Set((a.current_tools || []).map((t) => String(t)));
+  for (const { name, now } of sessionTools(a)) {
+    const isNow = now || nowSet.has(name);
+    out.push({
+      kind: 'tool',
+      id: `tool:${name}`,
+      label: name,
+      active: isNow,
+      now: isNow,
+    });
   }
   if (a.pids?.length) {
     out.push({
@@ -68,13 +94,15 @@ function deriveConnections(a) {
 }
 
 /**
- * Slim connections for spider map: model + workspace + process + tools đang dùng (max 2).
- * Bỏ recent tools nhàn rỗi để sơ đồ gọn.
+ * Map connections for spider: model + workspace + process + ALL tools used in session.
+ * Tools currently running stay "hot"; others from recent/history stay linked (cool).
+ * Cap only to avoid pathological explosions (default 32 tools / agent).
  */
 export function cleanConnectionsForNet(a) {
   const raw = deriveConnections(a);
   const out = [];
   let tools = 0;
+  const MAX_SESSION_TOOLS = 32;
   for (const c of raw) {
     const kind = c.kind || 'tool';
     if (kind === 'model' || kind === 'workspace') {
@@ -89,8 +117,8 @@ export function cleanConnectionsForNet(a) {
       continue;
     }
     if (TOOL_KINDS.has(kind)) {
-      if (!(c.now || c.active)) continue;
-      if (tools >= 2) continue;
+      // Include entire session — current + recent + history (no active-only filter)
+      if (tools >= MAX_SESSION_TOOLS) continue;
       tools += 1;
       out.push(c);
     }

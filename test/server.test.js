@@ -217,6 +217,10 @@ test('buildNetwork spider edges agent→model/workspace/tool', () => {
       cwd: 'C:\\\\Dev\\\\WorkerLab',
       current_tools: ['read_file'],
       recent_tools: ['todo_write', 'grep', 'write', 'patch'],
+      tool_history: [
+        { tool: 'run_terminal_command', at: '2026-07-26T10:00:00.000Z' },
+        { tool: 'search_replace', at: '2026-07-26T10:01:00.000Z' },
+      ],
       pids: [42, 99, 100],
       status: 'Đang gọi read_file',
       updated_at: new Date().toISOString(),
@@ -230,9 +234,10 @@ test('buildNetwork spider edges agent→model/workspace/tool', () => {
   assert.equal(kinds.has('workspace'), true);
   assert.equal(kinds.has('tool') || kinds.has('file'), true);
   assert.ok(net.edges.length >= 3);
-  // clean map: no idle recent tools clutter
-  assert.equal(labels.includes('todo_write'), false);
-  assert.equal(labels.includes('grep'), false);
+  // Full session tools (current + recent + history), not only "đang dùng"
+  assert.ok(labels.includes('todo_write'));
+  assert.ok(labels.includes('grep'));
+  assert.ok(labels.includes('run_terminal_command') || labels.includes('search_replace'));
   assert.ok(labels.some((l) => String(l).includes('read_file')));
   // process label short
   assert.ok(labels.some((l) => String(l).startsWith('PID')));
