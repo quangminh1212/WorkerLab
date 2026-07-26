@@ -209,13 +209,22 @@ export function buildToolTimeline(agents, limit = 60) {
 }
 
 /**
- * Spider-web graph: agent → model / workspace / process / tools đang dùng.
+ * Spider-web graph: CLI → agent/subagent → model / workspace / process / tools.
  * Clean by default (no idle recent-tool clutter).
  * @param {object[]} agents
  */
 export function buildNetwork(agents, { includeIdle = false, clean = true } = {}) {
   const nodes = new Map();
   const edges = [];
+  const edgeKey = (f, t) => `${f}=>${t}`;
+  const edgeSet = new Set();
+  const link = (from, to, kind, active = false) => {
+    const k = edgeKey(from, to);
+    if (edgeSet.has(k)) return;
+    edgeSet.add(k);
+    edges.push({ from, to, active: Boolean(active), kind });
+  };
+
   // Default: keep process-online + any session (incl. latest idle Hermes after stop).
   const list = (agents || []).filter((a) => {
     if (includeIdle) return a.installed || a.alive || (a.pids || []).length || a.session_id;
@@ -228,13 +237,43 @@ export function buildNetwork(agents, { includeIdle = false, clean = true } = {})
   });
 
   for (const a of list) {
+    const agentKey = String(a.agent || 'unknown').toLowerCase();
+    const productLabel = a.label || a.agent || agentKey;
+    const cliId = `cli:${agentKey}`;
+
+    // Column 1: one CLI product node per agent family
+    if (!nodes.has(cliId)) {
+      nodes.set(cliId, {
+        id: cliId,
+        kind: 'cli',
+        agentId: agentKey,
+        label: productLabel,
+        phase: 'idle',
+        status: 'idle',
+        alive: false,
+        processAlive: false,
+        title: null,
+      });
+    }
+    const cli = nodes.get(cliId);
+    if (a.alive) cli.alive = true;
+    if (a.process_alive || (a.pids || []).length) cli.processAlive = true;
+    if (ACTIVE_PHASES.has(a.phase)) {
+      if (!ACTIVE_PHASES.has(cli.phase) || a.alive) {
+        cli.phase = a.phase;
+        cli.status = a.status || a.phase;
+      }
+    }
+
+    // Column 2: agent / subagent session
     const agentNodeId = `agent:${a.agent}:${a.session_id || (a.pids || [])[0] || 'home'}`;
     if (!nodes.has(agentNodeId)) {
       nodes.set(agentNodeId, {
         id: agentNodeId,
         kind: 'agent',
         agentId: a.agent,
-        label: a.label || a.agent,
+        cliId,
+        label: productLabel,
         phase: a.phase || 'unknown',
         status: a.status || a.phase,
         alive: Boolean(a.alive),
@@ -269,7 +308,10 @@ export function buildNetwork(agents, { includeIdle = false, clean = true } = {})
       if (a.current_tools?.length) n.currentTools = a.current_tools;
       if (a.recent_tools?.length) n.recentTools = a.recent_tools;
       if (a.detail || a.last_action) n.detail = a.detail || a.last_action;
+      n.cliId = cliId;
     }
+
+    link(cliId, agentNodeId, 'agent', Boolean(a.alive || ACTIVE_PHASES.has(a.phase)));
 
     const conns = clean ? cleanConnectionsForNet(a) : deriveConnections(a);
     for (const c of conns) {
@@ -288,12 +330,7 @@ export function buildNetwork(agents, { includeIdle = false, clean = true } = {})
       } else if (c.active || c.now) {
         nodes.get(c.id).active = true;
       }
-      edges.push({
-        from: agentNodeId,
-        to: c.id,
-        active: Boolean(c.active || c.now),
-        kind: c.kind || 'tool',
-      });
+      link(agentNodeId, c.id, c.kind || 'tool', Boolean(c.active || c.now));
     }
   }
 
@@ -317,7 +354,10 @@ export function enrichNetworkWithContext(network, context) {
   const edgeKey = (f, t) => `${f}=>${t}`;
   const edgeSet = new Set(edges.map((e) => edgeKey(e.from, e.to)));
 
+  /** Prefer CLI product node for inventory; fall back to live agent session. */
   const pickAnchor = (agentId) => {
+    const cli = nodes.get(`cli:${agentId}`);
+    if (cli) return cli;
     const list = [...nodes.values()].filter(
       (n) => n.kind === 'agent' && String(n.agentId || '').toLowerCase() === agentId,
     );
@@ -325,13 +365,14 @@ export function enrichNetworkWithContext(network, context) {
     return list.find((n) => n.alive || ACTIVE_PHASES.has(n.phase)) || list[0];
   };
 
+  /** Ensure column-1 CLI home (inventory attach point when no live session). */
   const ensureAgentHome = (agentId, label) => {
     let a = pickAnchor(agentId);
     if (a) return a;
-    const id = `agent:${agentId}:home`;
+    const id = `cli:${agentId}`;
     a = {
       id,
-      kind: 'agent',
+      kind: 'cli',
       agentId,
       label,
       phase: 'idle',

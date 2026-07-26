@@ -236,11 +236,14 @@ test('buildNetwork spider edges agent→model/workspace/tool', () => {
   const net = buildNetwork(agents);
   const kinds = new Set(net.nodes.map((n) => n.kind));
   const labels = net.nodes.map((n) => n.label);
+  assert.equal(kinds.has('cli'), true);
   assert.equal(kinds.has('agent'), true);
   assert.equal(kinds.has('model'), true);
   assert.equal(kinds.has('workspace'), true);
   assert.equal(kinds.has('tool') || kinds.has('file'), true);
-  assert.ok(net.edges.length >= 3);
+  // CLI product → agent session → satellites
+  assert.ok(net.edges.some((e) => e.from === 'cli:grok' && String(e.to).startsWith('agent:')));
+  assert.ok(net.edges.length >= 4);
   // Full session tools (current + recent + history), not only "đang dùng"
   assert.ok(labels.includes('todo_write'));
   assert.ok(labels.includes('grep'));

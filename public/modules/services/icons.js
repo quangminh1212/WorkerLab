@@ -9,7 +9,12 @@ import { toolMeta } from './labels.js';
 
 
 export const UI_ICONS = {
-  // user
+  // CLI product (terminal prompt)
+  cli: [
+    { tag: 'path', d: 'm4 17 6-6-6-6' },
+    { tag: 'path', d: 'M12 19h8' },
+  ],
+  // user / agent session
   agent: [
     { tag: 'path', d: 'M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2' },
     { tag: 'circle', cx: 12, cy: 7, r: 4 },
@@ -113,8 +118,9 @@ export const UI_ICONS = {
 
 
 
-/** Map legend — exactly 6 columns matching layout COL keys */
+/** Map legend — exactly 7 columns matching layout COL keys */
 export const NET_LEGEND_ITEMS = () => [
+  { kind: 'cli', col: 'cli', label: t('legend_cli') || 'CLI' },
   { kind: 'agent', col: 'agent', label: t('legend_agent') },
   { kind: 'model', col: 'model', label: t('legend_model') },
   { kind: 'workspace', col: 'workspace', label: t('legend_workspace') },

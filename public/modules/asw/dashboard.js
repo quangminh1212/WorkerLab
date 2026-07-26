@@ -162,6 +162,10 @@ function updateTabCounts() {
 function netLabel(node, agents = []) {
   const raw = String(node.label || node.id || '');
   const kind = node.kind || '';
+  if (kind === 'cli') {
+    // Product name only — no session numbering
+    return raw.length > 18 ? `${raw.slice(0, 17)}…` : raw;
+  }
   if (kind === 'agent') {
     // Multiple sessions of same agent → "Grok CLI #1", "#2" (stable by id)
     const same = agents
@@ -284,6 +288,7 @@ function filterNetwork(network, mode = filterMode) {
   const CONFIG_KINDS = new Set(['mcp', 'skill', 'plugin', 'rule']);
 
   const agents = nodes.filter((n) => n.kind === 'agent');
+  const clis = nodes.filter((n) => n.kind === 'cli');
   /** Agent still “on the board” — process/session, even after Hermes stops working. */
   const isPresent = (a) => Boolean(
     a.alive
@@ -298,17 +303,25 @@ function filterNetwork(network, mode = filterMode) {
     return true;
   };
   const keepAgents = new Set(agents.filter(keepAgent).map((a) => a.id));
+  const keepCli = new Set();
+  for (const c of clis) {
+    const kids = agents.filter(
+      (a) => a.cliId === c.id
+        || String(a.agentId || '').toLowerCase() === String(c.agentId || '').toLowerCase(),
+    );
+    if (kids.some((a) => keepAgents.has(a.id)) || keepAgent(c)) keepCli.add(c.id);
+  }
   const configNodes = nodes.filter((n) => CONFIG_KINDS.has(n.kind));
   // No live agents: still show inventory column alone
-  if (!keepAgents.size && !configNodes.length) {
+  if (!keepAgents.size && !keepCli.size && !configNodes.length) {
     return { nodes: [], edges: [], updatedAt: network?.updatedAt };
   }
 
-  const keep = new Set(keepAgents);
+  const keep = new Set([...keepAgents, ...keepCli]);
   for (const n of configNodes) keep.add(n.id);
   for (const e of edges) {
-    if (keepAgents.has(e.from)) keep.add(e.to);
-    if (keepAgents.has(e.to)) keep.add(e.from);
+    if (keepAgents.has(e.from) || keepCli.has(e.from)) keep.add(e.to);
+    if (keepAgents.has(e.to) || keepCli.has(e.to)) keep.add(e.from);
   }
   // Keep edges agent→config when agent is kept; drop orphan agent↔agent only
   return {
@@ -336,6 +349,23 @@ function agentIdFromNode(network, nodeId) {
   const n = nodes.find((x) => x.id === nodeId);
   if (!n) return null;
   if (n.kind === 'agent') return n.id;
+  // CLI click → best child agent session
+  if (n.kind === 'cli') {
+    const kids = nodes.filter(
+      (a) => a.kind === 'agent' && (
+        a.cliId === n.id
+        || String(a.agentId || '').toLowerCase() === String(n.agentId || '').toLowerCase()
+      ),
+    );
+    if (!kids.length) return null;
+    const score = (a) => {
+      if (ACTIVE_PHASES.has(a.phase) && (a.alive || a.processAlive)) return 0;
+      if (a.alive || a.processAlive) return 1;
+      return 2;
+    };
+    return kids.slice().sort((a, b) => score(a) - score(b)
+      || String(a.label || a.id).localeCompare(String(b.label || b.id)))[0].id;
+  }
   const byId = new Map(nodes.filter((a) => a.kind === 'agent').map((a) => [a.id, a]));
   for (const e of network.edges || []) {
     if (e.to === nodeId && byId.has(e.from)) return e.from;
@@ -379,7 +409,8 @@ function resolveSoloAgentId(network, requestedId) {
 }
 
 /**
- * Map shows all agents (to switch), but only 1-hop edges/nodes of the solo agent.
+ * Map shows all CLI + agents (to switch), but only 1-hop edges/nodes of the solo agent
+ * plus CLI → solo edge and CLI inventory.
  */
 function soloAgentView(network, soloId) {
   if (!network || !soloId) return network;
@@ -387,12 +418,18 @@ function soloAgentView(network, soloId) {
   const edges = network.edges || [];
   const keep = new Set();
   for (const n of nodes) {
-    if (n.kind === 'agent') keep.add(n.id);
+    if (n.kind === 'agent' || n.kind === 'cli') keep.add(n.id);
   }
   keep.add(soloId);
   const soloEdges = [];
+  const soloNode = nodes.find((n) => n.id === soloId);
+  const soloCliId = soloNode?.cliId
+    || (soloNode?.agentId ? `cli:${String(soloNode.agentId).toLowerCase()}` : null);
   for (const e of edges) {
-    if (e.from === soloId || e.to === soloId) {
+    const touchesSolo = e.from === soloId || e.to === soloId;
+    const touchesSoloCli = soloCliId && (e.from === soloCliId || e.to === soloCliId);
+    // Keep solo agent edges + its CLI product edges (CLI→session + inventory)
+    if (touchesSolo || (touchesSoloCli && (e.from === soloCliId || e.to === soloId || e.from === soloId))) {
       soloEdges.push(e);
       keep.add(e.from);
       keep.add(e.to);
@@ -957,11 +994,11 @@ function setNetFocus(id) {
   if (lastNetwork) renderNetwork(lastNetwork);
 }
 
-const COL_ORDER = ['agent', 'model', 'workspace', 'process', 'tool', 'mcp'];
+const COL_ORDER = ['cli', 'agent', 'model', 'workspace', 'process', 'tool', 'mcp'];
 
 function nodeColKey(n) {
   const k = n?.kind || 'tool';
-  if (k === 'agent' || k === 'model' || k === 'workspace' || k === 'process') return k;
+  if (k === 'cli' || k === 'agent' || k === 'model' || k === 'workspace' || k === 'process') return k;
   if (k === 'mcp' || k === 'skill' || k === 'plugin' || k === 'rule') return 'mcp';
   return 'tool';
 }
@@ -1033,9 +1070,16 @@ function assignEdgeLanes(edges, map, cols, soloId, edgeKeyFn) {
   /** @type {Map<string, number>} */
   const lanes = new Map();
   const channels = new Map();
+  const soloNode = soloId ? map.get(soloId) : null;
+  const soloCliId = soloNode?.cliId
+    || (soloNode?.agentId ? `cli:${String(soloNode.agentId).toLowerCase()}` : null);
 
   for (const e of edges) {
-    if (soloId && e.from !== soloId && e.to !== soloId) continue;
+    if (soloId) {
+      const touchesSolo = e.from === soloId || e.to === soloId;
+      const touchesCli = soloCliId && (e.from === soloCliId || e.to === soloCliId);
+      if (!touchesSolo && !touchesCli) continue;
+    }
     const a = map.get(e.from);
     const b = map.get(e.to);
     if (!a || !b) continue;
@@ -1048,8 +1092,8 @@ function assignEdgeLanes(edges, map, cols, soloId, edgeKeyFn) {
     const a = map.get(group[0].from);
     const b0 = map.get(group[0].to);
     if (!a || !b0) continue;
-    const rA = a.kind === 'agent' ? 24 : 20;
-    const rB = b0.kind === 'agent' ? 24 : 20;
+    const rA = (a.kind === 'agent' || a.kind === 'cli') ? 24 : 20;
+    const rB = (b0.kind === 'agent' || b0.kind === 'cli') ? 24 : 20;
     const x1 = a.x + rA;
     const x2 = b0.x - rB;
     const busX = gutterBusX(cols, nodeColKey(a), nodeColKey(b0), x1, x2);
@@ -1134,7 +1178,8 @@ function resyncSpineToAgents(placed, byOwner) {
 
 /**
  * Layered layout (left → right):
- *   Agent | Model | Workspace | Process | Tools
+ *   CLI | Agent/Subagent | Model | Workspace | Process | Tools | MCP/REF
+ * - CLI product nodes in col 1; agent sessions / subagents in col 2
  * - Live/working agents fill the main band; idle agents sit in a compact rest row
  * - Exclusive satellites align to owner agent Y (lane offsets)
  * - Shared resources at average owner Y, then column collision resolve
@@ -1144,12 +1189,12 @@ function layoutNetwork(network, availW) {
   const edges = network?.edges || [];
   if (!nodes.length) return { placed: [], edges: [], map: new Map(), cols: null };
 
-  // Full-width 6 columns — pad matches legend alignment (same % as content)
-  const MAP_W = Math.max(720, Math.floor(availW || netShellWidth()));
+  // Full-width 7 columns — pad matches legend alignment (same % as content)
+  const MAP_W = Math.max(820, Math.floor(availW || netShellWidth()));
   // Extra right pad for MCP/REF side labels next to icons
-  const padL = Math.round(Math.max(48, MAP_W * 0.055));
+  const padL = Math.round(Math.max(44, MAP_W * 0.05));
   const padR = Math.round(Math.max(96, MAP_W * 0.10));
-  const colKeys = ['agent', 'model', 'workspace', 'process', 'tool', 'mcp'];
+  const colKeys = ['cli', 'agent', 'model', 'workspace', 'process', 'tool', 'mcp'];
   const span = Math.max(1, MAP_W - padL - padR);
   const step = span / (colKeys.length - 1);
   const COL = {};
@@ -1157,6 +1202,7 @@ function layoutNetwork(network, availW) {
     COL[colKeys[i]] = Math.round(padL + step * i);
   }
   const colX = (kind) => {
+    if (kind === 'cli') return COL.cli;
     if (kind === 'agent') return COL.agent;
     if (kind === 'model') return COL.model;
     if (kind === 'workspace') return COL.workspace;
@@ -1166,9 +1212,9 @@ function layoutNetwork(network, availW) {
   };
 
   const kindRank = {
-    agent: 0, model: 1, workspace: 2, process: 3,
-    terminal: 4, file: 5, web: 6, browser: 7, tool: 8,
-    mcp: 9, skill: 10, plugin: 11, rule: 12,
+    cli: 0, agent: 1, model: 2, workspace: 3, process: 4,
+    terminal: 5, file: 6, web: 7, browser: 8, tool: 9,
+    mcp: 10, skill: 11, plugin: 12, rule: 13,
   };
 
   const owners = new Map();
@@ -1178,7 +1224,8 @@ function layoutNetwork(network, availW) {
   }
 
   let agents = nodes.filter((n) => n.kind === 'agent');
-  const others = nodes.filter((n) => n.kind !== 'agent');
+  const clis = nodes.filter((n) => n.kind === 'cli');
+  const others = nodes.filter((n) => n.kind !== 'agent' && n.kind !== 'cli');
 
   const agentScore = (a) => {
     if (ACTIVE_PHASES.has(a.phase)) return 0;
@@ -1226,7 +1273,33 @@ function layoutNetwork(network, availW) {
     placeStack(agents, padT + 20);
   }
 
+  // CLI column: align each product to the average Y of its agent sessions
+  const clisSorted = clis.slice().sort((a, b) =>
+    agentScore(a) - agentScore(b)
+    || String(a.label || a.id).localeCompare(String(b.label || b.id)),
+  );
+  const usedCliY = [];
+  for (const cli of clisSorted) {
+    const kids = agents.filter(
+      (a) => a.cliId === cli.id
+        || String(a.agentId || '').toLowerCase() === String(cli.agentId || '').toLowerCase(),
+    );
+    const ys = kids.map((k) => placed.get(k.id)?.y).filter((y) => Number.isFinite(y));
+    let y = ys.length ? ys.reduce((s, v) => s + v, 0) / ys.length : padT + 20;
+    // avoid overlap when multiple CLIs share the same band
+    let guard = 0;
+    while (guard < 30 && usedCliY.some((uy) => Math.abs(uy - y) < 90)) {
+      y += 96;
+      guard += 1;
+    }
+    usedCliY.push(y);
+    placed.set(cli.id, { ...cli, x: COL.cli, y });
+    if (y > padB) padB = y;
+  }
+
+  // Spine ownership: satellites hang off agent sessions (not CLI), except inventory on CLI
   const byOwner = new Map(agents.map((a) => [a.id, []]));
+  for (const c of clis) byOwner.set(c.id, []);
   const shared = [];
   const orphanConfig = [];
   for (const n of others) {
@@ -1243,7 +1316,14 @@ function layoutNetwork(network, availW) {
       if (!byOwner.has(oid)) byOwner.set(oid, []);
       byOwner.get(oid).push(n);
     } else {
-      shared.push(n);
+      // Prefer agent session owner over CLI when both own the same node
+      const agentOwner = oids.find((id) => placed.get(id)?.kind === 'agent');
+      if (agentOwner) {
+        if (!byOwner.has(agentOwner)) byOwner.set(agentOwner, []);
+        byOwner.get(agentOwner).push(n);
+      } else {
+        shared.push(n);
+      }
     }
   }
 
@@ -1331,8 +1411,20 @@ function layoutNetwork(network, availW) {
   evenDistributeStack(placed, COL.mcp, padT, 58);
   evenDistributeStack(placed, COL.tool, padT, 58);
   evenDistributeStack(placed, COL.agent, padT, 100);
+  evenDistributeStack(placed, COL.cli, padT, 100);
   // Keep model/ws/process locked to owner agent Y after agent stack moves
   resyncSpineToAgents(placed, byOwner);
+  // Re-align CLI to its agent sessions after agent column may have shifted
+  for (const cli of clisSorted) {
+    const p = placed.get(cli.id);
+    if (!p) continue;
+    const kids = agents.filter(
+      (a) => a.cliId === cli.id
+        || String(a.agentId || '').toLowerCase() === String(cli.agentId || '').toLowerCase(),
+    );
+    const ys = kids.map((k) => placed.get(k.id)?.y).filter((y) => Number.isFinite(y));
+    if (ys.length) p.y = ys.reduce((s, v) => s + v, 0) / ys.length;
+  }
 
   // Collision resolve per column
   const byCol = new Map();
@@ -1343,8 +1435,8 @@ function layoutNetwork(network, availW) {
   }
   for (const list of byCol.values()) {
     list.sort((a, b) => a.y - b.y || String(a.id).localeCompare(String(b.id)));
-    const hasAgent = list.some((n) => n.kind === 'agent');
-    const minGap = hasAgent ? 100 : 58;
+    const hasPrimary = list.some((n) => n.kind === 'agent' || n.kind === 'cli');
+    const minGap = hasPrimary ? 100 : 58;
     for (let i = 1; i < list.length; i += 1) {
       const prev = list[i - 1];
       const cur = list[i];
@@ -1479,7 +1571,7 @@ function renderNetwork(network) {
   const focusKey = `${soloId || ''}|${netFocusId || ''}|${netSoloId || ''}`;
   // Layout width = scroll viewport; zoom only scales CSS width (scroll when >100%)
   const shellW = netShellWidth();
-  const sig = `layout-v30-mcpside|${shellW}|${netZoom}|${filterMode}|${focusKey}|${networkSignature(view)}`;
+  const sig = `layout-v31-cli-agent|${shellW}|${netZoom}|${filterMode}|${focusKey}|${networkSignature(view)}`;
   // force rebuild if legacy giant nested <svg> icons still present
   const hasLegacyGiant = Boolean(netSvg.querySelector('g.node-icon-g > svg'));
   if (sig === fpNet && !hasLegacyGiant && netSvg.querySelector('g.node-icon-g .node-icon-stroke') && netSvg.querySelector('path.net-edge, line.net-edge')) return;
@@ -1498,14 +1590,15 @@ function renderNetwork(network) {
   const mapH = laid.mapH || 520;
   const mapW = laid.mapW || shellW;
   const COL = laid.cols || {
-    agent: 56,
-    model: 200,
-    workspace: 344,
-    process: 488,
-    tool: 632,
-    mcp: 776,
+    cli: 48,
+    agent: 170,
+    model: 300,
+    workspace: 430,
+    process: 560,
+    tool: 690,
+    mcp: 820,
   };
-  const colStep = laid.colStep || ((mapW - 180) / 5);
+  const colStep = laid.colStep || ((mapW - 180) / 6);
   const neighbors = netNeighborIds(view, soloId);
   const focusing = Boolean(soloId);
   // Detail panel only when user selected a node (X / Esc / empty click clears)
@@ -1566,19 +1659,28 @@ function renderNetwork(network) {
   const drawEdges = simplifyEdgesForView(sortedEdges, map);
   const edgeLanes = assignEdgeLanes(drawEdges, map, COL, soloId, edgeKey);
 
+  const soloNode = soloId ? map.get(soloId) || (view.nodes || []).find((n) => n.id === soloId) : null;
+  const soloCliId = soloNode?.cliId
+    || (soloNode?.agentId ? `cli:${String(soloNode.agentId).toLowerCase()}` : null);
+
   for (const e of drawEdges) {
     const a = map.get(e.from);
     const b = map.get(e.to);
     if (!a || !b) continue;
-    // only solo agent's edges (view already filtered; keep guard)
-    if (soloId && e.from !== soloId && e.to !== soloId) continue;
+    // Solo agent edges + its CLI product edges (CLI→session / inventory)
+    if (soloId) {
+      const touchesSolo = e.from === soloId || e.to === soloId;
+      const touchesCli = soloCliId && (e.from === soloCliId || e.to === soloCliId);
+      if (!touchesSolo && !touchesCli) continue;
+    }
     const key = edgeKey(e);
     // Wire color follows destination node (circuit net → component)
     const wireKind = b.kind || e.kind || 'tool';
     const active = Boolean(e.active);
     // Attach outside disc (+4) so stroke never clips icon glyphs
-    const rA = (a.kind === 'agent' ? 22 : 18) + 4;
-    const rB = (b.kind === 'agent' ? 22 : 18) + 4;
+    const primaryR = (k) => (k === 'agent' || k === 'cli' ? 22 : 18);
+    const rA = primaryR(a.kind) + 4;
+    const rB = primaryR(b.kind) + 4;
     const x1 = a.x + rA;
     const x2 = b.x - rB;
     const midX = edgeLanes.get(key) ?? gutterBusX(COL, nodeColKey(a), nodeColKey(b), x1, x2);
@@ -1615,19 +1717,26 @@ function renderNetwork(network) {
   }
 
   const agentsAll = placed.filter((n) => n.kind === 'agent');
+  const soloPlaced = soloId ? placed.find((p) => p.id === soloId) : null;
+  const soloCliKey = soloPlaced?.cliId
+    || (soloPlaced?.agentId ? `cli:${String(soloPlaced.agentId).toLowerCase()}` : null);
 
   for (const n of placed) {
     const isAgent = n.kind === 'agent';
-    // Slightly larger discs than before so icons read clearly
-    const r = isAgent ? 22 : 18;
+    const isCli = n.kind === 'cli';
+    const isPrimary = isAgent || isCli;
+    // Slightly larger discs for CLI + agent
+    const r = isPrimary ? 22 : 18;
     const hot = n.alive || n.active || n.processAlive || ACTIVE_PHASES.has(n.phase);
-    const idle = isAgent && !hot && (n.phase === 'idle' || !n.alive);
+    const idle = isPrimary && !hot && (n.phase === 'idle' || !n.alive);
     const isSolo = isAgent && n.id === soloId;
     // Focus ring only for explicit selection (not auto-solo) so × can hide the panel
     const isFocus = Boolean(detailId) && n.id === detailId;
     const isNeighbor = Boolean(detailId) && neighbors.has(n.id);
-    // Other agents stay visible but dimmed (click to switch); only solo has links
-    const isFaded = isAgent ? n.id !== soloId : false;
+    // Dim other agent sessions; keep active CLI bright, other CLIs soft
+    const isFaded = isAgent
+      ? n.id !== soloId
+      : (isCli && soloCliKey ? n.id !== soloCliKey : false);
     const clsParts = ['net-node', 'kind-' + (n.kind || 'tool'), hot ? 'hot' : 'cool'];
     if (idle) clsParts.push('idle');
     if (isSolo) clsParts.push('solo');
@@ -1665,7 +1774,7 @@ function renderNetwork(network) {
                 'text-anchor': 'middle',
                 class: 'node-label',
               }));
-              if (isAgent) {
+              if (isPrimary) {
                 g.append(svgEl('text', { y: r + 34, 'text-anchor': 'middle', class: 'node-sub' }));
               }
             }
@@ -1698,7 +1807,7 @@ function renderNetwork(network) {
         lab.setAttribute('text-anchor', 'middle');
         lab.removeAttribute('x');
         lab.setAttribute('y', String(r + 18));
-        if (isAgent) {
+        if (isPrimary) {
           if (!g.querySelector('text.node-sub')) {
             g.append(svgEl('text', { y: r + 34, 'text-anchor': 'middle', class: 'node-sub' }));
           }
@@ -1709,7 +1818,7 @@ function renderNetwork(network) {
     }
 
     let pulse = g.querySelector('circle.node-pulse');
-    const wantPulse = isAgent && hot && !isFaded;
+    const wantPulse = isPrimary && hot && !isFaded;
     if (wantPulse && !pulse) {
       pulse = svgEl('circle', { r: r + 6, class: 'node-pulse' });
       g.insertBefore(pulse, g.querySelector('.node-disc') || g.firstChild);
@@ -1764,9 +1873,9 @@ function renderNetwork(network) {
     const sub = g.querySelector('text.node-sub');
     if (sub) sub.setAttribute('y', String(r + 34));
 
-    syncNodeIcon(g, n, isAgent);
+    syncNodeIcon(g, n, isPrimary);
     setText(label, netLabel(n, agentsAll));
-    if (isAgent && sub) {
+    if (isPrimary && sub) {
       setText(sub, (phaseLabels[n.phase] || n.phase || '').slice(0, 14));
     }
     const aria = [kindLabels[n.kind] || n.kind, n.label, phaseLabels[n.phase] || n.phase || '', n.status || '']
