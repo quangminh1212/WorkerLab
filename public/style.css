@@ -319,17 +319,25 @@ html[data-theme="light"][data-palette="aurora"]{ --statusbar-bg:#af00db; }
 }
 .settings-row select{appearance:auto}
 
-/* Workbench: activity | sidebar | editor */
+/* Workbench: activity | sidebar | editor
+ * Default horizontal ratio editor:sidebar = 8:2  (after activity bar)
+ * → grid tracks: 48px | 2fr | 8fr
+ */
 .workbench{
-  --sidebar-w:220px;
+  --sidebar-w:2fr;
   display:grid;
-  grid-template-columns:48px var(--sidebar-w) minmax(0,1fr);
+  grid-template-columns:48px 2fr 8fr;
   min-height:0;overflow:hidden;
   background:var(--editor-bg);
   transition:grid-template-columns .18s ease;
 }
+/* After user drag: fixed pixel width */
+.workbench.sidebar-custom-w:not(.sidebar-collapsed){
+  grid-template-columns:48px var(--sidebar-w) minmax(0,1fr);
+}
 .workbench.sidebar-collapsed{
   --sidebar-w:36px;
+  grid-template-columns:48px 36px minmax(0,1fr);
 }
 .workbench.is-resizing-sidebar{
   transition:none;
@@ -1538,7 +1546,7 @@ article,.stat,.flow-row,.tool-node{animation:none}
 /* Large laptop / small desktop */
 @media (max-width:1280px){
   .app{max-width:100%}
-  .workbench{--sidebar-w:200px}
+  /* keep 8:2 unless user set custom px width */
   .workbench.sidebar-collapsed{--sidebar-w:36px}
   .flow-legend,
   .flow-row{
@@ -1551,7 +1559,6 @@ article,.stat,.flow-row,.tool-node{animation:none}
 
 /* Header stacks: brand + actions / stats full width */
 @media (max-width:1100px){
-  .workbench{--sidebar-w:180px}
   .workbench.sidebar-collapsed{--sidebar-w:36px}
   .brand-tagline{display:none}
 }

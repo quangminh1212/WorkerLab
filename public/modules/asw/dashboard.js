@@ -2533,9 +2533,10 @@ netSvg?.addEventListener('keydown', (ev) => {
 initModuleLayout();
 
 const SIDEBAR_W_MIN = 160;
-const SIDEBAR_W_MAX = 480;
-const SIDEBAR_W_DEFAULT = 220;
+const SIDEBAR_W_MAX = 560;
 const SIDEBAR_W_COLLAPSED = 36;
+/** Default ratio after activity bar: editor : sidebar = 8 : 2 */
+const SIDEBAR_RATIO = 2 / 10;
 
 function workbenchEl() {
   return document.querySelector('.workbench');
@@ -2543,22 +2544,51 @@ function workbenchEl() {
 
 function clampSidebarW(px) {
   const n = Number(px);
-  if (!Number.isFinite(n)) return SIDEBAR_W_DEFAULT;
+  if (!Number.isFinite(n)) return defaultSidebarWidthPx();
   return Math.min(SIDEBAR_W_MAX, Math.max(SIDEBAR_W_MIN, Math.round(n)));
 }
 
-function readSidebarWidth() {
+/** Default width = 20% of content row (8:2 editor:sidebar). */
+function defaultSidebarWidthPx() {
+  const board = workbenchEl();
+  const total = board?.clientWidth || window.innerWidth || 1200;
+  const avail = Math.max(400, total - 48);
+  return clampSidebarW(Math.round(avail * SIDEBAR_RATIO));
+}
+
+/** Saved custom px width, or null to use CSS 8:2 (2fr/8fr). */
+function readCustomSidebarWidth() {
   try {
     const raw = localStorage.getItem('workerlab-sidebar-w');
     if (raw && /^\d+$/.test(raw)) return clampSidebarW(Number(raw));
   } catch { /* ignore */ }
-  return SIDEBAR_W_DEFAULT;
+  return null;
+}
+
+function currentSidebarWidthPx() {
+  const board = workbenchEl();
+  if (!board) return defaultSidebarWidthPx();
+  const side = document.getElementById('sidebar');
+  if (side?.getBoundingClientRect) {
+    const w = side.getBoundingClientRect().width;
+    if (w > 40) return Math.round(w);
+  }
+  const custom = readCustomSidebarWidth();
+  return custom ?? defaultSidebarWidthPx();
+}
+
+function applyDefaultSidebarRatio() {
+  const board = workbenchEl();
+  if (!board) return;
+  board.classList.remove('sidebar-custom-w');
+  board.style.removeProperty('--sidebar-w');
 }
 
 function setSidebarWidth(px, { persist = true } = {}) {
   const board = workbenchEl();
   if (!board) return;
   const w = clampSidebarW(px);
+  board.classList.add('sidebar-custom-w');
   board.style.setProperty('--sidebar-w', `${w}px`);
   if (persist) {
     try { localStorage.setItem('workerlab-sidebar-w', String(w)); } catch { /* ignore */ }
@@ -2572,12 +2602,10 @@ function applySidebarCollapsed(collapsed) {
   const icon = btn?.querySelector('.sidebar-toggle-icon');
   const label = btn?.querySelector('.sidebar-toggle-label');
   board?.classList.toggle('sidebar-collapsed', Boolean(collapsed));
-  if (board) {
-    if (collapsed) {
-      board.style.setProperty('--sidebar-w', `${SIDEBAR_W_COLLAPSED}px`);
-    } else {
-      board.style.setProperty('--sidebar-w', `${readSidebarWidth()}px`);
-    }
+  if (board && !collapsed) {
+    const custom = readCustomSidebarWidth();
+    if (custom != null) setSidebarWidth(custom, { persist: false });
+    else applyDefaultSidebarRatio();
   }
   if (btn) {
     btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
@@ -2601,14 +2629,12 @@ function initSidebarResize() {
   if (!sash || !board) return;
 
   let dragging = false;
-  let startX = 0;
-  let startW = SIDEBAR_W_DEFAULT;
 
   const onMove = (ev) => {
     if (!dragging) return;
     const x = ev.clientX;
     if (x == null) return;
-    // activity bar 48px + sidebar width ≈ clientX from left of workbench
+    // activity bar 48px + sidebar width from left of workbench
     const rect = board.getBoundingClientRect();
     const next = clampSidebarW(x - rect.left - 48);
     setSidebarWidth(next, { persist: false });
@@ -2619,10 +2645,8 @@ function initSidebarResize() {
     dragging = false;
     board.classList.remove('is-resizing-sidebar');
     document.body.classList.remove('is-resizing-sidebar');
-    // persist current width
-    const raw = getComputedStyle(board).getPropertyValue('--sidebar-w').trim();
-    const px = Number.parseInt(raw, 10);
-    if (Number.isFinite(px) && px >= SIDEBAR_W_MIN) setSidebarWidth(px, { persist: true });
+    const w = currentSidebarWidthPx();
+    if (w >= SIDEBAR_W_MIN) setSidebarWidth(w, { persist: true });
     window.removeEventListener('pointermove', onMove);
     window.removeEventListener('pointerup', endDrag);
     window.removeEventListener('pointercancel', endDrag);
@@ -2632,8 +2656,8 @@ function initSidebarResize() {
     if (board.classList.contains('sidebar-collapsed')) return;
     if (ev.button != null && ev.button !== 0) return;
     dragging = true;
-    startX = ev.clientX;
-    startW = readSidebarWidth();
+    // lock current pixel width before drag (leave 8:2 flex)
+    setSidebarWidth(currentSidebarWidthPx(), { persist: false });
     board.classList.add('is-resizing-sidebar');
     document.body.classList.add('is-resizing-sidebar');
     try { sash.setPointerCapture?.(ev.pointerId); } catch { /* ignore */ }
@@ -2644,19 +2668,22 @@ function initSidebarResize() {
   };
 
   sash.addEventListener('pointerdown', startDrag);
-  // Double-click sash → reset default width (VS Code-ish)
+  // Double-click sash → reset 8:2 default
   sash.addEventListener('dblclick', (ev) => {
     ev.preventDefault();
     if (board.classList.contains('sidebar-collapsed')) return;
-    setSidebarWidth(SIDEBAR_W_DEFAULT, { persist: true });
+    try { localStorage.removeItem('workerlab-sidebar-w'); } catch { /* ignore */ }
+    applyDefaultSidebarRatio();
   });
 }
 
 function initSidebarToggle() {
   const btn = document.getElementById('sidebarToggle');
   if (!btn) return;
-  // restore width first
-  setSidebarWidth(readSidebarWidth(), { persist: false });
+  // restore custom width if any; else keep CSS 8:2 (2fr / 8fr)
+  const custom = readCustomSidebarWidth();
+  if (custom != null) setSidebarWidth(custom, { persist: false });
+  else applyDefaultSidebarRatio();
   let collapsed = false;
   try {
     collapsed = localStorage.getItem('workerlab-sidebar-collapsed') === '1';
