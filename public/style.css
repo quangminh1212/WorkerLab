@@ -335,9 +335,17 @@ html[data-theme="light"][data-palette="aurora"]{ --statusbar-bg:#af00db; }
 .workbench.sidebar-custom-w:not(.sidebar-collapsed){
   grid-template-columns:48px var(--sidebar-w) minmax(0,1fr);
 }
+/* Fully collapse: no residual strip / border (activity bar toggle only) */
 .workbench.sidebar-collapsed{
-  --sidebar-w:36px;
-  grid-template-columns:48px 36px minmax(0,1fr);
+  --sidebar-w:0px;
+  grid-template-columns:48px 0px minmax(0,1fr);
+}
+.workbench.sidebar-collapsed .sidebar{
+  display:none;
+  width:0;min-width:0;max-width:0;
+  border:0;padding:0;margin:0;
+  overflow:hidden;
+  pointer-events:none;
 }
 .workbench.is-resizing-sidebar{
   transition:none;
@@ -506,13 +514,6 @@ html[data-theme="light"] .sidebar .has-tip[data-tip]::after{
   background:color-mix(in srgb,var(--primary) 55%,transparent);
 }
 .workbench.sidebar-collapsed .sidebar-sash{display:none}
-/* Collapsed: only keep bottom toggle strip */
-.workbench.sidebar-collapsed .sidebar-title,
-.workbench.sidebar-collapsed .sidebar-section,
-.workbench.sidebar-collapsed .sidebar-explorer,
-.workbench.sidebar-collapsed .sidebar-detail-panel{
-  display:none!important;
-}
 .sidebar-title{
   height:35px;display:flex;align-items:center;
   padding:0 12px;margin:0;flex-shrink:0;
@@ -1581,7 +1582,7 @@ article,.stat,.flow-row,.tool-node{animation:none}
 @media (max-width:1280px){
   .app{max-width:100%}
   /* keep 8:2 unless user set custom px width */
-  .workbench.sidebar-collapsed{--sidebar-w:36px}
+  .workbench.sidebar-collapsed{--sidebar-w:0px}
   .flow-legend,
   .flow-row{
     grid-template-columns:140px 28px minmax(200px,1fr) 28px minmax(160px,.9fr);
@@ -1593,7 +1594,7 @@ article,.stat,.flow-row,.tool-node{animation:none}
 
 /* Header stacks: brand + actions / stats full width */
 @media (max-width:1100px){
-  .workbench.sidebar-collapsed{--sidebar-w:36px}
+  .workbench.sidebar-collapsed{--sidebar-w:0px}
   .brand-tagline{display:none}
 }
 
