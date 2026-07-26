@@ -185,7 +185,7 @@ function netLabel(node, agents = []) {
     .replace(/^run_terminal_command$/, 'terminal')
     .replace(/^search_replace$/, 'search_replace')
     .replace(/^run_terminal$/, 'terminal');
-  // Side labels: keep short so they stay inside reserved right gutter
+  // Labels sit under discs — keep short for multi-column map
   const max = (kind === 'mcp' || kind === 'skill' || kind === 'plugin' || kind === 'rule') ? 16 : 14;
   if (t.length > max) t = `${t.slice(0, max - 1)}…`;
   return t;
@@ -1100,9 +1100,9 @@ function layoutNetwork(network, availW) {
 
   // Full-width 6 columns — pad matches legend alignment (same % as content)
   const MAP_W = Math.max(720, Math.floor(availW || netShellWidth()));
-  // Side labels sit beside MCP nodes (~90–110px); agent captions under disc
+  // All node captions under disc — symmetric padding (no right side-gutter)
   const padL = Math.round(Math.max(48, MAP_W * 0.055));
-  const padR = Math.round(Math.max(88, MAP_W * 0.09));
+  const padR = Math.round(Math.max(48, MAP_W * 0.055));
   const colKeys = ['agent', 'model', 'workspace', 'process', 'tool', 'mcp'];
   const span = Math.max(1, MAP_W - padL - padR);
   const step = span / (colKeys.length - 1);
@@ -1433,7 +1433,7 @@ function renderNetwork(network) {
   const focusKey = `${soloId || ''}|${netFocusId || ''}|${netSoloId || ''}`;
   // Layout width = scroll viewport; zoom only scales CSS width (scroll when >100%)
   const shellW = netShellWidth();
-  const sig = `layout-v28-solo|${shellW}|${netZoom}|${filterMode}|${focusKey}|${networkSignature(view)}`;
+  const sig = `layout-v29-underlabel|${shellW}|${netZoom}|${filterMode}|${focusKey}|${networkSignature(view)}`;
   // force rebuild if legacy giant nested <svg> icons still present
   const hasLegacyGiant = Boolean(netSvg.querySelector('g.node-icon-g > svg'));
   if (sig === fpNet && !hasLegacyGiant && netSvg.querySelector('g.node-icon-g .node-icon-stroke') && netSvg.querySelector('path.net-edge, line.net-edge')) return;
@@ -1605,17 +1605,14 @@ function renderNetwork(network) {
             g.append(svgEl('circle', { r: String(r + 14), class: 'node-hit', fill: 'transparent', stroke: 'none' }));
             g.append(svgEl('circle', { r: r, class: 'node-disc' }));
             g.append(svgEl('g', { class: 'node-icon-g' }));
-            // Agent: caption under disc. Satellites: label RIGHT of disc (clear of edges)
+            // All kinds: caption under disc (not beside)
+            g.append(svgEl('text', {
+              y: r + 18,
+              'text-anchor': 'middle',
+              class: 'node-label',
+            }));
             if (isAgent) {
-              g.append(svgEl('text', { y: r + 20, 'text-anchor': 'middle', class: 'node-label' }));
-              g.append(svgEl('text', { y: r + 36, 'text-anchor': 'middle', class: 'node-sub' }));
-            } else {
-              g.append(svgEl('text', {
-                x: r + 12,
-                y: 5,
-                'text-anchor': 'start',
-                class: 'node-label node-label-side',
-              }));
+              g.append(svgEl('text', { y: r + 34, 'text-anchor': 'middle', class: 'node-sub' }));
             }
             g.append(svgEl('title'));
             nodeLayer.append(g);
@@ -1628,27 +1625,21 @@ function renderNetwork(network) {
       g.style.cursor = 'pointer';
       const legacy = g.querySelector('text.node-icon');
       if (legacy) legacy.remove();
-      // Migrate label placement if node kind changed or old under-label remains
+      // Migrate old side labels → under disc
       let lab = g.querySelector('text.node-label');
       if (!lab) {
-        lab = isAgent
-          ? svgEl('text', { y: r + 18, 'text-anchor': 'middle', class: 'node-label' })
-          : svgEl('text', { x: r + 10, y: 4, 'text-anchor': 'start', class: 'node-label node-label-side' });
+        lab = svgEl('text', { y: r + 18, 'text-anchor': 'middle', class: 'node-label' });
         g.append(lab);
       }
+      lab.classList.remove('node-label-side');
+      lab.setAttribute('text-anchor', 'middle');
+      lab.removeAttribute('x');
+      lab.setAttribute('y', String(r + 18));
       if (isAgent) {
-        lab.classList.remove('node-label-side');
-        lab.setAttribute('text-anchor', 'middle');
-        lab.removeAttribute('x');
-        lab.setAttribute('y', String(r + 20));
         if (!g.querySelector('text.node-sub')) {
-          g.append(svgEl('text', { y: r + 36, 'text-anchor': 'middle', class: 'node-sub' }));
+          g.append(svgEl('text', { y: r + 34, 'text-anchor': 'middle', class: 'node-sub' }));
         }
       } else {
-        lab.classList.add('node-label-side');
-        lab.setAttribute('text-anchor', 'start');
-        lab.setAttribute('x', String(r + 12));
-        lab.setAttribute('y', '5');
         g.querySelector('text.node-sub')?.remove();
       }
     }
@@ -1681,30 +1672,20 @@ function renderNetwork(network) {
       hit = svgEl('circle', { r: String(r + 14), class: 'node-hit', fill: 'transparent', stroke: 'none' });
       g.insertBefore(hit, g.firstChild);
     } else {
-      // Wider hit on satellites covers side label
-      hit.setAttribute('r', String(isAgent ? r + 14 : r + 28));
-      if (!isAgent) {
-        hit.setAttribute('cx', String(Math.round(r * 0.6)));
-      } else {
-        hit.setAttribute('cx', '0');
-      }
+      // Hit target covers disc + caption under it
+      hit.setAttribute('r', String(r + 16));
+      hit.setAttribute('cx', '0');
+      hit.setAttribute('cy', '4');
     }
     const label = g.querySelector('text.node-label');
     if (label) {
-      if (isAgent) {
-        label.setAttribute('y', String(r + 20));
-        label.setAttribute('text-anchor', 'middle');
-        label.removeAttribute('x');
-        label.classList.remove('node-label-side');
-      } else {
-        label.setAttribute('x', String(r + 12));
-        label.setAttribute('y', '5');
-        label.setAttribute('text-anchor', 'start');
-        label.classList.add('node-label-side');
-      }
+      label.setAttribute('y', String(r + 18));
+      label.setAttribute('text-anchor', 'middle');
+      label.removeAttribute('x');
+      label.classList.remove('node-label-side');
     }
     const sub = g.querySelector('text.node-sub');
-    if (sub) sub.setAttribute('y', String(r + 36));
+    if (sub) sub.setAttribute('y', String(r + 34));
 
     syncNodeIcon(g, n, isAgent);
     setText(label, netLabel(n, agentsAll));

@@ -1057,16 +1057,16 @@ html[data-theme="light"] .sidebar .has-tip[data-tip]::after{
 .net-node.kind-browser .node-icon-g{color:var(--map-browser)}
 .net-node.kind-other .node-icon-g{color:var(--text-secondary)}
 .net-node.cool .node-icon-g{opacity:.92}
+/* Captions always under disc (centered) */
 .node-label{
   fill:var(--text-primary);font-size:11.5px;font-weight:650;font-family:inherit;
+  text-anchor:middle;
   paint-order:stroke fill;stroke:var(--bg-secondary);stroke-width:4.5px;stroke-linejoin:round;
 }
-.node-label-side{
-  font-size:11.5px;font-weight:650;opacity:1;
-  paint-order:stroke fill;stroke:var(--bg-secondary);stroke-width:5px;stroke-linejoin:round;
-}
+.node-label-side{ /* legacy — migrate off */ display:none }
 .node-sub{
   fill:var(--text-secondary);font-size:9.5px;font-weight:650;font-family:inherit;
+  text-anchor:middle;
   paint-order:stroke fill;stroke:var(--bg-secondary);stroke-width:4px;stroke-linejoin:round;
   opacity:.95;
 }
@@ -1076,7 +1076,7 @@ html[data-theme="light"] .sidebar .has-tip[data-tip]::after{
 .net-node.kind-process .node-sub{fill:var(--map-process)}
 .net-node.kind-agent .node-label{font-size:12px;font-weight:700}
 .net-node.cool .node-label{fill:var(--text-secondary)}
-.net-node:not(.kind-agent) .node-label{font-size:11.5px;font-weight:650;opacity:1}
+.net-node:not(.kind-agent) .node-label{font-size:11px;font-weight:650;opacity:1}
 /* Nodes above dim agents; keep interactive layer crisp */
 .net-node{isolation:isolate}
 .net-node.solo:not(.faded) .node-disc{stroke-width:2.4}
