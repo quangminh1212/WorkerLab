@@ -61,7 +61,7 @@ test('dashboard assets exist and wire API routes', async () => {
     readFile(new URL('../public/style.css', import.meta.url), 'utf8'),
   ]);
   assert.match(html, /WorkerLab/);
-  assert.match(html, /images\/logos\/logo\.png|brand-logo/);
+  assert.match(html, /images\/logos\/xlab-mark\.png|brand-logo/);
   assert.match(html, /Mạng nhện|net-svg|id="net"/);
   assert.match(html, /Lịch sử tool|id="history"/);
   assert.match(html, /mainTabs|data-tab|class="app"/);
