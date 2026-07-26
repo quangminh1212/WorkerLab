@@ -601,10 +601,11 @@ function isMainModule() {
 }
 
 if (isMainModule()) {
+  // Keep dashboard alive: log fatal errors but do not hard-exit the process
+  // (exit killed headless service → browser got HTML without CSS/JS = "unstyled" UI).
   process.on('uncaughtException', (err) => {
     logErr.error('uncaughtException', { message: err?.message || String(err), stack: err?.stack });
     console.error(err);
-    process.exit(1);
   });
   process.on('unhandledRejection', (reason) => {
     logErr.error('unhandledRejection', {
