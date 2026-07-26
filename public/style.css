@@ -402,7 +402,9 @@ html[data-theme="light"][data-palette="aurora"]{ --statusbar-bg:#af00db; }
   border-left-color:var(--activitybar-fg);
   background:transparent;font-weight:500;
 }
-.activitybar .ab-icon{display:block;flex-shrink:0}
+.activitybar .ab-icon{display:block;flex-shrink:0;width:22px;height:22px}
+/* panel-left: mirror when sidebar collapsed (= expand hint) */
+.activitybar .sidebar-toggle-icon.is-collapsed{transform:scaleX(-1)}
 .activitybar .tab-label{
   position:absolute;width:1px;height:1px;padding:0;margin:-1px;
   overflow:hidden;clip:rect(0,0,0,0);border:0;

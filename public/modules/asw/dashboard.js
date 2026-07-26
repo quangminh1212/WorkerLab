@@ -2776,7 +2776,11 @@ function applySidebarCollapsed(collapsed) {
     btn.title = tip;
     btn.setAttribute('data-tip', tip);
     btn.setAttribute('aria-label', t(labKey));
-    if (icon) icon.textContent = collapsed ? '▶' : '◀';
+    // Toggle panel-left icon direction via class (SVG, not text ◀▶)
+    if (icon) {
+      icon.classList.toggle('is-collapsed', Boolean(collapsed));
+      icon.setAttribute('data-state', collapsed ? 'expand' : 'collapse');
+    }
     if (label) label.textContent = t(labKey);
   }
   try {

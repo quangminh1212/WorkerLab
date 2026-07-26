@@ -7,7 +7,7 @@
   <title>WorkerLab — Theo dõi agent</title>
   <!-- System font stack only — CSP style-src 'self' (no third-party fonts) -->
   <link rel="icon" href="/images/logos/xlab-mark.png" type="image/png">
-  <link rel="stylesheet" href="/style.css?v=mods39">
+  <link rel="stylesheet" href="/style.css?v=mods40">
 </head>
 <body>
 <div class="app">
@@ -72,39 +72,44 @@
   </header>
 
   <div class="workbench">
-    <!-- VS Code activity bar (views) -->
+    <!-- VS Code activity bar — Lucide-style universal icons -->
     <nav class="activitybar tabs tabs-simple" id="mainTabs" role="tablist" data-i18n-aria="tabs_aria" aria-label="Chọn màn">
+      <!-- Live: activity / pulse (monitor live stream) -->
       <button type="button" role="tab" data-tab="flow" class="active has-tip" aria-selected="true" aria-controls="mod-flow" data-i18n="tab_flow" data-i18n-tip="tab_flow" data-i18n-title="tab_flow" data-i18n-aria="tab_flow" title="Live">
-        <svg class="ab-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+        <svg class="ab-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
         <span class="tab-label" data-i18n-text>Live</span>
         <em class="tab-count" data-count="flow">0</em>
       </button>
+      <!-- Phiên: layout-dashboard (session cards) -->
       <button type="button" role="tab" data-tab="board" class="has-tip" aria-selected="false" aria-controls="mod-board" data-i18n="tab_board" data-i18n-tip="tab_board" data-i18n-title="tab_board" data-i18n-aria="tab_board" title="Phiên">
-        <svg class="ab-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+        <svg class="ab-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>
         <span class="tab-label" data-i18n-text>Phiên</span>
         <em class="tab-count" data-count="board">0</em>
       </button>
+      <!-- Sơ đồ: share-2 (network graph) -->
       <button type="button" role="tab" data-tab="net" class="has-tip" aria-selected="false" aria-controls="mod-net" data-i18n="tab_net" data-i18n-tip="tab_net" data-i18n-title="tab_net" data-i18n-aria="tab_net" title="Sơ đồ">
-        <svg class="ab-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="5" cy="6" r="2.2"/><circle cx="19" cy="6" r="2.2"/><circle cx="12" cy="18" r="2.2"/><path d="M7 7.2 10.5 16M17 7.2 13.5 16M7.2 6h9.6"/></svg>
+        <svg class="ab-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.59 13.51 6.83 3.98"/><path d="m15.41 6.51-6.82 3.98"/></svg>
         <span class="tab-label" data-i18n-text>Sơ đồ</span>
         <em class="tab-count" data-count="net">0</em>
       </button>
+      <!-- Lịch sử: history (clock rewind) -->
       <button type="button" role="tab" data-tab="history" class="has-tip" aria-selected="false" aria-controls="mod-history" data-i18n="tab_history" data-i18n-tip="tab_history" data-i18n-title="tab_history" data-i18n-aria="tab_history" title="Lịch sử">
-        <svg class="ab-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 7v5l3 2"/></svg>
+        <svg class="ab-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>
         <span class="tab-label" data-i18n-text>Lịch sử</span>
         <em class="tab-count" data-count="history">0</em>
       </button>
+      <!-- Tham chiếu: book-open (docs / references) -->
       <button type="button" role="tab" data-tab="context" class="has-tip" aria-selected="false" aria-controls="mod-context" data-i18n="tab_context" data-i18n-tip="tab_context" data-i18n-title="tab_context" data-i18n-aria="tab_context" title="Tham chiếu">
-        <svg class="ab-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 6.5 2z"/></svg>
+        <svg class="ab-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></svg>
         <span class="tab-label" data-i18n-text>Tham chiếu</span>
         <em class="tab-count" data-count="context">0</em>
       </button>
-      <!-- Sidebar collapse — outermost left (activity bar footer) -->
+      <!-- Sidebar collapse: panel-left -->
       <div class="activitybar-footer">
         <button type="button" id="sidebarToggle" class="ab-sidebar-toggle has-tip"
           data-i18n-tip="sidebar_collapse_tip" data-i18n-title="sidebar_collapse_tip"
           data-i18n-aria="sidebar_collapse" aria-expanded="true" aria-controls="sidebar" title="Thu gọn sidebar">
-          <span class="sidebar-toggle-icon ab-icon" aria-hidden="true">◀</span>
+          <svg class="sidebar-toggle-icon ab-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="panel"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg>
           <span class="sidebar-toggle-label tab-label" data-i18n="sidebar_collapse">Thu gọn</span>
         </button>
       </div>
@@ -259,6 +264,6 @@
     <footer><span class="badge"></span><time></time></footer>
   </article>
 </template>
-<script type="module" src="/app.js?v=mods39"></script>
+<script type="module" src="/app.js?v=mods40"></script>
 </body>
 </html>
