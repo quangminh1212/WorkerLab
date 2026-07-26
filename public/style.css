@@ -335,17 +335,17 @@ html[data-theme="light"][data-palette="aurora"]{ --statusbar-bg:#af00db; }
 .workbench.sidebar-custom-w:not(.sidebar-collapsed){
   grid-template-columns:48px var(--sidebar-w) minmax(0,1fr);
 }
-/* Fully collapse: no residual strip / border (activity bar toggle only) */
+/*
+ * Fully collapse: only activity | editor.
+ * Must drop the middle track when sidebar is display:none — otherwise the
+ * editor sits on the 0px column and the main pane looks blank.
+ */
 .workbench.sidebar-collapsed{
   --sidebar-w:0px;
-  grid-template-columns:48px 0px minmax(0,1fr);
+  grid-template-columns:48px minmax(0,1fr);
 }
 .workbench.sidebar-collapsed .sidebar{
   display:none;
-  width:0;min-width:0;max-width:0;
-  border:0;padding:0;margin:0;
-  overflow:hidden;
-  pointer-events:none;
 }
 .workbench.is-resizing-sidebar{
   transition:none;
