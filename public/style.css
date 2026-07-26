@@ -355,6 +355,36 @@ html[data-theme="light"][data-palette="aurora"]{ --statusbar-bg:#af00db; }
   border:0;border-right:1px solid color-mix(in srgb,#000 35%,var(--activitybar-bg));
   overflow:hidden;
 }
+/* Pin collapse control to bottom of outermost left rail */
+.activitybar-footer{
+  margin-top:auto;
+  flex-shrink:0;
+  display:flex;flex-direction:column;align-items:stretch;
+  border-top:1px solid color-mix(in srgb,#000 28%,var(--activitybar-bg));
+  padding:4px 0 6px;
+}
+.activitybar .ab-sidebar-toggle{
+  position:relative;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:0;width:48px;height:48px;padding:0;margin:0;
+  border:0;border-left:2px solid transparent;border-radius:0;
+  background:transparent;color:var(--activitybar-inactive);
+  cursor:pointer;font:10px inherit;font-weight:500;
+}
+.activitybar .ab-sidebar-toggle:hover{
+  color:var(--activitybar-fg);background:transparent;
+}
+.activitybar .ab-sidebar-toggle .sidebar-toggle-icon{
+  display:block;font-size:14px;line-height:1;width:auto;height:auto;
+  opacity:1;color:inherit;
+}
+.activitybar .ab-sidebar-toggle .sidebar-toggle-label{
+  position:absolute;width:1px;height:1px;padding:0;margin:-1px;
+  overflow:hidden;clip:rect(0,0,0,0);border:0;
+}
+.workbench.sidebar-collapsed .ab-sidebar-toggle{
+  color:var(--activitybar-fg);
+}
 .activitybar button,.tabs.activitybar button,#mainTabs.activitybar button{
   position:relative;
   display:flex;flex-direction:column;align-items:center;justify-content:center;
@@ -391,6 +421,7 @@ html[data-theme="light"][data-palette="aurora"]{ --statusbar-bg:#af00db; }
 /* VS Code-style hover notes (faster / clearer than native title) */
 .has-tip[data-tip]{position:relative}
 .activitybar button.has-tip[data-tip]::after,
+.activitybar .ab-sidebar-toggle.has-tip[data-tip]::after,
 .titlebar .has-tip[data-tip]::after,
 .net-zoom-ctrl .has-tip[data-tip]::after,
 .sidebar .has-tip[data-tip]::after{
@@ -433,6 +464,8 @@ html[data-theme="light"] .sidebar .has-tip[data-tip]::after{
 }
 .activitybar button.has-tip[data-tip]:hover::after,
 .activitybar button.has-tip[data-tip]:focus-visible::after,
+.activitybar .ab-sidebar-toggle.has-tip[data-tip]:hover::after,
+.activitybar .ab-sidebar-toggle.has-tip[data-tip]:focus-visible::after,
 .titlebar .has-tip[data-tip]:hover::after,
 .titlebar .has-tip[data-tip]:focus-visible::after,
 .net-zoom-ctrl .has-tip[data-tip]:hover::after,
@@ -478,16 +511,6 @@ html[data-theme="light"] .sidebar .has-tip[data-tip]::after{
 .workbench.sidebar-collapsed .sidebar-detail-panel{
   display:none!important;
 }
-.workbench.sidebar-collapsed .sidebar-footer{
-  flex:1;align-items:stretch;justify-content:flex-end;
-  border-top:0;padding:0 0 6px;
-}
-.workbench.sidebar-collapsed .sidebar-toggle{
-  flex-direction:column;justify-content:center;
-  padding:8px 0;gap:0;min-height:36px;
-}
-.workbench.sidebar-collapsed .sidebar-toggle-label{display:none}
-.workbench.sidebar-collapsed .sidebar-toggle-icon{font-size:12px;line-height:1}
 .sidebar-title{
   height:35px;display:flex;align-items:center;
   padding:0 12px;margin:0;flex-shrink:0;
@@ -528,31 +551,6 @@ html[data-theme="light"] .sidebar .has-tip[data-tip]::after{
   flex:0 1 45%;
   border-top:0;
 }
-/* Sidebar collapse control — pinned under left sidebar */
-.sidebar-footer{
-  flex-shrink:0;
-  display:flex;align-items:stretch;
-  border-top:1px solid var(--border-subtle);
-  background:var(--sidebar-bg);
-  margin-top:0;
-}
-.sidebar-toggle{
-  display:flex;align-items:center;justify-content:flex-start;gap:8px;
-  width:100%;border:0;background:transparent;
-  color:var(--sidebar-fg);cursor:pointer;
-  padding:7px 10px;font:12px inherit;font-weight:500;
-  text-align:left;
-}
-.sidebar-toggle:hover{
-  background:color-mix(in srgb,var(--sidebar-fg) 10%,transparent);
-  color:var(--text-primary);
-}
-.sidebar-toggle-icon{
-  display:inline-flex;align-items:center;justify-content:center;
-  width:16px;height:16px;flex-shrink:0;
-  font-size:11px;line-height:1;opacity:.9;
-}
-.sidebar-toggle-label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sidebar-detail-bar{
   flex-shrink:0;padding:2px 8px 0;
 }
@@ -1626,12 +1624,19 @@ article,.stat,.flow-row,.tool-node{animation:none}
     flex-direction:row;width:100%;min-width:0;height:48px;
     border-right:0;border-top:1px solid color-mix(in srgb,#000 35%,var(--activitybar-bg));
   }
-  .activitybar button,#mainTabs.activitybar button{
+  .activitybar button,#mainTabs.activitybar button,
+  .activitybar .ab-sidebar-toggle{
     flex:1;width:auto;height:48px;border-left:0;border-top:2px solid transparent;
   }
   .activitybar button.active,#mainTabs.activitybar button.active{
     border-left-color:transparent;border-top-color:var(--activitybar-fg);
   }
+  .activitybar-footer{
+    margin-top:0;padding:0;border-top:0;
+    border-left:1px solid color-mix(in srgb,#000 28%,var(--activitybar-bg));
+    flex:0 0 48px;
+  }
+  .activitybar .ab-sidebar-toggle{width:48px}
   .sidebar{display:none}
   .brand-tagline{display:none}
   .flow-shell{padding:8px}

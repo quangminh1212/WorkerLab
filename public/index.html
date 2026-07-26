@@ -7,7 +7,7 @@
   <title>WorkerLab — Theo dõi agent</title>
   <!-- System font stack only — CSP style-src 'self' (no third-party fonts) -->
   <link rel="icon" href="/images/logos/xlab-mark.png" type="image/png">
-  <link rel="stylesheet" href="/style.css?v=mods33">
+  <link rel="stylesheet" href="/style.css?v=mods34">
 </head>
 <body>
 <div class="app">
@@ -99,6 +99,15 @@
         <span class="tab-label" data-i18n-text>Tham chiếu</span>
         <em class="tab-count" data-count="context">0</em>
       </button>
+      <!-- Sidebar collapse — outermost left (activity bar footer) -->
+      <div class="activitybar-footer">
+        <button type="button" id="sidebarToggle" class="ab-sidebar-toggle has-tip"
+          data-i18n-tip="sidebar_collapse_tip" data-i18n-title="sidebar_collapse_tip"
+          data-i18n-aria="sidebar_collapse" aria-expanded="true" aria-controls="sidebar" title="Thu gọn sidebar">
+          <span class="sidebar-toggle-icon ab-icon" aria-hidden="true">◀</span>
+          <span class="sidebar-toggle-label tab-label" data-i18n="sidebar_collapse">Thu gọn</span>
+        </button>
+      </div>
     </nav>
 
     <!-- VS Code side bar: DETAILS (top when open) → EXPLORER below -->
@@ -132,15 +141,6 @@
           <div class="sidebar-section-label" data-i18n="sidebar_metrics">METRICS</div>
           <section class="stats" id="stats" aria-live="polite"></section>
         </div>
-      </div>
-      <!-- Collapse / expand sidebar (bottom of left sidebar) -->
-      <div class="sidebar-footer">
-        <button type="button" id="sidebarToggle" class="sidebar-toggle has-tip"
-          data-i18n-tip="sidebar_collapse_tip" data-i18n-title="sidebar_collapse_tip"
-          data-i18n-aria="sidebar_collapse" aria-expanded="true" aria-controls="sidebar" title="Thu gọn sidebar">
-          <span class="sidebar-toggle-icon" aria-hidden="true">◀</span>
-          <span class="sidebar-toggle-label" data-i18n="sidebar_collapse">Thu gọn</span>
-        </button>
       </div>
       <!-- VS Code-style sash: drag border to resize sidebar -->
       <div class="sidebar-sash" id="sidebarSash" role="separator" aria-orientation="vertical"
@@ -259,6 +259,6 @@
     <footer><span class="badge"></span><time></time></footer>
   </article>
 </template>
-<script type="module" src="/app.js?v=mods33"></script>
+<script type="module" src="/app.js?v=mods34"></script>
 </body>
 </html>
