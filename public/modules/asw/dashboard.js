@@ -185,10 +185,15 @@ function netLabel(node, agents = []) {
     .replace(/^run_terminal_command$/, 'terminal')
     .replace(/^search_replace$/, 'search_replace')
     .replace(/^run_terminal$/, 'terminal');
-  // Labels sit under discs — keep short for multi-column map
+  // MCP/REF side labels + under-disc labels for other columns
   const max = (kind === 'mcp' || kind === 'skill' || kind === 'plugin' || kind === 'rule') ? 16 : 14;
   if (t.length > max) t = `${t.slice(0, max - 1)}…`;
   return t;
+}
+
+/** MCP / skill / plugin / rule sit in the right column — labels beside icon. */
+function isSideLabelKind(kind) {
+  return kind === 'mcp' || kind === 'skill' || kind === 'plugin' || kind === 'rule';
 }
 
 /** Available width for map layout — prefer scroll viewport (same as legend). */
@@ -1100,9 +1105,9 @@ function layoutNetwork(network, availW) {
 
   // Full-width 6 columns — pad matches legend alignment (same % as content)
   const MAP_W = Math.max(720, Math.floor(availW || netShellWidth()));
-  // All node captions under disc — symmetric padding (no right side-gutter)
+  // Extra right pad for MCP/REF side labels next to icons
   const padL = Math.round(Math.max(48, MAP_W * 0.055));
-  const padR = Math.round(Math.max(48, MAP_W * 0.055));
+  const padR = Math.round(Math.max(96, MAP_W * 0.10));
   const colKeys = ['agent', 'model', 'workspace', 'process', 'tool', 'mcp'];
   const span = Math.max(1, MAP_W - padL - padR);
   const step = span / (colKeys.length - 1);
@@ -1433,7 +1438,7 @@ function renderNetwork(network) {
   const focusKey = `${soloId || ''}|${netFocusId || ''}|${netSoloId || ''}`;
   // Layout width = scroll viewport; zoom only scales CSS width (scroll when >100%)
   const shellW = netShellWidth();
-  const sig = `layout-v29-underlabel|${shellW}|${netZoom}|${filterMode}|${focusKey}|${networkSignature(view)}`;
+  const sig = `layout-v30-mcpside|${shellW}|${netZoom}|${filterMode}|${focusKey}|${networkSignature(view)}`;
   // force rebuild if legacy giant nested <svg> icons still present
   const hasLegacyGiant = Boolean(netSvg.querySelector('g.node-icon-g > svg'));
   if (sig === fpNet && !hasLegacyGiant && netSvg.querySelector('g.node-icon-g .node-icon-stroke') && netSvg.querySelector('path.net-edge, line.net-edge')) return;
@@ -1605,14 +1610,23 @@ function renderNetwork(network) {
             g.append(svgEl('circle', { r: String(r + 14), class: 'node-hit', fill: 'transparent', stroke: 'none' }));
             g.append(svgEl('circle', { r: r, class: 'node-disc' }));
             g.append(svgEl('g', { class: 'node-icon-g' }));
-            // All kinds: caption under disc (not beside)
-            g.append(svgEl('text', {
-              y: r + 18,
-              'text-anchor': 'middle',
-              class: 'node-label',
-            }));
-            if (isAgent) {
-              g.append(svgEl('text', { y: r + 34, 'text-anchor': 'middle', class: 'node-sub' }));
+            // MCP/REF column: label beside icon. Others (agent/model/…): under disc
+            if (isSideLabelKind(n.kind)) {
+              g.append(svgEl('text', {
+                x: r + 12,
+                y: 5,
+                'text-anchor': 'start',
+                class: 'node-label node-label-side',
+              }));
+            } else {
+              g.append(svgEl('text', {
+                y: r + 18,
+                'text-anchor': 'middle',
+                class: 'node-label',
+              }));
+              if (isAgent) {
+                g.append(svgEl('text', { y: r + 34, 'text-anchor': 'middle', class: 'node-sub' }));
+              }
             }
             g.append(svgEl('title'));
             nodeLayer.append(g);
@@ -1625,22 +1639,31 @@ function renderNetwork(network) {
       g.style.cursor = 'pointer';
       const legacy = g.querySelector('text.node-icon');
       if (legacy) legacy.remove();
-      // Migrate old side labels → under disc
       let lab = g.querySelector('text.node-label');
       if (!lab) {
-        lab = svgEl('text', { y: r + 18, 'text-anchor': 'middle', class: 'node-label' });
+        lab = isSideLabelKind(n.kind)
+          ? svgEl('text', { x: r + 12, y: 5, 'text-anchor': 'start', class: 'node-label node-label-side' })
+          : svgEl('text', { y: r + 18, 'text-anchor': 'middle', class: 'node-label' });
         g.append(lab);
       }
-      lab.classList.remove('node-label-side');
-      lab.setAttribute('text-anchor', 'middle');
-      lab.removeAttribute('x');
-      lab.setAttribute('y', String(r + 18));
-      if (isAgent) {
-        if (!g.querySelector('text.node-sub')) {
-          g.append(svgEl('text', { y: r + 34, 'text-anchor': 'middle', class: 'node-sub' }));
-        }
-      } else {
+      if (isSideLabelKind(n.kind)) {
+        lab.classList.add('node-label-side');
+        lab.setAttribute('text-anchor', 'start');
+        lab.setAttribute('x', String(r + 12));
+        lab.setAttribute('y', '5');
         g.querySelector('text.node-sub')?.remove();
+      } else {
+        lab.classList.remove('node-label-side');
+        lab.setAttribute('text-anchor', 'middle');
+        lab.removeAttribute('x');
+        lab.setAttribute('y', String(r + 18));
+        if (isAgent) {
+          if (!g.querySelector('text.node-sub')) {
+            g.append(svgEl('text', { y: r + 34, 'text-anchor': 'middle', class: 'node-sub' }));
+          }
+        } else {
+          g.querySelector('text.node-sub')?.remove();
+        }
       }
     }
 
@@ -1672,17 +1695,30 @@ function renderNetwork(network) {
       hit = svgEl('circle', { r: String(r + 14), class: 'node-hit', fill: 'transparent', stroke: 'none' });
       g.insertBefore(hit, g.firstChild);
     } else {
-      // Hit target covers disc + caption under it
-      hit.setAttribute('r', String(r + 16));
-      hit.setAttribute('cx', '0');
-      hit.setAttribute('cy', '4');
+      if (isSideLabelKind(n.kind)) {
+        // Cover disc + side caption
+        hit.setAttribute('r', String(r + 22));
+        hit.setAttribute('cx', String(Math.round(r * 0.55)));
+        hit.setAttribute('cy', '0');
+      } else {
+        hit.setAttribute('r', String(r + 16));
+        hit.setAttribute('cx', '0');
+        hit.setAttribute('cy', '4');
+      }
     }
     const label = g.querySelector('text.node-label');
     if (label) {
-      label.setAttribute('y', String(r + 18));
-      label.setAttribute('text-anchor', 'middle');
-      label.removeAttribute('x');
-      label.classList.remove('node-label-side');
+      if (isSideLabelKind(n.kind)) {
+        label.classList.add('node-label-side');
+        label.setAttribute('text-anchor', 'start');
+        label.setAttribute('x', String(r + 12));
+        label.setAttribute('y', '5');
+      } else {
+        label.classList.remove('node-label-side');
+        label.setAttribute('text-anchor', 'middle');
+        label.removeAttribute('x');
+        label.setAttribute('y', String(r + 18));
+      }
     }
     const sub = g.querySelector('text.node-sub');
     if (sub) sub.setAttribute('y', String(r + 34));

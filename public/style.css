@@ -1057,13 +1057,15 @@ html[data-theme="light"] .sidebar .has-tip[data-tip]::after{
 .net-node.kind-browser .node-icon-g{color:var(--map-browser)}
 .net-node.kind-other .node-icon-g{color:var(--text-secondary)}
 .net-node.cool .node-icon-g{opacity:.92}
-/* Captions always under disc (centered) */
+/* Captions: under disc (agent/model/…) or beside (MCP/REF column) */
 .node-label{
   fill:var(--text-primary);font-size:11.5px;font-weight:650;font-family:inherit;
-  text-anchor:middle;
   paint-order:stroke fill;stroke:var(--bg-secondary);stroke-width:4.5px;stroke-linejoin:round;
 }
-.node-label-side{ /* legacy — migrate off */ display:none }
+.node-label-side{
+  font-size:11.5px;font-weight:650;opacity:1;
+  paint-order:stroke fill;stroke:var(--bg-secondary);stroke-width:5px;stroke-linejoin:round;
+}
 .node-sub{
   fill:var(--text-secondary);font-size:9.5px;font-weight:650;font-family:inherit;
   text-anchor:middle;
