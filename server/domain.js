@@ -216,9 +216,15 @@ export function buildToolTimeline(agents, limit = 60) {
 export function buildNetwork(agents, { includeIdle = false, clean = true } = {}) {
   const nodes = new Map();
   const edges = [];
+  // Default: keep process-online + any session (incl. latest idle Hermes after stop).
   const list = (agents || []).filter((a) => {
     if (includeIdle) return a.installed || a.alive || (a.pids || []).length || a.session_id;
-    return a.alive || a.process_alive || (a.pids || []).length || (a.session_id && a.phase !== 'unknown');
+    return (
+      a.alive
+      || a.process_alive
+      || (a.pids || []).length
+      || Boolean(a.session_id)
+    );
   });
 
   for (const a of list) {

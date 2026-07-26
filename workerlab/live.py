@@ -991,6 +991,33 @@ def _sqlite_ro(path: Path) -> sqlite3.Connection | None:
 _HERMES_ALIVE_MAX_AGE_S = 20 * 60
 # Still list older open sessions as idle inventory (not alive).
 _HERMES_LIST_MAX_AGE_S = 6 * 3600
+# Always keep the primary (last meaningful) session on the board even after
+# Hermes stops working / process exits / session ends (idle inventory).
+_HERMES_KEEP_LATEST = True
+
+
+def _hermes_primary_session_id(rows: list[Any]) -> str | None:
+    """Pick phiên gần nhất đang/đã làm thật — prefer desktop + tools, not empty subagent shells."""
+    if not rows:
+        return None
+    scored: list[tuple[Any, ...]] = []
+    for r in rows:
+        tools = int(r["tool_call_count"] or 0)
+        msgs = int(r["message_count"] or 0)
+        last = float(r["last_msg_ts"] or r["started_at"] or 0)
+        src = str(r["source"] or "").lower()
+        # Thin subagent placeholders (1 empty msg, 0 tools) rank lower
+        if tools > 0 or msgs >= 3 or src in ("desktop", "cli", "gateway"):
+            weight = 2
+        elif msgs >= 1:
+            weight = 1
+        else:
+            weight = 0
+        if src in ("desktop", "cli"):
+            weight += 1
+        scored.append((weight, last, tools, msgs, str(r["id"])))
+    scored.sort(reverse=True)
+    return scored[0][4]
 
 
 def _hermes_from_db(limit: int = 8) -> list[AgentSnapshot]:
@@ -1018,6 +1045,8 @@ def _hermes_from_db(limit: int = 8) -> list[AgentSnapshot]:
             (limit,),
         ).fetchall()
 
+        primary_id = _hermes_primary_session_id(list(rows)) if _HERMES_KEEP_LATEST else None
+
         for row in rows:
             sid = row["id"]
             last_ts = row["last_msg_ts"] or row["started_at"]
@@ -1025,14 +1054,17 @@ def _hermes_from_db(limit: int = 8) -> list[AgentSnapshot]:
             recent = age <= _HERMES_ALIVE_MAX_AGE_S
             listable = age <= _HERMES_LIST_MAX_AGE_S
             open_sess = row["ended_at"] is None
-            # Drop long-dead closed sessions; keep recent-open inventory.
-            if not listable and not (open_sess and age <= _HERMES_LIST_MAX_AGE_S * 2):
-                continue
-            if not recent and not open_sess:
-                continue
-            # Skip very old abandoned "open" sessions when we already have recent ones
-            if not recent and snaps:
-                continue
+            is_primary = primary_id is not None and str(sid) == str(primary_id)
+            # Always keep phiên gần nhất có việc thật (primary) on the board.
+            if not is_primary:
+                # Drop long-dead closed sessions; keep recent-open inventory.
+                if not listable and not (open_sess and age <= _HERMES_LIST_MAX_AGE_S * 2):
+                    continue
+                if not recent and not open_sess:
+                    continue
+                # Skip very old abandoned "open" sessions when we already have recent ones
+                if not recent and snaps:
+                    continue
 
             msgs = con.execute(
                 """
@@ -1117,12 +1149,15 @@ def _hermes_from_db(limit: int = 8) -> list[AgentSnapshot]:
                     phase = "thinking"
                     current_tools = []
 
+            # Alive = open session with fresh messages (process attach happens later).
             alive = bool(recent and open_sess)
             if not recent:
                 phase = "idle"
                 current_tools = []
             if phase in ("idle", "responding", "thinking"):
                 current_tools = []
+            # Keep last session graph (model/cwd/tools) even when Hermes stopped.
+            # Only clear "current" tools; recent_tools + history stay for map.
             snaps.append(
                 AgentSnapshot(
                     agent="hermes",
@@ -1133,7 +1168,7 @@ def _hermes_from_db(limit: int = 8) -> list[AgentSnapshot]:
                     cwd=row["cwd"],
                     model=row["model"],
                     phase=phase if alive else "idle",
-                    thinking=_clip(thinking, 320),
+                    thinking=_clip(thinking, 320) if alive else None,
                     current_tools=current_tools if alive else [],
                     recent_tools=recent_tools,
                     tool_history=tool_history,
@@ -1144,8 +1179,19 @@ def _hermes_from_db(limit: int = 8) -> list[AgentSnapshot]:
                     detail=(
                         f"source={row['source']} tools={row['tool_call_count']} "
                         f"msgs={row['message_count']} age_s={int(age)}"
+                        + ("; primary_session" if is_primary else "")
+                        + ("; idle_kept" if is_primary and not alive else "")
                     ),
                     installed=True,
+                )
+            )
+        # Ensure primary is first in list (map solo / focus prefers index 0 + working)
+        if primary_id and snaps:
+            snaps.sort(
+                key=lambda s: (
+                    0 if str(s.session_id) == str(primary_id) else 1,
+                    0 if s.alive else 1,
+                    0 if normalize_phase(s.phase) not in ("idle", "unknown") else 1,
                 )
             )
     except Exception as e:
@@ -1208,10 +1254,14 @@ def probe_hermes(procs: list[dict[str, Any]] | None = None) -> list[AgentSnapsho
 
     # attach pids (process online) and recompute derived fields
     if snaps and pids:
-        target = next((s for s in snaps if s.alive), snaps[0])
-        if not target.pids:
-            target.pids = list(pids)
-        refresh_derived(target)
+        # Mark process online on every listed session so map filter keeps them
+        for s in snaps:
+            s.pids = list(pids)
+            refresh_derived(s)
+    elif snaps:
+        # Process stopped — still keep primary/latest session + tools on the board
+        for s in snaps:
+            refresh_derived(s)
     elif not snaps and pids:
         snaps.append(
             AgentSnapshot(
@@ -1228,6 +1278,7 @@ def probe_hermes(procs: list[dict[str, Any]] | None = None) -> list[AgentSnapsho
                 updated_at=_iso_now(),
             )
         )
+        refresh_derived(snaps[0])
     elif not snaps and installed:
         # merge log into empty
         snaps.append(
@@ -1245,6 +1296,7 @@ def probe_hermes(procs: list[dict[str, Any]] | None = None) -> list[AgentSnapsho
                 detail="no open session in state.db",
             )
         )
+        refresh_derived(snaps[0])
     else:
         # enrich existing with log tools if empty
         for s in snaps:
@@ -1252,6 +1304,7 @@ def probe_hermes(procs: list[dict[str, Any]] | None = None) -> list[AgentSnapsho
                 s.recent_tools = list(log_info["recent_tools"])
             if not s.last_action and log_info.get("last_action"):
                 s.last_action = log_info["last_action"]
+            refresh_derived(s)
     return snaps
 
 

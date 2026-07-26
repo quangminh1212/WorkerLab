@@ -288,8 +288,13 @@ function filterNetwork(network, mode = filterMode) {
     if (mode === 'working') {
       return Boolean(a.alive || a.processAlive) && ACTIVE_PHASES.has(a.phase);
     }
-    // alive / open sessions
-    return Boolean(a.alive || a.processAlive);
+    // Đang mở: process online OR session còn (giữ phiên gần nhất khi Hermes nghỉ)
+    return Boolean(
+      a.alive
+      || a.processAlive
+      || a.sessionId
+      || (Array.isArray(a.pids) && a.pids.length),
+    );
   };
   const keepAgents = new Set(agents.filter(keepAgent).map((a) => a.id));
   const configNodes = nodes.filter((n) => CONFIG_KINDS.has(n.kind));
