@@ -4,7 +4,7 @@
 
 ```powershell
 Get-NetTCPConnection -LocalPort 4173 -ErrorAction SilentlyContinue
-$env:PORT=4174; npm start
+$env:PORT=4173; npm start
 ```
 
 Chỉ dùng port loopback. Dừng process chiếm port nếu đó là WorkerLab cũ.
